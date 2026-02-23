@@ -205,9 +205,9 @@ pnpm format
 
 | Package | Tests | Description |
 |---------|-------|-------------|
-| `@copilot-leader/core` | 529 | Domain logic, AI engine, persistence, E2E workflows |
-| `@copilot-leader/cli` | 58 | Command parsing, config management, output formatting |
-| **Total** | **587** | All tests use mocked Anthropic API (no real API calls) |
+| `@copilot-leader/core` | 565 | Domain logic, AI engine, persistence, E2E workflows |
+| `@copilot-leader/cli` | 88 | Command parsing, config management, output formatting |
+| **Total** | **653** | All tests use mocked Anthropic API (no real API calls) |
 
 ### Package Dependencies
 
