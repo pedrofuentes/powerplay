@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { TaskStore } from "../../src/persistence/tasks.js";
 import type { Task, TaskStatus, TaskPriority } from "../../src/tasks/types.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -32,7 +35,8 @@ describe("TaskStore", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "taskstore-test-"));
+    mkdirSync(TMP_ROOT, { recursive: true });
+    tmpDir = mkdtempSync(join(TMP_ROOT, "taskstore-test-"));
   });
 
   afterEach(() => {

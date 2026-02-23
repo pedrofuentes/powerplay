@@ -20,10 +20,13 @@ vi.mock("@anthropic-ai/sdk", () => {
   };
 });
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { TaskStore } from "../../src/persistence/tasks.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // Must import after vi.mock
 import { Orchestrator } from "../../src/engine/orchestrator.js";
@@ -572,7 +575,8 @@ describe("Orchestrator", () => {
     });
 
     it("options-based constructor accepts optional taskStore", () => {
-      const tmpDir = mkdtempSync(join(tmpdir(), "orch-ctor-test-"));
+      mkdirSync(TMP_ROOT, { recursive: true });
+      const tmpDir = mkdtempSync(join(TMP_ROOT, "orch-ctor-test-"));
       try {
         const store = new TaskStore(tmpDir);
         const orch = new Orchestrator({
@@ -816,7 +820,8 @@ describe("Orchestrator", () => {
     let orchWithStore: Orchestrator;
 
     beforeEach(() => {
-      tmpDir = mkdtempSync(join(tmpdir(), "orch-persist-test-"));
+      mkdirSync(TMP_ROOT, { recursive: true });
+      tmpDir = mkdtempSync(join(TMP_ROOT, "orch-persist-test-"));
       store = new TaskStore(tmpDir);
       orchWithStore = new Orchestrator({
         team: makeTeamConfig(),

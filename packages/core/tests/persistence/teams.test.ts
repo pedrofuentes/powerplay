@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { TeamStore } from "../../src/persistence/teams.js";
 import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -50,7 +53,8 @@ describe("TeamStore", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "teamstore-test-"));
+    mkdirSync(TMP_ROOT, { recursive: true });
+    tmpDir = mkdtempSync(join(TMP_ROOT, "teamstore-test-"));
   });
 
   afterEach(() => {
