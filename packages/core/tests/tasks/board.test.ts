@@ -1,0 +1,945 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { TaskBoard } from "../../src/tasks/board.js";
+import type {
+  Task,
+  TaskEvent,
+  TaskStatus,
+  CreateTaskInput,
+} from "../../src/tasks/types.js";
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Builds a minimal valid CreateTaskInput with optional overrides. */
+function makeTaskInput(overrides: Partial<CreateTaskInput> = {}): CreateTaskInput {
+  return {
+    title: "Test Task",
+    description: "A task for testing",
+    createdBy: "user-1",
+    ...overrides,
+  };
+}
+
+/** Shorthand: creates a task on a board and returns it. */
+function addTask(
+  board: TaskBoard,
+  overrides: Partial<CreateTaskInput> = {},
+): Task {
+  return board.createTask(makeTaskInput(overrides));
+}
+
+// ── Tests ────────────────────────────────────────────────────────────────────
+
+describe("TaskBoard", () => {
+  let board: TaskBoard;
+
+  beforeEach(() => {
+    board = new TaskBoard();
+  });
+
+  // ── Creating tasks ────────────────────────────────────────────────────
+
+  describe("createTask", () => {
+    it("creates a task with auto-generated id and timestamps", () => {
+      const task = addTask(board);
+      expect(task.id).toBeDefined();
+      expect(task.id.length).toBeGreaterThan(0);
+      expect(task.title).toBe("Test Task");
+      expect(task.description).toBe("A task for testing");
+      expect(task.createdBy).toBe("user-1");
+      expect(task.createdAt).toBeInstanceOf(Date);
+      expect(task.updatedAt).toBeInstanceOf(Date);
+      expect(board.size).toBe(1);
+    });
+
+    it("defaults status to 'pending'", () => {
+      const task = addTask(board);
+      expect(task.status).toBe("pending");
+    });
+
+    it("defaults dependencies to empty array", () => {
+      const task = addTask(board);
+      expect(task.dependencies).toEqual([]);
+    });
+
+    it("defaults subtasks to empty array", () => {
+      const task = addTask(board);
+      expect(task.subtasks).toEqual([]);
+    });
+
+    it("accepts all optional fields", () => {
+      const task = addTask(board, {
+        assignee: "agent-1",
+        dependencies: ["dep-1", "dep-2"],
+        subtasks: ["sub-1"],
+        parentTask: "parent-1",
+        plan: "Do the thing",
+        result: "It was done",
+        priority: "high",
+        status: "planned",
+      });
+      expect(task.assignee).toBe("agent-1");
+      expect(task.dependencies).toEqual(["dep-1", "dep-2"]);
+      expect(task.subtasks).toEqual(["sub-1"]);
+      expect(task.parentTask).toBe("parent-1");
+      expect(task.plan).toBe("Do the thing");
+      expect(task.result).toBe("It was done");
+      expect(task.priority).toBe("high");
+      expect(task.status).toBe("planned");
+    });
+
+    it("assigns unique ids to each task", () => {
+      const t1 = addTask(board);
+      const t2 = addTask(board, { title: "Second Task" });
+      expect(t1.id).not.toBe(t2.id);
+    });
+
+    it("rejects a task with empty title", () => {
+      expect(() => addTask(board, { title: "" })).toThrow();
+    });
+
+    it("rejects a task with empty createdBy", () => {
+      expect(() => addTask(board, { createdBy: "" })).toThrow();
+    });
+
+    it("allows empty description", () => {
+      const task = addTask(board, { description: "" });
+      expect(task.description).toBe("");
+    });
+
+    it("handles very long text fields", () => {
+      const longText = "x".repeat(50_000);
+      const task = addTask(board, {
+        title: "Long Task",
+        description: longText,
+      });
+      expect(task.description).toBe(longText);
+      expect(task.description.length).toBe(50_000);
+    });
+  });
+
+  // ── Getting tasks ─────────────────────────────────────────────────────
+
+  describe("getTask", () => {
+    it("returns the task when found", () => {
+      const created = addTask(board);
+      const found = board.getTask(created.id);
+      expect(found).toBeDefined();
+      expect(found!.id).toBe(created.id);
+    });
+
+    it("returns undefined when not found", () => {
+      expect(board.getTask("nonexistent")).toBeUndefined();
+    });
+  });
+
+  describe("getTaskOrThrow", () => {
+    it("returns the task when found", () => {
+      const created = addTask(board);
+      const found = board.getTaskOrThrow(created.id);
+      expect(found.id).toBe(created.id);
+    });
+
+    it("throws when the task is not found", () => {
+      expect(() => board.getTaskOrThrow("missing")).toThrow(
+        'Task "missing" not found',
+      );
+    });
+  });
+
+  // ── Listing tasks ─────────────────────────────────────────────────────
+
+  describe("listTasks", () => {
+    it("returns an empty array when board is empty", () => {
+      expect(board.listTasks()).toEqual([]);
+    });
+
+    it("returns all tasks when no filter is given", () => {
+      addTask(board, { title: "A" });
+      addTask(board, { title: "B" });
+      addTask(board, { title: "C" });
+      expect(board.listTasks()).toHaveLength(3);
+    });
+
+    it("filters by status", () => {
+      addTask(board); // pending
+      addTask(board, { status: "planned" });
+      addTask(board, { status: "planned" });
+      expect(board.listTasks({ status: "pending" })).toHaveLength(1);
+      expect(board.listTasks({ status: "planned" })).toHaveLength(2);
+      expect(board.listTasks({ status: "completed" })).toHaveLength(0);
+    });
+
+    it("filters by assignee", () => {
+      addTask(board, { assignee: "agent-a" });
+      addTask(board, { assignee: "agent-a" });
+      addTask(board, { assignee: "agent-b" });
+      addTask(board); // no assignee
+      expect(board.listTasks({ assignee: "agent-a" })).toHaveLength(2);
+      expect(board.listTasks({ assignee: "agent-b" })).toHaveLength(1);
+      expect(board.listTasks({ assignee: "agent-c" })).toHaveLength(0);
+    });
+
+    it("filters by parentTask", () => {
+      addTask(board, { parentTask: "parent-1" });
+      addTask(board, { parentTask: "parent-1" });
+      addTask(board, { parentTask: "parent-2" });
+      addTask(board); // no parent
+      expect(board.listTasks({ parentTask: "parent-1" })).toHaveLength(2);
+      expect(board.listTasks({ parentTask: "parent-2" })).toHaveLength(1);
+    });
+
+    it("combines multiple filters", () => {
+      addTask(board, { assignee: "agent-a", status: "planned" });
+      addTask(board, { assignee: "agent-a" }); // pending
+      addTask(board, { assignee: "agent-b", status: "planned" });
+      expect(
+        board.listTasks({ status: "planned", assignee: "agent-a" }),
+      ).toHaveLength(1);
+    });
+  });
+
+  // ── Status transitions ────────────────────────────────────────────────
+
+  describe("transition", () => {
+    // Valid transitions
+    const validTransitions: [TaskStatus, TaskStatus][] = [
+      ["pending", "planned"],
+      ["pending", "rejected"],
+      ["planned", "approved"],
+      ["planned", "rejected"],
+      ["approved", "in_progress"],
+      ["approved", "rejected"],
+      ["in_progress", "review"],
+      ["in_progress", "completed"],
+      ["in_progress", "rejected"],
+      ["review", "completed"],
+      ["review", "in_progress"],
+      ["review", "rejected"],
+      ["rejected", "pending"],
+    ];
+
+    for (const [from, to] of validTransitions) {
+      it(`allows transition from "${from}" to "${to}"`, () => {
+        const task = addTask(board, { status: from as CreateTaskInput["status"] });
+        const updated = board.transition(task.id, to);
+        expect(updated.status).toBe(to);
+      });
+    }
+
+    // Invalid transitions
+    const invalidTransitions: [TaskStatus, TaskStatus][] = [
+      ["pending", "approved"],
+      ["pending", "in_progress"],
+      ["pending", "review"],
+      ["pending", "completed"],
+      ["planned", "pending"],
+      ["planned", "in_progress"],
+      ["planned", "review"],
+      ["planned", "completed"],
+      ["approved", "pending"],
+      ["approved", "planned"],
+      ["approved", "review"],
+      ["approved", "completed"],
+      ["in_progress", "pending"],
+      ["in_progress", "planned"],
+      ["in_progress", "approved"],
+      ["review", "pending"],
+      ["review", "planned"],
+      ["review", "approved"],
+      ["rejected", "planned"],
+      ["rejected", "approved"],
+      ["rejected", "in_progress"],
+      ["rejected", "review"],
+      ["rejected", "completed"],
+      ["completed", "pending"],
+      ["completed", "planned"],
+      ["completed", "approved"],
+      ["completed", "in_progress"],
+      ["completed", "review"],
+      ["completed", "rejected"],
+    ];
+
+    for (const [from, to] of invalidTransitions) {
+      it(`rejects transition from "${from}" to "${to}"`, () => {
+        const task = addTask(board, { status: from as CreateTaskInput["status"] });
+        expect(() => board.transition(task.id, to)).toThrow(
+          `Invalid transition from "${from}" to "${to}"`,
+        );
+      });
+    }
+
+    it("throws when trying to transition a non-existent task", () => {
+      expect(() => board.transition("no-such-id", "planned")).toThrow(
+        'Task "no-such-id" not found',
+      );
+    });
+
+    it("updates the updatedAt timestamp on transition", () => {
+      const task = addTask(board);
+      const originalUpdatedAt = task.updatedAt;
+      // Small delay to ensure timestamp difference
+      const updated = board.transition(task.id, "planned");
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
+        originalUpdatedAt.getTime(),
+      );
+    });
+  });
+
+  // ── Assigning tasks ───────────────────────────────────────────────────
+
+  describe("assignTask", () => {
+    it("assigns an agent to a task", () => {
+      const task = addTask(board);
+      const updated = board.assignTask(task.id, "agent-42");
+      expect(updated.assignee).toBe("agent-42");
+    });
+
+    it("overwrites a previous assignment", () => {
+      const task = addTask(board, { assignee: "agent-1" });
+      const updated = board.assignTask(task.id, "agent-2");
+      expect(updated.assignee).toBe("agent-2");
+    });
+
+    it("throws when assigning a non-existent task", () => {
+      expect(() => board.assignTask("nope", "agent-1")).toThrow(
+        'Task "nope" not found',
+      );
+    });
+
+    it("updates the updatedAt timestamp", () => {
+      const task = addTask(board);
+      const updated = board.assignTask(task.id, "agent-1");
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
+        task.updatedAt.getTime(),
+      );
+    });
+  });
+
+  // ── Submitting plans ──────────────────────────────────────────────────
+
+  describe("submitPlan", () => {
+    it("submits a plan and transitions to planned", () => {
+      const task = addTask(board); // pending
+      const updated = board.submitPlan(task.id, "Step 1: Do X. Step 2: Do Y.");
+      expect(updated.plan).toBe("Step 1: Do X. Step 2: Do Y.");
+      expect(updated.status).toBe("planned");
+    });
+
+    it("throws when submitting plan from invalid status", () => {
+      const task = addTask(board, { status: "approved" });
+      expect(() => board.submitPlan(task.id, "some plan")).toThrow(
+        'Invalid transition from "approved" to "planned"',
+      );
+    });
+
+    it("throws for non-existent task", () => {
+      expect(() => board.submitPlan("missing", "plan")).toThrow(
+        'Task "missing" not found',
+      );
+    });
+  });
+
+  // ── Approve / reject workflow ─────────────────────────────────────────
+
+  describe("approve", () => {
+    it("transitions a planned task to approved", () => {
+      const task = addTask(board, { status: "planned" });
+      const approved = board.approve(task.id);
+      expect(approved.status).toBe("approved");
+    });
+
+    it("throws when approving from invalid status", () => {
+      const task = addTask(board); // pending
+      expect(() => board.approve(task.id)).toThrow(
+        'Invalid transition from "pending" to "approved"',
+      );
+    });
+
+    it("throws for non-existent task", () => {
+      expect(() => board.approve("ghost")).toThrow(
+        'Task "ghost" not found',
+      );
+    });
+  });
+
+  describe("reject", () => {
+    it("transitions a task to rejected with a reason", () => {
+      const task = addTask(board, { status: "planned" });
+      const rejected = board.reject(task.id, "Needs more detail");
+      expect(rejected.status).toBe("rejected");
+      expect(rejected.result).toBe("Needs more detail");
+    });
+
+    it("can reject from pending", () => {
+      const task = addTask(board);
+      const rejected = board.reject(task.id, "Not needed");
+      expect(rejected.status).toBe("rejected");
+    });
+
+    it("can reject from approved", () => {
+      const task = addTask(board, { status: "approved" });
+      const rejected = board.reject(task.id, "Budget cut");
+      expect(rejected.status).toBe("rejected");
+    });
+
+    it("can reject from in_progress", () => {
+      const task = addTask(board, { status: "in_progress" });
+      const rejected = board.reject(task.id, "Wrong approach");
+      expect(rejected.status).toBe("rejected");
+    });
+
+    it("can reject from review", () => {
+      const task = addTask(board, { status: "review" });
+      const rejected = board.reject(task.id, "Quality issues");
+      expect(rejected.status).toBe("rejected");
+    });
+
+    it("cannot reject a completed task", () => {
+      const task = addTask(board, { status: "completed" });
+      expect(() => board.reject(task.id, "Too late")).toThrow(
+        'Invalid transition from "completed" to "rejected"',
+      );
+    });
+
+    it("cannot reject an already rejected task", () => {
+      const task = addTask(board, { status: "rejected" });
+      expect(() => board.reject(task.id, "Double reject")).toThrow(
+        'Invalid transition from "rejected" to "rejected"',
+      );
+    });
+
+    it("throws for non-existent task", () => {
+      expect(() => board.reject("missing", "reason")).toThrow(
+        'Task "missing" not found',
+      );
+    });
+  });
+
+  // ── Completing tasks ──────────────────────────────────────────────────
+
+  describe("complete", () => {
+    it("completes a task with a result from in_progress", () => {
+      const task = addTask(board, { status: "in_progress" });
+      const completed = board.complete(task.id, "Feature implemented");
+      expect(completed.status).toBe("completed");
+      expect(completed.result).toBe("Feature implemented");
+    });
+
+    it("completes a task from review", () => {
+      const task = addTask(board, { status: "review" });
+      const completed = board.complete(task.id, "Review passed");
+      expect(completed.status).toBe("completed");
+    });
+
+    it("throws when completing from invalid status", () => {
+      const task = addTask(board); // pending
+      expect(() => board.complete(task.id, "result")).toThrow(
+        'Invalid transition from "pending" to "completed"',
+      );
+    });
+
+    it("throws when completing an already completed task", () => {
+      const task = addTask(board, { status: "completed" });
+      expect(() => board.complete(task.id, "again")).toThrow(
+        'Invalid transition from "completed" to "completed"',
+      );
+    });
+
+    it("throws for non-existent task", () => {
+      expect(() => board.complete("nope", "result")).toThrow(
+        'Task "nope" not found',
+      );
+    });
+  });
+
+  // ── Dependency tracking ───────────────────────────────────────────────
+
+  describe("getBlockedTasks", () => {
+    it("returns empty when no tasks exist", () => {
+      expect(board.getBlockedTasks()).toEqual([]);
+    });
+
+    it("returns empty when no tasks have dependencies", () => {
+      addTask(board);
+      addTask(board);
+      expect(board.getBlockedTasks()).toEqual([]);
+    });
+
+    it("returns tasks whose dependencies are not all completed", () => {
+      const dep1 = addTask(board, { title: "Dep 1" });
+      const dep2 = addTask(board, { title: "Dep 2" });
+      const blocked = addTask(board, {
+        title: "Blocked",
+        dependencies: [dep1.id, dep2.id],
+      });
+
+      const blockedTasks = board.getBlockedTasks();
+      expect(blockedTasks).toHaveLength(1);
+      expect(blockedTasks[0].id).toBe(blocked.id);
+    });
+
+    it("does not include tasks whose deps are all completed", () => {
+      const dep1 = addTask(board, { title: "Dep 1", status: "in_progress" });
+      const dep2 = addTask(board, { title: "Dep 2", status: "in_progress" });
+      board.complete(dep1.id, "done");
+      board.complete(dep2.id, "done");
+
+      addTask(board, {
+        title: "Not blocked",
+        dependencies: [dep1.id, dep2.id],
+      });
+
+      expect(board.getBlockedTasks()).toHaveLength(0);
+    });
+
+    it("considers tasks with non-existent dependencies as blocked", () => {
+      addTask(board, {
+        title: "Blocked",
+        dependencies: ["nonexistent-dep"],
+      });
+      expect(board.getBlockedTasks()).toHaveLength(1);
+    });
+
+    it("considers partially completed dependencies as blocked", () => {
+      const dep1 = addTask(board, { title: "Dep 1", status: "in_progress" });
+      const dep2 = addTask(board, { title: "Dep 2" });
+      board.complete(dep1.id, "done");
+
+      addTask(board, {
+        title: "Partially blocked",
+        dependencies: [dep1.id, dep2.id],
+      });
+
+      expect(board.getBlockedTasks()).toHaveLength(1);
+    });
+  });
+
+  describe("getReadyTasks", () => {
+    it("returns empty when board is empty", () => {
+      expect(board.getReadyTasks()).toEqual([]);
+    });
+
+    it("returns approved tasks with no dependencies", () => {
+      addTask(board, { status: "approved" });
+      addTask(board); // pending, should not be returned
+      expect(board.getReadyTasks()).toHaveLength(1);
+    });
+
+    it("returns approved tasks whose dependencies are all completed", () => {
+      const dep = addTask(board, { title: "Dep", status: "in_progress" });
+      board.complete(dep.id, "done");
+
+      addTask(board, {
+        title: "Ready",
+        status: "approved",
+        dependencies: [dep.id],
+      });
+
+      expect(board.getReadyTasks()).toHaveLength(1);
+    });
+
+    it("does not return approved tasks with incomplete dependencies", () => {
+      const dep = addTask(board, { title: "Dep" }); // pending
+
+      addTask(board, {
+        title: "Not ready",
+        status: "approved",
+        dependencies: [dep.id],
+      });
+
+      expect(board.getReadyTasks()).toHaveLength(0);
+    });
+
+    it("does not return non-approved tasks regardless of deps", () => {
+      addTask(board, { status: "pending" });
+      addTask(board, { status: "planned" });
+      addTask(board, { status: "in_progress" });
+      addTask(board, { status: "review" });
+      addTask(board, { status: "completed" });
+      addTask(board, { status: "rejected" });
+      expect(board.getReadyTasks()).toHaveLength(0);
+    });
+  });
+
+  // ── Event subscription ────────────────────────────────────────────────
+
+  describe("subscribe", () => {
+    it("emits 'created' event when a task is created", () => {
+      const events: TaskEvent[] = [];
+      board.subscribe((e) => events.push(e));
+      const task = addTask(board);
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("created");
+      if (events[0].type === "created") {
+        expect(events[0].task.id).toBe(task.id);
+        expect(events[0].timestamp).toBeInstanceOf(Date);
+      }
+    });
+
+    it("emits 'status_changed' event on transition", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board);
+      board.subscribe((e) => events.push(e));
+      board.transition(task.id, "planned");
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("status_changed");
+      if (events[0].type === "status_changed") {
+        expect(events[0].taskId).toBe(task.id);
+        expect(events[0].from).toBe("pending");
+        expect(events[0].to).toBe("planned");
+      }
+    });
+
+    it("emits 'assigned' event on assignTask", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board);
+      board.subscribe((e) => events.push(e));
+      board.assignTask(task.id, "agent-7");
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("assigned");
+      if (events[0].type === "assigned") {
+        expect(events[0].taskId).toBe(task.id);
+        expect(events[0].agentId).toBe("agent-7");
+      }
+    });
+
+    it("emits 'plan_submitted' event on submitPlan", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board);
+      board.subscribe((e) => events.push(e));
+      board.submitPlan(task.id, "The plan");
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("plan_submitted");
+      if (events[0].type === "plan_submitted") {
+        expect(events[0].taskId).toBe(task.id);
+        expect(events[0].plan).toBe("The plan");
+      }
+    });
+
+    it("emits 'approved' event on approve", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board, { status: "planned" });
+      board.subscribe((e) => events.push(e));
+      board.approve(task.id);
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("approved");
+      if (events[0].type === "approved") {
+        expect(events[0].taskId).toBe(task.id);
+      }
+    });
+
+    it("emits 'rejected' event on reject", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board, { status: "planned" });
+      board.subscribe((e) => events.push(e));
+      board.reject(task.id, "Bad plan");
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("rejected");
+      if (events[0].type === "rejected") {
+        expect(events[0].taskId).toBe(task.id);
+        expect(events[0].reason).toBe("Bad plan");
+      }
+    });
+
+    it("emits 'completed' event on complete", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board, { status: "in_progress" });
+      board.subscribe((e) => events.push(e));
+      board.complete(task.id, "All done");
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("completed");
+      if (events[0].type === "completed") {
+        expect(events[0].taskId).toBe(task.id);
+        expect(events[0].result).toBe("All done");
+      }
+    });
+
+    it("emits 'updated' event on updateTask", () => {
+      const events: TaskEvent[] = [];
+      const task = addTask(board);
+      board.subscribe((e) => events.push(e));
+      board.updateTask(task.id, { title: "Updated Title" });
+
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe("updated");
+      if (events[0].type === "updated") {
+        expect(events[0].taskId).toBe(task.id);
+      }
+    });
+
+    it("notifies multiple listeners", () => {
+      const events1: TaskEvent[] = [];
+      const events2: TaskEvent[] = [];
+      board.subscribe((e) => events1.push(e));
+      board.subscribe((e) => events2.push(e));
+      addTask(board);
+
+      expect(events1).toHaveLength(1);
+      expect(events2).toHaveLength(1);
+    });
+
+    it("handles rapid sequential events", () => {
+      const events: TaskEvent[] = [];
+      board.subscribe((e) => events.push(e));
+
+      const t1 = addTask(board); // created
+      const t2 = addTask(board); // created
+      board.transition(t1.id, "planned"); // status_changed
+      board.transition(t2.id, "planned"); // status_changed
+      board.approve(t1.id); // approved
+      board.approve(t2.id); // approved
+
+      expect(events).toHaveLength(6);
+      expect(events[0].type).toBe("created");
+      expect(events[1].type).toBe("created");
+      expect(events[2].type).toBe("status_changed");
+      expect(events[3].type).toBe("status_changed");
+      expect(events[4].type).toBe("approved");
+      expect(events[5].type).toBe("approved");
+    });
+  });
+
+  describe("unsubscribe", () => {
+    it("stops receiving events after unsubscribing", () => {
+      const events: TaskEvent[] = [];
+      const unsub = board.subscribe((e) => events.push(e));
+      addTask(board); // 1 event
+      unsub();
+      addTask(board); // should not be received
+      expect(events).toHaveLength(1);
+    });
+
+    it("does not affect other listeners when one unsubscribes", () => {
+      const events1: TaskEvent[] = [];
+      const events2: TaskEvent[] = [];
+      const unsub1 = board.subscribe((e) => events1.push(e));
+      board.subscribe((e) => events2.push(e));
+
+      addTask(board);
+      unsub1();
+      addTask(board);
+
+      expect(events1).toHaveLength(1);
+      expect(events2).toHaveLength(2);
+    });
+
+    it("is idempotent (double unsubscribe does not throw)", () => {
+      const unsub = board.subscribe(() => {});
+      unsub();
+      expect(() => unsub()).not.toThrow();
+    });
+  });
+
+  // ── updateTask ────────────────────────────────────────────────────────
+
+  describe("updateTask", () => {
+    it("updates fields on an existing task", () => {
+      const task = addTask(board);
+      const updated = board.updateTask(task.id, {
+        title: "New Title",
+        description: "New description",
+        priority: "critical",
+      });
+      expect(updated.title).toBe("New Title");
+      expect(updated.description).toBe("New description");
+      expect(updated.priority).toBe("critical");
+      expect(updated.id).toBe(task.id);
+    });
+
+    it("preserves the original createdAt", () => {
+      const task = addTask(board);
+      const updated = board.updateTask(task.id, { title: "Changed" });
+      expect(updated.createdAt.getTime()).toBe(task.createdAt.getTime());
+    });
+
+    it("updates the updatedAt timestamp", () => {
+      const task = addTask(board);
+      const updated = board.updateTask(task.id, { title: "Changed" });
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
+        task.updatedAt.getTime(),
+      );
+    });
+
+    it("validates status transition on update", () => {
+      const task = addTask(board); // pending
+      expect(() =>
+        board.updateTask(task.id, { status: "completed" }),
+      ).toThrow('Invalid transition from "pending" to "completed"');
+    });
+
+    it("allows updating status via updateTask for valid transitions", () => {
+      const task = addTask(board); // pending
+      const updated = board.updateTask(task.id, { status: "planned" });
+      expect(updated.status).toBe("planned");
+    });
+
+    it("throws when updating non-existent task", () => {
+      expect(() =>
+        board.updateTask("ghost", { title: "nope" }),
+      ).toThrow('Task "ghost" not found');
+    });
+
+    it("rejects invalid field values via Zod", () => {
+      const task = addTask(board);
+      expect(() =>
+        board.updateTask(task.id, { title: "" }),
+      ).toThrow();
+    });
+  });
+
+  // ── Clear and size ────────────────────────────────────────────────────
+
+  describe("clear", () => {
+    it("removes all tasks from the board", () => {
+      addTask(board);
+      addTask(board);
+      addTask(board);
+      expect(board.size).toBe(3);
+      board.clear();
+      expect(board.size).toBe(0);
+      expect(board.listTasks()).toEqual([]);
+    });
+  });
+
+  describe("size", () => {
+    it("returns 0 for an empty board", () => {
+      expect(board.size).toBe(0);
+    });
+
+    it("tracks additions", () => {
+      addTask(board);
+      expect(board.size).toBe(1);
+      addTask(board);
+      expect(board.size).toBe(2);
+    });
+  });
+
+  // ── Edge cases ────────────────────────────────────────────────────────
+
+  describe("edge cases", () => {
+    it("handles self-referencing dependencies (task depends on itself)", () => {
+      // This is allowed at creation time — the board doesn't prevent it
+      const task = addTask(board, { dependencies: ["self-ref"] });
+      expect(task.dependencies).toContain("self-ref");
+      // The task shows up as blocked since the dep is not completed
+      expect(board.getBlockedTasks()).toHaveLength(1);
+    });
+
+    it("handles multiple rapid transitions through the state machine", () => {
+      const task = addTask(board); // pending
+      board.transition(task.id, "planned");
+      board.transition(task.id, "approved");
+      board.transition(task.id, "in_progress");
+      board.transition(task.id, "review");
+      board.transition(task.id, "completed");
+
+      const final = board.getTaskOrThrow(task.id);
+      expect(final.status).toBe("completed");
+    });
+
+    it("rejects transition from completed to any other status", () => {
+      const task = addTask(board, { status: "in_progress" });
+      board.complete(task.id, "done");
+
+      const allStatuses: TaskStatus[] = [
+        "pending",
+        "planned",
+        "approved",
+        "in_progress",
+        "review",
+        "completed",
+        "rejected",
+      ];
+
+      for (const status of allStatuses) {
+        expect(() => board.transition(task.id, status)).toThrow(
+          `Invalid transition from "completed" to "${status}"`,
+        );
+      }
+    });
+
+    it("supports the reject → pending → planned retry flow", () => {
+      const task = addTask(board); // pending
+      board.transition(task.id, "rejected");
+      board.transition(task.id, "pending");
+      board.submitPlan(task.id, "New plan");
+
+      const retried = board.getTaskOrThrow(task.id);
+      expect(retried.status).toBe("planned");
+      expect(retried.plan).toBe("New plan");
+    });
+
+    it("full workflow: create → plan → approve → assign → start → review → complete", () => {
+      const events: TaskEvent[] = [];
+      board.subscribe((e) => events.push(e));
+
+      const task = addTask(board, { title: "Feature X" });
+      board.submitPlan(task.id, "Implementation plan for X");
+      board.approve(task.id);
+      board.assignTask(task.id, "agent-dev");
+      board.transition(task.id, "in_progress");
+      board.transition(task.id, "review");
+      board.complete(task.id, "Feature X delivered");
+
+      const final = board.getTaskOrThrow(task.id);
+      expect(final.status).toBe("completed");
+      expect(final.plan).toBe("Implementation plan for X");
+      expect(final.result).toBe("Feature X delivered");
+      expect(final.assignee).toBe("agent-dev");
+
+      // created + plan_submitted + approved + assigned + 2 status_changed + completed
+      expect(events).toHaveLength(7);
+    });
+
+    it("preserves data integrity after many operations", () => {
+      const t1 = addTask(board, { title: "Task 1" });
+      const t2 = addTask(board, { title: "Task 2" });
+      const t3 = addTask(board, {
+        title: "Task 3",
+        dependencies: [t1.id, t2.id],
+      });
+
+      board.transition(t1.id, "planned");
+      board.approve(t1.id);
+      board.transition(t1.id, "in_progress");
+      board.complete(t1.id, "done");
+
+      // t3 still blocked (t2 not completed)
+      expect(board.getBlockedTasks().map((t) => t.id)).toContain(t3.id);
+
+      board.transition(t2.id, "planned");
+      board.approve(t2.id);
+      board.transition(t2.id, "in_progress");
+      board.complete(t2.id, "done");
+
+      // t3 should no longer be blocked (both deps completed)
+      expect(board.getBlockedTasks()).toHaveLength(0);
+
+      expect(board.size).toBe(3);
+    });
+
+    it("all priority values are accepted", () => {
+      const priorities = ["low", "medium", "high", "critical"] as const;
+      for (const priority of priorities) {
+        const task = addTask(board, { priority });
+        expect(task.priority).toBe(priority);
+      }
+    });
+
+    it("handles task with undefined optional fields", () => {
+      const task = addTask(board);
+      expect(task.assignee).toBeUndefined();
+      expect(task.parentTask).toBeUndefined();
+      expect(task.plan).toBeUndefined();
+      expect(task.result).toBeUndefined();
+      expect(task.priority).toBeUndefined();
+    });
+  });
+});

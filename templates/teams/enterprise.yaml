@@ -1,0 +1,15 @@
+name: "Enterprise Team"
+description: "A full-featured engineering team for large-scale projects. Includes dedicated quality assurance, code review, and DevOps roles alongside architects and developers for comprehensive coverage of the entire software lifecycle."
+roles:
+  - role: leader
+    count: 1
+  - role: architect
+    count: 1
+  - role: developer
+    count: 3
+  - role: tester
+    count: 1
+  - role: reviewer
+    count: 1
+  - role: devops
+    count: 1

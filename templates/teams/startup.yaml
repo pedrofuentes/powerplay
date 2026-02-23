@@ -1,0 +1,9 @@
+name: "Startup Team"
+description: "A lean, agile team for fast-moving projects. One leader coordinates an architect and two developers for rapid iteration with strong technical foundations."
+roles:
+  - role: leader
+    count: 1
+  - role: architect
+    count: 1
+  - role: developer
+    count: 2
