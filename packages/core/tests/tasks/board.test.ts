@@ -4,6 +4,7 @@ import type {
   Task,
   TaskEvent,
   TaskStatus,
+  TaskPriority,
   CreateTaskInput,
 } from "../../src/tasks/types.js";
 
@@ -27,6 +28,27 @@ function addTask(
   return board.createTask(makeTaskInput(overrides));
 }
 
+
+/** Builds a complete Task object for importTask tests. */
+function makeFullTask(overrides: Partial<Task> = {}): Task {
+  const now = new Date();
+  return {
+    id: overrides.id ?? "import-task-1",
+    title: overrides.title ?? "Imported Task",
+    description: overrides.description ?? "A task imported from persistence",
+    status: overrides.status ?? ("pending" as TaskStatus),
+    assignee: overrides.assignee,
+    createdBy: overrides.createdBy ?? "leader-1",
+    dependencies: overrides.dependencies ?? [],
+    subtasks: overrides.subtasks ?? [],
+    parentTask: overrides.parentTask,
+    plan: overrides.plan,
+    result: overrides.result,
+    priority: overrides.priority ?? ("medium" as TaskPriority),
+    createdAt: overrides.createdAt ?? now,
+    updatedAt: overrides.updatedAt ?? now,
+  };
+}
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe("TaskBoard", () => {
@@ -940,6 +962,199 @@ describe("TaskBoard", () => {
       expect(task.plan).toBeUndefined();
       expect(task.result).toBeUndefined();
       expect(task.priority).toBeUndefined();
+    });
+  });
+
+  // -- importTask ------------------------------------------------------------
+
+  describe("importTask", () => {
+    it("adds a task to the board", () => {
+      const task = makeFullTask({ id: "imp-1", title: "Imported A" });
+      board.importTask(task);
+      expect(board.size).toBe(1);
+      expect(board.getTask("imp-1")).toBeDefined();
+    });
+
+    it("imported tasks can be queried with getTask", () => {
+      const task = makeFullTask({ id: "imp-2" });
+      board.importTask(task);
+      const found = board.getTask("imp-2");
+      expect(found).toBeDefined();
+      expect(found!.id).toBe("imp-2");
+      expect(found!.title).toBe("Imported Task");
+    });
+
+    it("imported tasks can be queried with getTaskOrThrow", () => {
+      board.importTask(makeFullTask({ id: "imp-3" }));
+      const found = board.getTaskOrThrow("imp-3");
+      expect(found.id).toBe("imp-3");
+    });
+
+    it("imported tasks appear in listTasks with no filter", () => {
+      board.importTask(makeFullTask({ id: "imp-a" }));
+      board.importTask(makeFullTask({ id: "imp-b" }));
+      addTask(board);
+      expect(board.listTasks()).toHaveLength(3);
+    });
+
+    it("imported tasks can be filtered by status via listTasks", () => {
+      board.importTask(makeFullTask({ id: "imp-pend", status: "pending" }));
+      board.importTask(makeFullTask({ id: "imp-plan", status: "planned" }));
+      board.importTask(makeFullTask({ id: "imp-appr", status: "approved" }));
+      expect(board.listTasks({ status: "pending" })).toHaveLength(1);
+      expect(board.listTasks({ status: "planned" })).toHaveLength(1);
+      expect(board.listTasks({ status: "approved" })).toHaveLength(1);
+    });
+
+    it("imported tasks can be filtered by assignee via listTasks", () => {
+      board.importTask(makeFullTask({ id: "imp-1", assignee: "agent-x" }));
+      board.importTask(makeFullTask({ id: "imp-2", assignee: "agent-y" }));
+      board.importTask(makeFullTask({ id: "imp-3", assignee: "agent-x" }));
+      expect(board.listTasks({ assignee: "agent-x" })).toHaveLength(2);
+      expect(board.listTasks({ assignee: "agent-y" })).toHaveLength(1);
+    });
+
+    it("imported tasks participate in state machine transitions", () => {
+      board.importTask(makeFullTask({ id: "imp-trans", status: "pending" }));
+      const planned = board.submitPlan("imp-trans", "The plan");
+      expect(planned.status).toBe("planned");
+      const approved = board.approve("imp-trans");
+      expect(approved.status).toBe("approved");
+      const inProgress = board.transition("imp-trans", "in_progress");
+      expect(inProgress.status).toBe("in_progress");
+      const completed = board.complete("imp-trans", "Done");
+      expect(completed.status).toBe("completed");
+    });
+
+    it("imported tasks respect invalid transitions", () => {
+      board.importTask(makeFullTask({ id: "imp-invalid", status: "pending" }));
+      expect(() => board.approve("imp-invalid")).toThrow();
+    });
+
+    it("preserves all fields (id, status, assignee, etc.)", () => {
+      const createdAt = new Date("2025-01-01T00:00:00.000Z");
+      const updatedAt = new Date("2025-01-02T12:00:00.000Z");
+      const task = makeFullTask({
+        id: "imp-full",
+        title: "Full Task",
+        description: "Some description",
+        status: "in_progress",
+        assignee: "agent-dev",
+        createdBy: "boss",
+        dependencies: ["dep-a", "dep-b"],
+        subtasks: ["sub-1"],
+        parentTask: "parent-epic",
+        plan: "Step 1, Step 2",
+        result: "Partial result",
+        priority: "critical",
+        createdAt,
+        updatedAt,
+      });
+      board.importTask(task);
+      const found = board.getTaskOrThrow("imp-full");
+      expect(found.id).toBe("imp-full");
+      expect(found.title).toBe("Full Task");
+      expect(found.description).toBe("Some description");
+      expect(found.status).toBe("in_progress");
+      expect(found.assignee).toBe("agent-dev");
+      expect(found.createdBy).toBe("boss");
+      expect(found.dependencies).toEqual(["dep-a", "dep-b"]);
+      expect(found.subtasks).toEqual(["sub-1"]);
+      expect(found.parentTask).toBe("parent-epic");
+      expect(found.plan).toBe("Step 1, Step 2");
+      expect(found.result).toBe("Partial result");
+      expect(found.priority).toBe("critical");
+      expect(found.createdAt.toISOString()).toBe(createdAt.toISOString());
+      expect(found.updatedAt.toISOString()).toBe(updatedAt.toISOString());
+    });
+
+    it("overwrites an existing task with the same ID", () => {
+      board.importTask(makeFullTask({ id: "dup-id", title: "Original" }));
+      expect(board.getTaskOrThrow("dup-id").title).toBe("Original");
+      board.importTask(makeFullTask({ id: "dup-id", title: "Replacement" }));
+      expect(board.size).toBe(1);
+      expect(board.getTaskOrThrow("dup-id").title).toBe("Replacement");
+    });
+
+    it("overwrites a task created via createTask with the same ID", () => {
+      const created = addTask(board, { title: "Created Task" });
+      const id = created.id;
+      expect(board.size).toBe(1);
+      board.importTask(makeFullTask({ id, title: "Overwritten" }));
+      expect(board.size).toBe(1);
+      expect(board.getTaskOrThrow(id).title).toBe("Overwritten");
+    });
+
+    it("throws when importing a task with empty id", () => {
+      expect(() => board.importTask(makeFullTask({ id: "" }))).toThrow();
+    });
+
+    it("throws when importing a task with empty title", () => {
+      expect(() => board.importTask(makeFullTask({ title: "" }))).toThrow();
+    });
+
+    it("throws when importing a task with empty createdBy", () => {
+      expect(() => board.importTask(makeFullTask({ createdBy: "" }))).toThrow();
+    });
+
+    it("throws when importing a task with an invalid status", () => {
+      const task = makeFullTask();
+      (task as Record<string, unknown>).status = "invalid_status";
+      expect(() => board.importTask(task)).toThrow();
+    });
+
+    it("throws when importing a task with an invalid priority", () => {
+      const task = makeFullTask();
+      (task as Record<string, unknown>).priority = "ultra";
+      expect(() => board.importTask(task)).toThrow();
+    });
+
+    it("does not emit events when importing", () => {
+      const events: TaskEvent[] = [];
+      board.subscribe((e) => events.push(e));
+      board.importTask(makeFullTask({ id: "silent-import" }));
+      expect(events).toHaveLength(0);
+    });
+
+    it("imported approved tasks appear in getReadyTasks", () => {
+      board.importTask(makeFullTask({ id: "ready-1", status: "approved" }));
+      const ready = board.getReadyTasks();
+      expect(ready).toHaveLength(1);
+      expect(ready[0].id).toBe("ready-1");
+    });
+
+    it("imported tasks with dependencies participate in getBlockedTasks", () => {
+      board.importTask(makeFullTask({ id: "dep-task", status: "pending" }));
+      board.importTask(
+        makeFullTask({
+          id: "blocked-task",
+          status: "approved",
+          dependencies: ["dep-task"],
+        }),
+      );
+      const blocked = board.getBlockedTasks();
+      expect(blocked).toHaveLength(1);
+      expect(blocked[0].id).toBe("blocked-task");
+    });
+
+    it("can import multiple tasks and interact between them", () => {
+      board.importTask(
+        makeFullTask({ id: "task-a", status: "in_progress", title: "Task A" }),
+      );
+      board.importTask(
+        makeFullTask({
+          id: "task-b",
+          status: "approved",
+          dependencies: ["task-a"],
+          title: "Task B",
+        }),
+      );
+      expect(board.getBlockedTasks()).toHaveLength(1);
+      expect(board.getReadyTasks()).toHaveLength(0);
+      board.complete("task-a", "done");
+      expect(board.getReadyTasks()).toHaveLength(1);
+      expect(board.getReadyTasks()[0].id).toBe("task-b");
+      expect(board.getBlockedTasks()).toHaveLength(0);
     });
   });
 });
