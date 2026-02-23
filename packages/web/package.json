@@ -8,7 +8,7 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "next lint",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "clean": "rimraf .next"
   },

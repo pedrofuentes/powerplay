@@ -272,6 +272,14 @@ export class TaskBoard {
     this.tasks.clear();
   }
 
+  /**
+   * Import a task directly into the board without validation or events.
+   * Used to restore tasks from persistence.
+   */
+  importTask(task: Task): void {
+    this.tasks.set(task.id, TaskSchema.parse(task));
+  }
+
   get size(): number {
     return this.tasks.size;
   }

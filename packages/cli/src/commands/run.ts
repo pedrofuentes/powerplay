@@ -7,9 +7,13 @@ import {
   info,
   warn,
   dim,
-  taskStatus as formatTaskStatus,
-  progressBar,
 } from "../utils/output.js";
+import {
+  Orchestrator,
+  TaskStore,
+  type TeamConfig,
+  type OrchestratorEvent,
+} from "@copilot-leader/core";
 
 // ── Run command ─────────────────────────────────────────────────────────────
 
@@ -55,93 +59,43 @@ export function createRunCommand(): Command {
 
         console.log();
 
-        // Attempt to use the Orchestrator (Phase 2)
-        try {
-          const core = await import("@copilot-leader/core");
+        const taskStore = new TaskStore();
+        const orchestrator = new Orchestrator({
+          team: team as unknown as TeamConfig,
+          apiKey,
+          taskStore,
+        });
 
-          if ("Orchestrator" in core) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const OrchestratorClass = (core as any).Orchestrator;
-            const orchestrator = new OrchestratorClass({
-              team,
-              apiKey,
-            });
-
-            // Subscribe to task events for live progress
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            if (typeof (orchestrator as any).on === "function") {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (orchestrator as any).on("task:start", (evt: any) => {
-                info(
-                  `Starting: ${String(evt.title ?? evt.taskId ?? "task")}`,
-                );
-              });
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (orchestrator as any).on("task:progress", (evt: any) => {
-                const current = Number(evt.current ?? 0);
-                const total = Number(evt.total ?? 1);
-                process.stdout.write(
-                  `\r  ${progressBar(current, total)} ${String(evt.title ?? "")}`,
-                );
-              });
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (orchestrator as any).on("task:complete", (evt: any) => {
-                console.log();
-                success(
-                  `Completed: ${String(evt.title ?? evt.taskId ?? "task")}`,
-                );
-              });
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (orchestrator as any).on("task:error", (evt: any) => {
-                console.log();
-                error(
-                  `Failed: ${String(evt.title ?? evt.taskId ?? "task")} — ${String(evt.error ?? "unknown error")}`,
-                );
-              });
-            }
-
-            if (taskId) {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              await (orchestrator as any).runTask(taskId);
-            } else {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              await (orchestrator as any).execute();
-            }
-
-            console.log();
-            success("Execution complete.");
-          } else {
-            showRunPending(taskId);
+        // Subscribe to orchestrator events for live progress
+        orchestrator.subscribe((event: OrchestratorEvent) => {
+          switch (event.type) {
+            case "task_started":
+              info(`Starting: ${event.taskId}`);
+              break;
+            case "task_completed":
+              success(`Completed: ${event.taskId}`);
+              break;
+            case "task_failed":
+              error(`Failed: ${event.taskId} — ${event.error}`);
+              break;
+            case "execution_complete":
+              console.log();
+              dim("Summary:");
+              dim(event.summary);
+              break;
           }
-        } catch {
-          showRunPending(taskId);
+        });
+
+        if (taskId) {
+          await orchestrator.runTask(taskId);
+        } else {
+          await orchestrator.execute();
         }
+
+        console.log();
+        success("Execution complete.");
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       }
     });
-}
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-function showRunPending(taskId?: string): void {
-  warn(
-    "The Orchestrator module is not yet available (Phase 2 — being built in parallel).",
-  );
-  console.log();
-  info("Once available, this command will:");
-  if (taskId) {
-    dim(`  1. Load task ${taskId}`);
-    dim("  2. Assign it to the appropriate agent");
-    dim("  3. Execute and show live progress");
-  } else {
-    dim("  1. Find all approved tasks");
-    dim("  2. Execute them in dependency order");
-    dim("  3. Show live progress with status updates");
-  }
-  console.log();
-  dim("Example progress:");
-  dim("  " + formatTaskStatus("in_progress") + " Building API endpoints");
-  dim("  " + progressBar(3, 5));
-  dim("  " + formatTaskStatus("completed") + "  Database schema migration");
 }

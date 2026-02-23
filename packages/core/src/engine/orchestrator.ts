@@ -8,6 +8,7 @@ import { TaskBoard } from "../tasks/board.js";
 import { MessageBus } from "../messages/bus.js";
 import { AgentExecutor } from "./executor.js";
 import { LeaderAgent } from "./leader.js";
+import type { TaskStore } from "../persistence/tasks.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -15,11 +16,21 @@ export type OrchestratorEvent =
   | { type: "plan_created"; tasks: Task[] }
   | { type: "plan_approved" }
   | { type: "plan_rejected"; reason: string }
+  | { type: "task_approved"; taskId: string }
+  | { type: "task_rejected"; taskId: string; reason: string }
   | { type: "task_started"; taskId: string }
   | { type: "task_completed"; taskId: string; result: AgentRunResult }
   | { type: "task_failed"; taskId: string; error: string }
   | { type: "execution_complete"; summary: string }
   | { type: "message"; from: string; to: string; content: string };
+
+// ── Orchestrator Options ────────────────────────────────────────────────────
+
+export interface OrchestratorOptions {
+  team: TeamConfig;
+  apiKey: string;
+  taskStore?: TaskStore;
+}
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
 
@@ -33,13 +44,30 @@ export class Orchestrator {
   private listeners: Set<(event: OrchestratorEvent) => void> = new Set();
   private plannedTasks: Task[] = [];
   private agentSessions: Map<string, string> = new Map(); // agentId -> sessionId
+  private taskStore?: TaskStore;
 
-  constructor(team: TeamConfig, apiKey: string) {
+  constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
+    // Support both old (team, apiKey) and new (options) signatures
+    let team: TeamConfig;
+    let resolvedApiKey: string;
+
+    if (apiKey !== undefined) {
+      // Old signature: constructor(team, apiKey)
+      team = teamOrOptions as TeamConfig;
+      resolvedApiKey = apiKey;
+    } else {
+      // New signature: constructor(options)
+      const options = teamOrOptions as OrchestratorOptions;
+      team = options.team;
+      resolvedApiKey = options.apiKey;
+      this.taskStore = options.taskStore;
+    }
+
     this.team = team;
     this.taskBoard = new TaskBoard();
     this.messageBus = new MessageBus();
 
-    this.executor = new AgentExecutor({ apiKey });
+    this.executor = new AgentExecutor({ apiKey: resolvedApiKey });
 
     this.context = {
       taskBoard: this.taskBoard,
@@ -49,6 +77,40 @@ export class Orchestrator {
     };
 
     this.leader = new LeaderAgent(team.leader, this.context, this.executor);
+
+    // If a task store is provided, load existing tasks into the board
+    if (this.taskStore) {
+      this.loadTasksFromStore();
+    }
+  }
+
+  // ── Persistence Helpers ──────────────────────────────────────────────
+
+  private loadTasksFromStore(): void {
+    if (!this.taskStore) return;
+    const tasks = this.taskStore.list();
+    for (const task of tasks) {
+      // Import tasks directly into the board's internal state
+      this.taskBoard.importTask(task);
+    }
+  }
+
+  private persistTask(taskId: string): void {
+    if (!this.taskStore) return;
+    const task = this.taskBoard.getTask(taskId);
+    if (task) {
+      this.taskStore.save(task);
+    }
+  }
+
+  private persistAllPlannedTasks(): void {
+    if (!this.taskStore) return;
+    for (const task of this.plannedTasks) {
+      const current = this.taskBoard.getTask(task.id);
+      if (current) {
+        this.taskStore.save(current);
+      }
+    }
   }
 
   // ── Plan ──────────────────────────────────────────────────────────────
@@ -56,6 +118,7 @@ export class Orchestrator {
   async plan(objective: string): Promise<Task[]> {
     const tasks = await this.leader.decompose(objective);
     this.plannedTasks = tasks;
+    this.persistAllPlannedTasks();
     this.emit({ type: "plan_created", tasks });
     return tasks;
   }
@@ -68,6 +131,7 @@ export class Orchestrator {
       if (current && current.status === "pending") {
         this.taskBoard.submitPlan(task.id, current.description);
         this.taskBoard.approve(task.id);
+        this.persistTask(task.id);
       }
     }
     this.emit({ type: "plan_approved" });
@@ -78,10 +142,47 @@ export class Orchestrator {
       const current = this.taskBoard.getTask(task.id);
       if (current && current.status === "pending") {
         this.taskBoard.reject(task.id, reason);
+        this.persistTask(task.id);
       }
     }
     this.plannedTasks = [];
     this.emit({ type: "plan_rejected", reason });
+  }
+
+  // ── Individual Task Approval / Rejection ────────────────────────────
+
+  approveTask(taskId: string): Task {
+    const task = this.taskBoard.getTask(taskId);
+    if (!task) {
+      throw new Error(`Task "${taskId}" not found`);
+    }
+    // If pending, move through planned → approved
+    if (task.status === "pending") {
+      this.taskBoard.submitPlan(taskId, task.description);
+      this.taskBoard.approve(taskId);
+    } else if (task.status === "planned") {
+      this.taskBoard.approve(taskId);
+    } else {
+      throw new Error(
+        `Task "${taskId}" is in status "${task.status}" and cannot be approved`,
+      );
+    }
+    this.persistTask(taskId);
+    const updated = this.taskBoard.getTaskOrThrow(taskId);
+    this.emit({ type: "task_approved", taskId });
+    return updated;
+  }
+
+  rejectTask(taskId: string, reason: string): Task {
+    const task = this.taskBoard.getTask(taskId);
+    if (!task) {
+      throw new Error(`Task "${taskId}" not found`);
+    }
+    this.taskBoard.reject(taskId, reason);
+    this.persistTask(taskId);
+    const updated = this.taskBoard.getTaskOrThrow(taskId);
+    this.emit({ type: "task_rejected", taskId, reason });
+    return updated;
   }
 
   // ── Execute ───────────────────────────────────────────────────────────
@@ -91,6 +192,10 @@ export class Orchestrator {
     const approvedTasks = this.taskBoard.listTasks({ status: "approved" });
     if (approvedTasks.length > 0) {
       await this.leader.assignTasks(approvedTasks);
+      // Persist assignment changes
+      for (const task of approvedTasks) {
+        this.persistTask(task.id);
+      }
     }
 
     // Run all approved tasks respecting dependencies
@@ -102,6 +207,7 @@ export class Orchestrator {
         try {
           this.emit({ type: "task_started", taskId: task.id });
           this.taskBoard.transition(task.id, "in_progress");
+          this.persistTask(task.id);
 
           const result = await this.runTask(task.id);
 
@@ -110,6 +216,7 @@ export class Orchestrator {
             task.id,
             result.response || "Task completed",
           );
+          this.persistTask(task.id);
           this.emit({
             type: "task_completed",
             taskId: task.id,
@@ -119,6 +226,7 @@ export class Orchestrator {
           const errorMsg =
             err instanceof Error ? err.message : String(err);
           this.taskBoard.reject(task.id, errorMsg);
+          this.persistTask(task.id);
           this.emit({
             type: "task_failed",
             taskId: task.id,
@@ -233,5 +341,13 @@ Provide a detailed result of your work.`;
 
   getMessageBus(): MessageBus {
     return this.messageBus;
+  }
+
+  getTeam(): TeamConfig {
+    return this.team;
+  }
+
+  listAllTasks(): Task[] {
+    return this.taskBoard.listTasks();
   }
 }

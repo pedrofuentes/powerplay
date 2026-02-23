@@ -34,5 +34,5 @@ export type { PersistedSession } from "./persistence/sessions.js";
 export * from "./engine/types.js";
 export { AgentExecutor } from "./engine/executor.js";
 export { LeaderAgent } from "./engine/leader.js";
-export { Orchestrator, type OrchestratorEvent } from "./engine/orchestrator.js";
+export { Orchestrator, type OrchestratorEvent, type OrchestratorOptions } from "./engine/orchestrator.js";
 export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";

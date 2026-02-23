@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
 import type { AgentRunResult } from "../../src/engine/types.js";
@@ -19,6 +19,11 @@ vi.mock("@anthropic-ai/sdk", () => {
     },
   };
 });
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { TaskStore } from "../../src/persistence/tasks.js";
 
 // Must import after vi.mock
 import { Orchestrator } from "../../src/engine/orchestrator.js";
@@ -545,6 +550,452 @@ describe("Orchestrator", () => {
 
       expect(events1.filter((e) => e.type === "plan_created")).toHaveLength(1);
       expect(events2.filter((e) => e.type === "plan_created")).toHaveLength(2);
+    });
+  });
+
+  // -- Constructor overloading -----------------------------------------------
+
+  describe("constructor overloading", () => {
+    it("works with old (team, apiKey) signature", () => {
+      const orch = new Orchestrator(makeTeamConfig(), "test-key");
+      expect(orch.getTaskBoard()).toBeDefined();
+      expect(orch.getMessageBus()).toBeDefined();
+    });
+
+    it("works with new options-based signature", () => {
+      const orch = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+      });
+      expect(orch.getTaskBoard()).toBeDefined();
+      expect(orch.getMessageBus()).toBeDefined();
+    });
+
+    it("options-based constructor accepts optional taskStore", () => {
+      const tmpDir = mkdtempSync(join(tmpdir(), "orch-ctor-test-"));
+      try {
+        const store = new TaskStore(tmpDir);
+        const orch = new Orchestrator({
+          team: makeTeamConfig(),
+          apiKey: "test-key",
+          taskStore: store,
+        });
+        expect(orch.getTaskBoard()).toBeDefined();
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  // -- approveTask -----------------------------------------------------------
+
+  describe("approveTask", () => {
+    it("approves a single task from pending status (pending -> planned -> approved)", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Approve me", description: "Single approval" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].status).toBe("pending");
+
+      const approved = orchestrator.approveTask(tasks[0].id);
+      expect(approved.status).toBe("approved");
+    });
+
+    it("approves a task from planned status (planned -> approved)", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Plan then approve", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      // Manually transition to planned
+      orchestrator.getTaskBoard().submitPlan(tasks[0].id, "A plan");
+
+      const approved = orchestrator.approveTask(tasks[0].id);
+      expect(approved.status).toBe("approved");
+    });
+
+    it("throws on non-existent task", () => {
+      expect(() => orchestrator.approveTask("nonexistent-id")).toThrow(
+        'Task "nonexistent-id" not found',
+      );
+    });
+
+    it("throws on already approved task", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Already done", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      orchestrator.approveTask(tasks[0].id);
+
+      expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(
+        /cannot be approved/,
+      );
+    });
+
+    it("throws on completed task", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Completed", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      // Force to completed state
+      const board = orchestrator.getTaskBoard();
+      board.submitPlan(tasks[0].id, "plan");
+      board.approve(tasks[0].id);
+      board.transition(tasks[0].id, "in_progress");
+      board.complete(tasks[0].id, "done");
+
+      expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(
+        /cannot be approved/,
+      );
+    });
+
+    it("emits task_approved event", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Event test", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e) => events.push(e));
+
+      orchestrator.approveTask(tasks[0].id);
+
+      const approvedEvent = events.find((e) => e.type === "task_approved");
+      expect(approvedEvent).toBeDefined();
+      if (approvedEvent && approvedEvent.type === "task_approved") {
+        expect(approvedEvent.taskId).toBe(tasks[0].id);
+      }
+    });
+  });
+
+  // -- rejectTask ------------------------------------------------------------
+
+  describe("rejectTask", () => {
+    it("rejects a single task with a reason", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Reject me", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      const rejected = orchestrator.rejectTask(tasks[0].id, "Not needed");
+
+      expect(rejected.status).toBe("rejected");
+      expect(rejected.result).toBe("Not needed");
+    });
+
+    it("throws on non-existent task", () => {
+      expect(() =>
+        orchestrator.rejectTask("ghost", "no reason"),
+      ).toThrow('Task "ghost" not found');
+    });
+
+    it("emits task_rejected event", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Reject event", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e) => events.push(e));
+
+      orchestrator.rejectTask(tasks[0].id, "Bad approach");
+
+      const rejectedEvent = events.find((e) => e.type === "task_rejected");
+      expect(rejectedEvent).toBeDefined();
+      if (rejectedEvent && rejectedEvent.type === "task_rejected") {
+        expect(rejectedEvent.taskId).toBe(tasks[0].id);
+        expect(rejectedEvent.reason).toBe("Bad approach");
+      }
+    });
+  });
+
+  // -- getTeam ---------------------------------------------------------------
+
+  describe("getTeam", () => {
+    it("returns the team config", () => {
+      const team = orchestrator.getTeam();
+      expect(team).toBeDefined();
+      expect(team.id).toBe("team-1");
+      expect(team.name).toBe("Test Team");
+      expect(team.leader.id).toBe("leader-1");
+      expect(team.members).toHaveLength(2);
+    });
+  });
+
+  // -- listAllTasks ----------------------------------------------------------
+
+  describe("listAllTasks", () => {
+    it("returns all tasks from the board", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Task A", description: "First" },
+            },
+            {
+              name: "create_task",
+              input: { title: "Task B", description: "Second" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      await orchestrator.plan("Test");
+
+      const allTasks = orchestrator.listAllTasks();
+      expect(allTasks).toHaveLength(2);
+      expect(allTasks.map((t) => t.title).sort()).toEqual(["Task A", "Task B"]);
+    });
+
+    it("returns empty array when no tasks exist", () => {
+      expect(orchestrator.listAllTasks()).toEqual([]);
+    });
+  });
+
+  // -- TaskStore persistence -------------------------------------------------
+
+  describe("TaskStore persistence", () => {
+    let tmpDir: string;
+    let store: TaskStore;
+    let orchWithStore: Orchestrator;
+
+    beforeEach(() => {
+      tmpDir = mkdtempSync(join(tmpdir(), "orch-persist-test-"));
+      store = new TaskStore(tmpDir);
+      orchWithStore = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        taskStore: store,
+      });
+    });
+
+    afterEach(() => {
+      rmSync(tmpDir, { recursive: true, force: true });
+    });
+
+    it("persists tasks created via plan()", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Persist me", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchWithStore.plan("Test");
+      expect(tasks).toHaveLength(1);
+
+      // Verify task was persisted to store
+      const stored = store.get(tasks[0].id);
+      expect(stored).not.toBeNull();
+      expect(stored!.title).toBe("Persist me");
+    });
+
+    it("persists tasks approved via approvePlan()", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Approve persist", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchWithStore.plan("Test");
+      await orchWithStore.approvePlan();
+
+      const stored = store.get(tasks[0].id);
+      expect(stored).not.toBeNull();
+      expect(stored!.status).toBe("approved");
+    });
+
+    it("persists tasks rejected via rejectPlan()", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Reject persist", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchWithStore.plan("Test");
+      await orchWithStore.rejectPlan("Bad plan");
+
+      const stored = store.get(tasks[0].id);
+      expect(stored).not.toBeNull();
+      expect(stored!.status).toBe("rejected");
+      expect(stored!.result).toBe("Bad plan");
+    });
+
+    it("persists tasks approved via approveTask()", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Single approve persist", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchWithStore.plan("Test");
+      orchWithStore.approveTask(tasks[0].id);
+
+      const stored = store.get(tasks[0].id);
+      expect(stored).not.toBeNull();
+      expect(stored!.status).toBe("approved");
+    });
+
+    it("constructor loads existing tasks from store", async () => {
+      // Create tasks in the first orchestrator
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Persistent Task", description: "Survives restart" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchWithStore.plan("Test");
+      const taskId = tasks[0].id;
+
+      // Create a NEW orchestrator with the same store
+      vi.clearAllMocks();
+      const orchWithStore2 = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        taskStore: store,
+      });
+
+      // The new orchestrator should have the task loaded
+      const allTasks = orchWithStore2.listAllTasks();
+      expect(allTasks).toHaveLength(1);
+      expect(allTasks[0].id).toBe(taskId);
+      expect(allTasks[0].title).toBe("Persistent Task");
+    });
+  });
+
+  // -- Event types for task_approved and task_rejected -----------------------
+
+  describe("event types", () => {
+    it("task_approved event fires with correct taskId", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Event task", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e) => events.push(e));
+
+      orchestrator.approveTask(tasks[0].id);
+
+      const evt = events.find((e) => e.type === "task_approved");
+      expect(evt).toBeDefined();
+      expect(evt!.type).toBe("task_approved");
+      if (evt && evt.type === "task_approved") {
+        expect(evt.taskId).toBe(tasks[0].id);
+      }
+    });
+
+    it("task_rejected event fires with correct taskId and reason", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Reject event task", description: "Test" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      const tasks = await orchestrator.plan("Test");
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e) => events.push(e));
+
+      orchestrator.rejectTask(tasks[0].id, "No good");
+
+      const evt = events.find((e) => e.type === "task_rejected");
+      expect(evt).toBeDefined();
+      if (evt && evt.type === "task_rejected") {
+        expect(evt.taskId).toBe(tasks[0].id);
+        expect(evt.reason).toBe("No good");
+      }
     });
   });
 });
