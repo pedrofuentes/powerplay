@@ -24,3 +24,15 @@ export {
   loadTeamPreset,
   loadAllTeamPresets,
 } from "./agents/templates/loader.js";
+
+export { JsonStore } from "./persistence/store.js";
+export { TeamStore } from "./persistence/teams.js";
+export { TaskStore } from "./persistence/tasks.js";
+export { SessionStore } from "./persistence/sessions.js";
+export type { PersistedSession } from "./persistence/sessions.js";
+
+export * from "./engine/types.js";
+export { AgentExecutor } from "./engine/executor.js";
+export { LeaderAgent } from "./engine/leader.js";
+export { Orchestrator, type OrchestratorEvent } from "./engine/orchestrator.js";
+export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";
