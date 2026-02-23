@@ -1,0 +1,295 @@
+import { nanoid } from "nanoid";
+import {
+  type Task,
+  type TaskEvent,
+  type TaskStatus,
+  type CreateTaskInput,
+  TaskSchema,
+  CreateTaskInputSchema,
+} from "./types.js";
+
+// ── Valid state transitions ──────────────────────────────────────────────────
+
+const VALID_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
+  pending: ["planned", "rejected"],
+  planned: ["approved", "rejected"],
+  approved: ["in_progress", "rejected"],
+  in_progress: ["review", "completed", "rejected"],
+  review: ["completed", "in_progress", "rejected"],
+  rejected: ["pending"],
+  completed: [],
+};
+
+// ── TaskBoard ────────────────────────────────────────────────────────────────
+
+export class TaskBoard {
+  private tasks: Map<string, Task> = new Map();
+  private listeners: Set<(event: TaskEvent) => void> = new Set();
+
+  createTask(input: CreateTaskInput): Task {
+    const validated = CreateTaskInputSchema.parse(input);
+
+    const now = new Date();
+    const task = TaskSchema.parse({
+      id: nanoid(),
+      title: validated.title,
+      description: validated.description,
+      status: validated.status ?? "pending",
+      assignee: validated.assignee,
+      createdBy: validated.createdBy,
+      dependencies: validated.dependencies ?? [],
+      subtasks: validated.subtasks ?? [],
+      parentTask: validated.parentTask,
+      plan: validated.plan,
+      result: validated.result,
+      priority: validated.priority,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    this.tasks.set(task.id, task);
+    this.emit({ type: "created", task, timestamp: new Date() });
+    return task;
+  }
+
+  getTask(id: string): Task | undefined {
+    return this.tasks.get(id);
+  }
+
+  getTaskOrThrow(id: string): Task {
+    const task = this.tasks.get(id);
+    if (!task) throw new Error(`Task "${id}" not found`);
+    return task;
+  }
+
+  listTasks(filter?: {
+    status?: TaskStatus;
+    assignee?: string;
+    parentTask?: string;
+  }): Task[] {
+    let result = Array.from(this.tasks.values());
+
+    if (filter?.status) {
+      result = result.filter((t) => t.status === filter.status);
+    }
+    if (filter?.assignee) {
+      result = result.filter((t) => t.assignee === filter.assignee);
+    }
+    if (filter?.parentTask !== undefined) {
+      result = result.filter((t) => t.parentTask === filter.parentTask);
+    }
+
+    return result;
+  }
+
+  updateTask(
+    id: string,
+    updates: Partial<Omit<Task, "id" | "createdAt">>,
+  ): Task {
+    const existing = this.getTaskOrThrow(id);
+
+    // If status is being changed, validate the transition
+    if (updates.status && updates.status !== existing.status) {
+      this.validateTransition(existing.status, updates.status);
+    }
+
+    const updated = TaskSchema.parse({
+      ...existing,
+      ...updates,
+      id: existing.id,
+      createdAt: existing.createdAt,
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "updated",
+      taskId: id,
+      updates,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  transition(id: string, newStatus: TaskStatus): Task {
+    const existing = this.getTaskOrThrow(id);
+    this.validateTransition(existing.status, newStatus);
+
+    const from = existing.status;
+    const updated = TaskSchema.parse({
+      ...existing,
+      status: newStatus,
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "status_changed",
+      taskId: id,
+      from,
+      to: newStatus,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  assignTask(id: string, agentId: string): Task {
+    const existing = this.getTaskOrThrow(id);
+
+    const updated = TaskSchema.parse({
+      ...existing,
+      assignee: agentId,
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "assigned",
+      taskId: id,
+      agentId,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  submitPlan(id: string, plan: string): Task {
+    const existing = this.getTaskOrThrow(id);
+    this.validateTransition(existing.status, "planned");
+
+    const updated = TaskSchema.parse({
+      ...existing,
+      plan,
+      status: "planned",
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "plan_submitted",
+      taskId: id,
+      plan,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  approve(id: string): Task {
+    const existing = this.getTaskOrThrow(id);
+    this.validateTransition(existing.status, "approved");
+
+    const updated = TaskSchema.parse({
+      ...existing,
+      status: "approved",
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "approved",
+      taskId: id,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  reject(id: string, reason: string): Task {
+    const existing = this.getTaskOrThrow(id);
+    this.validateTransition(existing.status, "rejected");
+
+    const updated = TaskSchema.parse({
+      ...existing,
+      status: "rejected",
+      result: reason,
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "rejected",
+      taskId: id,
+      reason,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  complete(id: string, result: string): Task {
+    const existing = this.getTaskOrThrow(id);
+    this.validateTransition(existing.status, "completed");
+
+    const updated = TaskSchema.parse({
+      ...existing,
+      status: "completed",
+      result,
+      updatedAt: new Date(),
+    });
+
+    this.tasks.set(id, updated);
+    this.emit({
+      type: "completed",
+      taskId: id,
+      result,
+      timestamp: new Date(),
+    });
+    return updated;
+  }
+
+  getBlockedTasks(): Task[] {
+    return Array.from(this.tasks.values()).filter((task) => {
+      if (task.dependencies.length === 0) return false;
+      return task.dependencies.some((depId) => {
+        const dep = this.tasks.get(depId);
+        return !dep || dep.status !== "completed";
+      });
+    });
+  }
+
+  getReadyTasks(): Task[] {
+    return Array.from(this.tasks.values()).filter((task) => {
+      if (task.status !== "approved") return false;
+      if (task.dependencies.length === 0) return true;
+      return task.dependencies.every((depId) => {
+        const dep = this.tasks.get(depId);
+        return dep && dep.status === "completed";
+      });
+    });
+  }
+
+  subscribe(listener: (event: TaskEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private emit(event: TaskEvent): void {
+    for (const listener of this.listeners) {
+      listener(event);
+    }
+  }
+
+  clear(): void {
+    this.tasks.clear();
+  }
+
+  /**
+   * Import a task directly into the board without validation or events.
+   * Used to restore tasks from persistence.
+   */
+  importTask(task: Task): void {
+    this.tasks.set(task.id, TaskSchema.parse(task));
+  }
+
+  get size(): number {
+    return this.tasks.size;
+  }
+
+  private validateTransition(from: TaskStatus, to: TaskStatus): void {
+    const allowed = VALID_TRANSITIONS[from];
+    if (!allowed.includes(to)) {
+      throw new Error(
+        `Invalid transition from "${from}" to "${to}"`,
+      );
+    }
+  }
+}

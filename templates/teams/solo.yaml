@@ -1,0 +1,7 @@
+name: "Solo Team"
+description: "The minimal viable team for simple tasks and quick prototyping. A leader provides structure and oversight while a single developer handles all implementation work."
+roles:
+  - role: leader
+    count: 1
+  - role: developer
+    count: 1

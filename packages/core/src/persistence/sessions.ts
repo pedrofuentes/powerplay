@@ -1,0 +1,50 @@
+import type { Message } from "../messages/types.js";
+import { JsonStore } from "./store.js";
+
+export type SessionStatus = "active" | "paused" | "completed" | "aborted";
+
+export interface PersistedSession {
+  id: string;
+  agentId: string;
+  teamId: string;
+  messages: Message[];
+  status: SessionStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export class SessionStore {
+  private store: JsonStore<PersistedSession>;
+
+  constructor(basePath?: string) {
+    this.store = new JsonStore<PersistedSession>("sessions", basePath);
+  }
+
+  save(session: PersistedSession): void {
+    this.store.save(session);
+  }
+
+  get(id: string): PersistedSession | null {
+    return this.store.get(id);
+  }
+
+  list(): PersistedSession[] {
+    return this.store.list();
+  }
+
+  listByTeam(teamId: string): PersistedSession[] {
+    return this.store.list().filter((s) => s.teamId === teamId);
+  }
+
+  listByAgent(agentId: string): PersistedSession[] {
+    return this.store.list().filter((s) => s.agentId === agentId);
+  }
+
+  delete(id: string): boolean {
+    return this.store.delete(id);
+  }
+
+  clear(): void {
+    this.store.clear();
+  }
+}
