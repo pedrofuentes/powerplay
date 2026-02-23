@@ -9,6 +9,11 @@ import {
   dim,
 } from "../utils/output.js";
 import { createInterface } from "node:readline/promises";
+import {
+  Orchestrator,
+  TaskStore,
+  type TeamConfig,
+} from "@copilot-leader/core";
 
 // ── Chat command ────────────────────────────────────────────────────────────
 
@@ -43,7 +48,7 @@ export function createChatCommand(): Command {
           return;
         }
 
-        // Resolve target agent
+        // Resolve target agent name
         const targetAgent = agentName ?? "leader";
         const resolvedAgent = resolveAgent(team, targetAgent);
         if (!resolvedAgent) {
@@ -52,56 +57,37 @@ export function createChatCommand(): Command {
           return;
         }
 
-        // Attempt to use AgentExecutor from core (Phase 2)
-        let agentExecutor: AgentChatInterface | undefined;
-        try {
-          const core = await import("@copilot-leader/core");
-          if ("AgentExecutor" in core) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const AgentExecutorClass = (core as any).AgentExecutor;
-            agentExecutor = new AgentExecutorClass({
-              agent: resolvedAgent,
-              apiKey,
-            }) as AgentChatInterface;
-          }
-        } catch {
-          // AgentExecutor not available yet
-        }
+        // Create orchestrator for chat
+        const taskStore = new TaskStore();
+        const orchestrator = new Orchestrator({
+          team: team as unknown as TeamConfig,
+          apiKey,
+          taskStore,
+        });
 
-        await startChatLoop(team, resolvedAgent, agentExecutor);
+        await startChatLoop(team, resolvedAgent, orchestrator);
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       }
     });
 }
 
-// ── Types ───────────────────────────────────────────────────────────────────
-
-interface AgentChatInterface {
-  chat(message: string): Promise<string>;
-}
-
 // ── Chat loop ───────────────────────────────────────────────────────────────
 
-async function startChatLoop(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  team: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  agent: any,
-  executor?: AgentChatInterface,
-): Promise<void> {
-  const agentName = String(agent["name"] ?? agent["role"]?.["title"] ?? "Agent");
+interface ResolvedAgent {
+  id: string;
+  name: string;
+  isLeader: boolean;
+}
 
-  header(`Chat with ${agentName}`);
+async function startChatLoop(
+  team: ReturnType<typeof loadTeamFile>,
+  agent: ResolvedAgent,
+  orchestrator: Orchestrator,
+): Promise<void> {
+  header(`Chat with ${agent.name}`);
   dim("Commands: /exit, /switch <agent>, /status, /help");
   console.log();
-
-  if (!executor) {
-    warn(
-      "AgentExecutor not available yet (Phase 2). Running in echo mode — messages are not sent to AI.",
-    );
-    console.log();
-  }
 
   const rl = createInterface({
     input: process.stdin,
@@ -109,12 +95,10 @@ async function startChatLoop(
   });
 
   let currentAgent = agent;
-  let currentExecutor = executor;
-  let currentName = agentName;
 
   try {
     while (true) {
-      const input = await rl.question(`you → ${currentName}: `);
+      const input = await rl.question(`you → ${currentAgent.name}: `);
       const trimmed = input.trim();
 
       if (!trimmed) continue;
@@ -142,23 +126,14 @@ async function startChatLoop(
               listAvailableAgents(team);
             } else {
               currentAgent = newAgent;
-              currentName = String(
-                currentAgent["name"] ??
-                  currentAgent["role"]?.["title"] ??
-                  "Agent",
-              );
-              currentExecutor = undefined; // Would need to create new executor
-              success(`Switched to ${currentName}.`);
+              success(`Switched to ${currentAgent.name}.`);
             }
             break;
           }
 
           case "status":
-            info(`Chatting with: ${currentName}`);
-            info(`Team: ${String(team["name"] ?? "Unknown")}`);
-            dim(
-              `Executor: ${currentExecutor ? "active" : "not available (echo mode)"}`,
-            );
+            info(`Chatting with: ${currentAgent.name}`);
+            info(`Team: ${team?.name ?? "Unknown"}`);
             break;
 
           case "help":
@@ -176,20 +151,18 @@ async function startChatLoop(
         continue;
       }
 
-      // Send message to agent
-      if (currentExecutor) {
-        try {
-          const response = await currentExecutor.chat(trimmed);
-          console.log(`${currentName}: ${response}`);
-        } catch (chatErr) {
-          error(
-            `Chat error: ${chatErr instanceof Error ? chatErr.message : String(chatErr)}`,
-          );
+      // Send message to agent via orchestrator
+      try {
+        let response: string;
+        if (currentAgent.isLeader) {
+          response = await orchestrator.chatWithLeader(trimmed);
+        } else {
+          response = await orchestrator.chatWithAgent(currentAgent.id, trimmed);
         }
-      } else {
-        // Echo mode — no AI backend
-        dim(
-          `[${currentName} received your message. AI responses require the AgentExecutor module (Phase 2).]`,
+        console.log(`${currentAgent.name}: ${response}`);
+      } catch (chatErr) {
+        error(
+          `Chat error: ${chatErr instanceof Error ? chatErr.message : String(chatErr)}`,
         );
       }
 
@@ -202,53 +175,64 @@ async function startChatLoop(
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function resolveAgent(team: any, name: string): Record<string, unknown> | undefined {
-  const leader = team["leader"] as Record<string, unknown>;
+function resolveAgent(
+  team: ReturnType<typeof loadTeamFile>,
+  name: string,
+): ResolvedAgent | undefined {
+  if (!team) return undefined;
+
+  const leader = team.leader as Record<string, unknown>;
+  const leaderRole = leader["role"] as Record<string, unknown> | undefined;
 
   // Check if asking for leader
   if (
     name === "leader" ||
-    String(leader["name"]).toLowerCase() === name.toLowerCase() ||
-    String((leader["role"] as Record<string, unknown>)?.["id"]).toLowerCase() ===
-      name.toLowerCase()
+    String(leader["name"] ?? "").toLowerCase() === name.toLowerCase() ||
+    String(leaderRole?.["id"] ?? "").toLowerCase() === name.toLowerCase()
   ) {
-    return leader;
+    return {
+      id: String(leader["id"] ?? "leader"),
+      name: String(leader["name"] ?? leaderRole?.["title"] ?? "Leader"),
+      isLeader: true,
+    };
   }
 
   // Search members
-  for (const member of (team["members"] ?? []) as Record<string, unknown>[]) {
+  for (const member of (team.members ?? []) as Record<string, unknown>[]) {
     const agent = member["agent"] as Record<string, unknown>;
     if (!agent) continue;
 
+    const role = agent["role"] as Record<string, unknown> | undefined;
     const agentName = String(agent["name"] ?? "").toLowerCase();
-    const agentRoleId = String(
-      (agent["role"] as Record<string, unknown>)?.["id"] ?? "",
-    ).toLowerCase();
-    const agentRoleTitle = String(
-      (agent["role"] as Record<string, unknown>)?.["title"] ?? "",
-    ).toLowerCase();
+    const agentRoleId = String(role?.["id"] ?? "").toLowerCase();
+    const agentRoleTitle = String(role?.["title"] ?? "").toLowerCase();
 
     if (
       agentName === name.toLowerCase() ||
       agentRoleId === name.toLowerCase() ||
       agentRoleTitle === name.toLowerCase()
     ) {
-      return agent;
+      return {
+        id: String(agent["id"] ?? ""),
+        name: String(agent["name"] ?? role?.["title"] ?? "Agent"),
+        isLeader: false,
+      };
     }
   }
 
   return undefined;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function listAvailableAgents(team: any): void {
-  const leader = team["leader"] as Record<string, unknown>;
+function listAvailableAgents(team: ReturnType<typeof loadTeamFile>): void {
+  if (!team) return;
+
+  const leader = team.leader as Record<string, unknown>;
+  const leaderRole = leader["role"] as Record<string, unknown> | undefined;
   dim("Available agents:");
   dim(
-    `  leader — ${String(leader["name"] ?? (leader["role"] as Record<string, unknown>)?.["title"] ?? "Leader")}`,
+    `  leader — ${String(leader["name"] ?? leaderRole?.["title"] ?? "Leader")}`,
   );
-  for (const member of (team["members"] ?? []) as Record<string, unknown>[]) {
+  for (const member of (team.members ?? []) as Record<string, unknown>[]) {
     const agent = member["agent"] as Record<string, unknown>;
     if (!agent) continue;
     const role = agent["role"] as Record<string, unknown>;

@@ -15,6 +15,7 @@ import {
   taskStatus as formatTaskStatus,
   progressBar,
 } from "../utils/output.js";
+import { TaskStore, type Task } from "@copilot-leader/core";
 
 // ── Status command ──────────────────────────────────────────────────────────
 
@@ -88,39 +89,45 @@ function displayStatus(team: SerializedTeamConfig): void {
   table(agentHeaders, agentRows);
   console.log();
 
-  // Task status — attempt to load from orchestrator if available
-  displayTaskStatus(team);
+  // Task status from persistent store
+  displayTaskStatus();
 }
 
-function displayTaskStatus(team: SerializedTeamConfig): void {
-  // Try to get tasks from the orchestrator
-  try {
-    // Synchronous check — the orchestrator may not be loaded yet
-    header("Tasks");
+function displayTaskStatus(): void {
+  header("Tasks");
 
-    // Since orchestrator is Phase 2 (parallel), show a placeholder
+  const taskStore = new TaskStore();
+  const tasks = taskStore.list();
+
+  if (tasks.length === 0) {
     dim("No active tasks. Run: leader plan <objective>");
     console.log();
-
-    // Show status legend
-    dim("Status legend:");
-    const statuses = [
-      "pending",
-      "planned",
-      "approved",
-      "in_progress",
-      "review",
-      "completed",
-      "rejected",
-    ];
-    for (const s of statuses) {
-      console.log(`  ${formatTaskStatus(s)}`);
-    }
-    console.log();
-
-    // Show example progress bar
-    dim("Progress: " + progressBar(0, 0));
-  } catch {
-    warn("Could not load task status.");
+    return;
   }
+
+  // Count tasks by status
+  const statusCounts: Record<string, number> = {};
+  for (const t of tasks) {
+    statusCounts[t.status] = (statusCounts[t.status] ?? 0) + 1;
+  }
+
+  const completed = statusCounts["completed"] ?? 0;
+  const total = tasks.length;
+
+  info(`Total: ${total} | Completed: ${completed}`);
+  dim(`Progress: ${progressBar(completed, total)}`);
+  console.log();
+
+  // Task table
+  const taskHeaders = ["ID", "Task", "Status", "Assignee", "Priority"];
+  const taskRows = tasks.map((t: Task) => [
+    t.id.slice(0, 8),
+    t.title.length > 40 ? t.title.slice(0, 37) + "..." : t.title,
+    formatTaskStatus(t.status),
+    t.assignee ?? "unassigned",
+    t.priority ?? "medium",
+  ]);
+
+  table(taskHeaders, taskRows);
+  console.log();
 }
