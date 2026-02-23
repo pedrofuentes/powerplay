@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
 import type { OrchestratorEvent } from "../../src/engine/orchestrator.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Mock @anthropic-ai/sdk ──────────────────────────────────────────────────
 
@@ -128,7 +131,8 @@ describe("E2E Workflow Integration", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    tmpDir = mkdtempSync(join(tmpdir(), "e2e-workflow-test-"));
+    mkdirSync(TMP_ROOT, { recursive: true });
+    tmpDir = mkdtempSync(join(TMP_ROOT, "e2e-workflow-test-"));
   });
 
   afterEach(() => {

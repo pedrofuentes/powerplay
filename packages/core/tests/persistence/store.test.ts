@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { JsonStore } from "../../src/persistence/store.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -33,7 +36,8 @@ describe("JsonStore", () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "jsonstore-test-"));
+    mkdirSync(TMP_ROOT, { recursive: true });
+    tmpDir = mkdtempSync(join(TMP_ROOT, "jsonstore-test-"));
   });
 
   afterEach(() => {

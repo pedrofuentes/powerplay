@@ -40,3 +40,6 @@ npm-debug.log*
 
 # Claude temp files
 tmpclaude-*
+
+# Test temp directories
+.tmp/
