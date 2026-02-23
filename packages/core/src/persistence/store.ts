@@ -1,0 +1,105 @@
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  readdirSync,
+  unlinkSync,
+} from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+
+const DEFAULT_DATA_DIR = join(homedir(), ".copilot-leader", "data");
+
+export class JsonStore<T extends { id: string }> {
+  private dir: string;
+
+  constructor(collection: string, basePath?: string) {
+    this.dir = join(basePath ?? DEFAULT_DATA_DIR, collection);
+    mkdirSync(this.dir, { recursive: true });
+  }
+
+  save(entity: T): void {
+    const filePath = join(this.dir, `${this.sanitizeId(entity.id)}.json`);
+    writeFileSync(filePath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
+  }
+
+  get(id: string): T | null {
+    const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
+    if (!existsSync(filePath)) return null;
+    try {
+      const content = readFileSync(filePath, "utf-8");
+      return JSON.parse(content, dateReviver) as T;
+    } catch {
+      return null; // corrupt file
+    }
+  }
+
+  list(): T[] {
+    if (!existsSync(this.dir)) return [];
+    const files = readdirSync(this.dir).filter((f) => f.endsWith(".json"));
+    const results: T[] = [];
+    for (const file of files) {
+      try {
+        const content = readFileSync(join(this.dir, file), "utf-8");
+        results.push(JSON.parse(content, dateReviver) as T);
+      } catch {
+        // skip corrupt files
+      }
+    }
+    return results;
+  }
+
+  delete(id: string): boolean {
+    const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
+    if (!existsSync(filePath)) return false;
+    unlinkSync(filePath);
+    return true;
+  }
+
+  exists(id: string): boolean {
+    return existsSync(join(this.dir, `${this.sanitizeId(id)}.json`));
+  }
+
+  clear(): void {
+    if (!existsSync(this.dir)) return;
+    for (const file of readdirSync(this.dir).filter((f) =>
+      f.endsWith(".json")
+    )) {
+      unlinkSync(join(this.dir, file));
+    }
+  }
+
+  get count(): number {
+    if (!existsSync(this.dir)) return 0;
+    return readdirSync(this.dir).filter((f) => f.endsWith(".json")).length;
+  }
+
+  private sanitizeId(id: string): string {
+    return id.replace(/[^a-zA-Z0-9_-]/g, "_");
+  }
+}
+
+// Date handling: ISO string format
+// NOTE: JSON.stringify calls Date.prototype.toJSON() BEFORE the replacer,
+// so the replacer sees an ISO string, not a Date. We access `this[key]`
+// to get the original value from the holder object.
+function dateReplacer(this: Record<string, unknown>, key: string, value: unknown): unknown {
+  const original = this[key];
+  if (original instanceof Date) {
+    return { __type: "Date", value: original.toISOString() };
+  }
+  return value;
+}
+
+function dateReviver(_key: string, value: unknown): unknown {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "__type" in value &&
+    (value as Record<string, unknown>).__type === "Date"
+  ) {
+    return new Date((value as Record<string, unknown>).value as string);
+  }
+  return value;
+}
