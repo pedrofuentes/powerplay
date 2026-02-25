@@ -1,7 +1,7 @@
 // Singleton instances of persistence stores for use in API routes and server components.
-// These use file-system-backed JSON storage under ~/.copilot-leader/data/.
+// These use file-system-backed JSON storage under ~/.powerplay/data/.
 
-import { TeamStore, TaskStore } from "@copilot-leader/core";
+import { TeamStore, TaskStore } from "@powerplay/core";
 
 let teamStore: TeamStore | null = null;
 let taskStore: TaskStore | null = null;

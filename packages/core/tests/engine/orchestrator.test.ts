@@ -33,7 +33,7 @@ import { Orchestrator } from "../../src/engine/orchestrator.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function makeLeaderDef(): AgentDefinition {
+function makeManagerDef(): AgentDefinition {
   return {
     id: "leader-1",
     name: "Team Leader",
@@ -42,7 +42,7 @@ function makeLeaderDef(): AgentDefinition {
       title: "Team Leader",
       domain: "management",
       responsibilities: ["coordinate team", "decompose objectives"],
-      systemPrompt: "You are a team leader.",
+      systemPrompt: "You are a team manager.",
     },
     skills: [
       {
@@ -87,7 +87,7 @@ function makeTeamConfig(): TeamConfig {
     id: "team-1",
     name: "Test Team",
     description: "A team for testing",
-    leader: makeLeaderDef(),
+    manager: makeManagerDef(),
     members: [
       { agent: makeMemberDef("dev-1", "Frontend Dev"), status: "idle" },
       { agent: makeMemberDef("dev-2", "Backend Dev"), status: "idle" },
@@ -159,8 +159,8 @@ describe("Orchestrator", () => {
   // ── plan() ────────────────────────────────────────────────────────────
 
   describe("plan", () => {
-    it("calls leader.decompose and returns tasks", async () => {
-      // Leader creates tasks via tool calls, then confirms
+    it("calls manager.decompose and returns tasks", async () => {
+      // Manager creates tasks via tool calls, then confirms
       mockCreate
         .mockResolvedValueOnce(
           makeToolUseResponse([
@@ -354,20 +354,20 @@ describe("Orchestrator", () => {
             },
           ]),
         )
-        // Step 2: Leader confirms decomposition done
+        // Step 2: Manager confirms decomposition done
         .mockResolvedValueOnce(makeTextResponse("Tasks created."));
 
       const tasks = await orchestrator.plan("Build feature");
       await orchestrator.approvePlan();
 
-      // Step 3: Leader assigns tasks (no tool calls)
+      // Step 3: Manager assigns tasks (no tool calls)
       mockCreate
         .mockResolvedValueOnce(makeTextResponse("Tasks assigned."))
         // Step 4: Agent runs task
         .mockResolvedValueOnce(
           makeTextResponse("Feature has been built successfully."),
         )
-        // Step 5: Leader synthesizes results
+        // Step 5: Manager synthesizes results
         .mockResolvedValueOnce(
           makeTextResponse("All tasks completed. The feature is ready."),
         );
@@ -444,7 +444,7 @@ describe("Orchestrator", () => {
     });
   });
 
-  // ── chatWithAgent / chatWithLeader ────────────────────────────────────
+  // ── chatWithAgent / chatWithManager ────────────────────────────────────
 
   describe("chatWithAgent", () => {
     it("chats with a team member agent", async () => {
@@ -480,13 +480,13 @@ describe("Orchestrator", () => {
     });
   });
 
-  describe("chatWithLeader", () => {
-    it("chats with the team leader", async () => {
+  describe("chatWithManager", () => {
+    it("chats with the team manager", async () => {
       mockCreate.mockResolvedValueOnce(
         makeTextResponse("The team is on track."),
       );
 
-      const response = await orchestrator.chatWithLeader(
+      const response = await orchestrator.chatWithManager(
         "How is the team?",
       );
 
@@ -776,7 +776,7 @@ describe("Orchestrator", () => {
       expect(team).toBeDefined();
       expect(team.id).toBe("team-1");
       expect(team.name).toBe("Test Team");
-      expect(team.leader.id).toBe("leader-1");
+      expect(team.manager.id).toBe("leader-1");
       expect(team.members).toHaveLength(2);
     });
   });

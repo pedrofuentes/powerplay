@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from "commander";
-import { VERSION } from "@copilot-leader/core";
+import { VERSION } from "@powerplay/core";
 import { createConfigCommand } from "./commands/config.js";
 import { createTeamCommand } from "./commands/team.js";
 import { createPlanCommand } from "./commands/plan.js";
@@ -13,11 +13,13 @@ import { createStatusCommand } from "./commands/status.js";
 import { createChatCommand } from "./commands/chat.js";
 import { createRunCommand } from "./commands/run.js";
 import { createInitCommand } from "./commands/init.js";
+import { createModelsCommand } from "./commands/models.js";
+import { createJobsCommand } from "./commands/jobs.js";
 
 const program = new Command();
 
 program
-  .name("leader")
+  .name("powerplay")
   .description(
     "Manage a team of AI agents — delegate, plan, and collaborate from your terminal",
   )
@@ -32,5 +34,7 @@ program.addCommand(createStatusCommand());
 program.addCommand(createChatCommand());
 program.addCommand(createRunCommand());
 program.addCommand(createInitCommand());
+program.addCommand(createModelsCommand());
+program.addCommand(createJobsCommand());
 
 program.parse();

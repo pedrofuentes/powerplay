@@ -21,7 +21,7 @@ export const TeamConfigSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string(),
-  leader: AgentDefinitionSchema,
+  manager: AgentDefinitionSchema,
   members: z.array(TeamMemberSchema),
   createdAt: z.date(),
   updatedAt: z.date(),

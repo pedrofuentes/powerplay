@@ -183,6 +183,28 @@ describe("AgentRegistry", () => {
     });
   });
 
+  describe("findByCategory", () => {
+    it("returns agents matching the category", () => {
+      registry.add(makeAgent({ id: "eng1" }));
+      registry.add(
+        makeAgent({
+          id: "res1",
+          role: {
+            id: "researcher",
+            title: "Researcher",
+            domain: "research",
+            category: "research",
+            responsibilities: ["research"],
+            systemPrompt: "You are a researcher.",
+          },
+        }),
+      );
+      expect(registry.findByCategory("engineering")).toHaveLength(1);
+      expect(registry.findByCategory("research")).toHaveLength(1);
+      expect(registry.findByCategory("marketing")).toHaveLength(0);
+    });
+  });
+
   // ── Updating agents ──────────────────────────────────────────────────
 
   describe("update", () => {
@@ -288,9 +310,9 @@ describe("AgentRegistry", () => {
       expect(() => registry.add(makeAgent({ name: "" }))).toThrow(ZodError);
     });
 
-    it("rejects an agent with an invalid model", () => {
+    it("rejects an agent with an empty model string", () => {
       expect(() =>
-        registry.add(makeAgent({ model: "gpt-4" as unknown as "claude-sonnet" })),
+        registry.add(makeAgent({ model: "" })),
       ).toThrow(ZodError);
     });
 

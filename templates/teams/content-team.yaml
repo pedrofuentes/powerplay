@@ -1,0 +1,10 @@
+name: "Content Team"
+description: "A content creation team for editorial and writing projects. A strategist plans the content direction while copywriters produce engaging material across channels."
+category: content
+roles:
+  - role: manager
+    count: 1
+  - role: content-strategist
+    count: 1
+  - role: copywriter
+    count: 2

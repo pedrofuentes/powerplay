@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { AgentDefinition } from "../../src/agents/types.js";
+import type { AIProvider, ModelInfo, ProviderChatResult } from "../../src/engine/providers/types.js";
+import type { SessionStore } from "../../src/persistence/sessions.js";
+import type { PersistedSession } from "../../src/persistence/sessions.js";
 
 // ── Mock @anthropic-ai/sdk ──────────────────────────────────────────────────
 
@@ -18,7 +21,7 @@ vi.mock("@anthropic-ai/sdk", () => {
 });
 
 // Must import after vi.mock
-import { AgentExecutor } from "../../src/engine/executor.js";
+import { AgentExecutor, SUPPORTED_MODELS } from "../../src/engine/executor.js";
 import type { ToolDefinition } from "../../src/engine/types.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -239,20 +242,60 @@ describe("AgentExecutor", () => {
   describe("mapModelId", () => {
     it("maps claude-sonnet to the real model ID", () => {
       expect(executor.mapModelId("claude-sonnet")).toBe(
-        "claude-sonnet-4-20250514",
+        "claude-sonnet-4-6",
       );
     });
 
     it("maps claude-opus to the real model ID", () => {
       expect(executor.mapModelId("claude-opus")).toBe(
-        "claude-opus-4-20250514",
+        "claude-opus-4-6",
+      );
+    });
+
+    it("maps claude-haiku to the real model ID", () => {
+      expect(executor.mapModelId("claude-haiku")).toBe(
+        "claude-haiku-4-5-20251001",
       );
     });
 
     it("throws for unknown model", () => {
       expect(() =>
-        executor.mapModelId("gpt-4" as "claude-sonnet"),
-      ).toThrow("Unknown model: gpt-4");
+        executor.mapModelId("gpt-4"),
+      ).toThrow('Unknown model "gpt-4"');
+    });
+
+    it("passes through raw API model IDs", () => {
+      expect(executor.mapModelId("claude-sonnet-4-20250514")).toBe(
+        "claude-sonnet-4-20250514",
+      );
+    });
+  });
+
+  // ── SUPPORTED_MODELS ──────────────────────────────────────────────────
+
+  describe("SUPPORTED_MODELS", () => {
+    it("contains all three models", () => {
+      expect(SUPPORTED_MODELS).toHaveLength(3);
+      const ids = SUPPORTED_MODELS.map((m) => m.id);
+      expect(ids).toContain("claude-sonnet");
+      expect(ids).toContain("claude-opus");
+      expect(ids).toContain("claude-haiku");
+    });
+
+    it("each model has id, apiId, and description", () => {
+      for (const model of SUPPORTED_MODELS) {
+        expect(model.id).toBeDefined();
+        expect(model.apiId).toBeDefined();
+        expect(model.description).toBeDefined();
+        expect(model.apiId.length).toBeGreaterThan(0);
+        expect(model.description.length).toBeGreaterThan(0);
+      }
+    });
+
+    it("apiIds match mapModelId results", () => {
+      for (const model of SUPPORTED_MODELS) {
+        expect(model.apiId).toBe(executor.mapModelId(model.id));
+      }
     });
   });
 
@@ -270,7 +313,7 @@ describe("AgentExecutor", () => {
 
       expect(mockCreate).toHaveBeenCalledOnce();
       const callArgs = mockCreate.mock.calls[0][0];
-      expect(callArgs.model).toBe("claude-sonnet-4-20250514");
+      expect(callArgs.model).toBe("claude-sonnet-4-6");
       expect(callArgs.system).toContain("You are a senior developer.");
       expect(callArgs.messages).toHaveLength(1);
       expect(callArgs.messages[0]).toEqual({
@@ -393,7 +436,7 @@ describe("AgentExecutor", () => {
       await customExecutor.run(session.id, "hello");
 
       const callArgs = mockCreate.mock.calls[0][0];
-      expect(callArgs.model).toBe("claude-opus-4-20250514");
+      expect(callArgs.model).toBe("claude-opus-4-6");
     });
 
     it("does not include tools param when no tools provided", async () => {
@@ -450,6 +493,197 @@ describe("AgentExecutor", () => {
       await expect(gen.next()).rejects.toThrow(
         'Session "nonexistent" not found',
       );
+    });
+  });
+
+  // ── Memory Management ────────────────────────────────────────────────
+
+  describe("memory management", () => {
+    it("exposes MemoryManager via getMemoryManager()", () => {
+      const mm = executor.getMemoryManager();
+      expect(mm).toBeDefined();
+      expect(mm.estimateTokens).toBeDefined();
+    });
+
+    it("updates hybrid token tracking after run()", async () => {
+      mockCreate.mockResolvedValueOnce(makeTextResponse("OK"));
+
+      const session = executor.createSession(makeAgent());
+      await executor.run(session.id, "hello");
+
+      const mm = executor.getMemoryManager();
+      expect(mm.getLastKnownInputTokens()).toBe(100); // from makeTextResponse fixture
+    });
+  });
+
+  // ── Provider-based executor (with mock provider) ──────────────────────
+
+  describe("with provider option", () => {
+    function makeMockProvider(): AIProvider {
+      const models: ModelInfo[] = [
+        {
+          id: "claude-sonnet",
+          apiId: "claude-sonnet-4-6",
+          description: "Test model",
+          contextWindow: 200_000,
+        },
+      ];
+
+      return {
+        name: "test-provider",
+        models,
+        chat: vi.fn().mockResolvedValue({
+          id: "msg-1",
+          text: "Provider response",
+          toolCalls: [],
+          stopReason: "end_turn",
+          usage: { inputTokens: 200, outputTokens: 50 },
+        } as ProviderChatResult),
+        stream: vi.fn(),
+      } as unknown as AIProvider;
+    }
+
+    it("creates executor with custom provider", async () => {
+      const provider = makeMockProvider();
+      const providerExecutor = new AgentExecutor({ provider });
+
+      const session = providerExecutor.createSession(makeAgent());
+      const result = await providerExecutor.run(session.id, "hello");
+
+      expect(result.response).toBe("Provider response");
+      expect(provider.chat).toHaveBeenCalledOnce();
+    });
+
+    it("tracks token usage via memory manager with provider", async () => {
+      const provider = makeMockProvider();
+      const providerExecutor = new AgentExecutor({ provider });
+
+      const session = providerExecutor.createSession(makeAgent());
+      await providerExecutor.run(session.id, "hello");
+
+      const mm = providerExecutor.getMemoryManager();
+      expect(mm.getLastKnownInputTokens()).toBe(200);
+    });
+  });
+
+  // ── Session Persistence ──────────────────────────────────────────────
+
+  describe("session persistence", () => {
+    function makeMockProvider(): AIProvider {
+      const models: ModelInfo[] = [
+        {
+          id: "claude-sonnet",
+          apiId: "claude-sonnet-4-6",
+          description: "Test model",
+          contextWindow: 200_000,
+        },
+      ];
+
+      return {
+        name: "test-provider",
+        models,
+        chat: vi.fn().mockResolvedValue({
+          id: "msg-1",
+          text: "Response",
+          toolCalls: [],
+          stopReason: "end_turn",
+          usage: { inputTokens: 100, outputTokens: 50 },
+        } as ProviderChatResult),
+        stream: vi.fn(),
+      } as unknown as AIProvider;
+    }
+
+    function makeMockSessionStore(): SessionStore {
+      const sessions = new Map<string, PersistedSession>();
+      return {
+        save: vi.fn((s: PersistedSession) => { sessions.set(s.id, s); }),
+        get: vi.fn((id: string) => sessions.get(id) ?? null),
+        list: vi.fn(() => Array.from(sessions.values())),
+        listByTeam: vi.fn((teamId: string) =>
+          Array.from(sessions.values()).filter((s) => s.teamId === teamId),
+        ),
+        listByAgent: vi.fn((agentId: string) =>
+          Array.from(sessions.values()).filter((s) => s.agentId === agentId),
+        ),
+        delete: vi.fn((id: string) => sessions.delete(id)),
+        clear: vi.fn(() => sessions.clear()),
+      } as unknown as SessionStore;
+    }
+
+    it("persists session after run() when sessionStore is configured", async () => {
+      const provider = makeMockProvider();
+      const sessionStore = makeMockSessionStore();
+      const persistExecutor = new AgentExecutor({
+        provider,
+        sessionStore,
+        teamId: "team-1",
+      });
+
+      const session = persistExecutor.createSession(makeAgent());
+      await persistExecutor.run(session.id, "hello");
+
+      expect(sessionStore.save).toHaveBeenCalled();
+      const savedSession = (sessionStore.save as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as PersistedSession;
+      expect(savedSession.id).toBe(session.id);
+      expect(savedSession.teamId).toBe("team-1");
+      expect(savedSession.status).toBe("active");
+      expect(savedSession.messages.length).toBeGreaterThan(0);
+    });
+
+    it("does not persist when sessionStore is not configured", async () => {
+      mockCreate.mockResolvedValueOnce(makeTextResponse("OK"));
+      const session = executor.createSession(makeAgent());
+      await executor.run(session.id, "hello");
+      // No errors thrown — silently skips persistence
+    });
+
+    it("resumes session from persisted store", () => {
+      const provider = makeMockProvider();
+      const sessionStore = makeMockSessionStore();
+
+      // Pre-populate a persisted session
+      const persisted: PersistedSession = {
+        id: "persisted-session-1",
+        agentId: "agent-dev",
+        teamId: "team-1",
+        messages: [
+          { role: "user", content: "Previous message" },
+          { role: "assistant", content: "Previous response" },
+        ],
+        status: "paused",
+        createdAt: new Date("2025-01-01"),
+        updatedAt: new Date("2025-01-02"),
+      };
+      sessionStore.save(persisted);
+
+      const persistExecutor = new AgentExecutor({
+        provider,
+        sessionStore,
+        teamId: "team-1",
+      });
+
+      const session = persistExecutor.createSession(makeAgent());
+
+      // Should resume the persisted session
+      expect(session.id).toBe("persisted-session-1");
+      expect(session.history).toHaveLength(2);
+      expect(session.history[0].content).toBe("Previous message");
+    });
+
+    it("pauseAllSessions marks sessions as paused", async () => {
+      const provider = makeMockProvider();
+      const sessionStore = makeMockSessionStore();
+      const persistExecutor = new AgentExecutor({
+        provider,
+        sessionStore,
+        teamId: "team-1",
+      });
+
+      persistExecutor.createSession(makeAgent());
+      persistExecutor.pauseAllSessions();
+
+      const lastSaveCall = (sessionStore.save as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as PersistedSession;
+      expect(lastSaveCall.status).toBe("paused");
     });
   });
 });

@@ -1,14 +1,21 @@
 import type { TeamConfig } from "../team/types.js";
 import type { Task } from "../tasks/types.js";
 import type {
+  AgentExecutorOptions,
   AgentRunResult,
   ExecutionContext,
+  MemoryManagerOptions,
+  StreamEvent,
 } from "./types.js";
+import type { AIProvider } from "./providers/types.js";
+import { nanoid } from "nanoid";
 import { TaskBoard } from "../tasks/board.js";
 import { MessageBus } from "../messages/bus.js";
 import { AgentExecutor } from "./executor.js";
-import { LeaderAgent } from "./leader.js";
+import { ManagerAgent } from "./manager.js";
 import type { TaskStore } from "../persistence/tasks.js";
+import type { SessionStore } from "../persistence/sessions.js";
+import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -28,8 +35,12 @@ export type OrchestratorEvent =
 
 export interface OrchestratorOptions {
   team: TeamConfig;
-  apiKey: string;
+  apiKey?: string;
+  provider?: AIProvider;
   taskStore?: TaskStore;
+  sessionStore?: SessionStore;
+  knowledgeStore?: KnowledgeStore;
+  memoryOptions?: MemoryManagerOptions;
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -37,7 +48,7 @@ export interface OrchestratorOptions {
 export class Orchestrator {
   private team: TeamConfig;
   private executor: AgentExecutor;
-  private leader: LeaderAgent;
+  private manager: ManagerAgent;
   private taskBoard: TaskBoard;
   private messageBus: MessageBus;
   private context: ExecutionContext;
@@ -45,11 +56,15 @@ export class Orchestrator {
   private plannedTasks: Task[] = [];
   private agentSessions: Map<string, string> = new Map(); // agentId -> sessionId
   private taskStore?: TaskStore;
+  private knowledgeStore?: KnowledgeStore;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
     let team: TeamConfig;
-    let resolvedApiKey: string;
+    let resolvedApiKey: string | undefined;
+    let resolvedProvider: AIProvider | undefined;
+    let sessionStore: SessionStore | undefined;
+    let memoryOptions: MemoryManagerOptions | undefined;
 
     if (apiKey !== undefined) {
       // Old signature: constructor(team, apiKey)
@@ -60,14 +75,31 @@ export class Orchestrator {
       const options = teamOrOptions as OrchestratorOptions;
       team = options.team;
       resolvedApiKey = options.apiKey;
+      resolvedProvider = options.provider;
       this.taskStore = options.taskStore;
+      sessionStore = options.sessionStore;
+      this.knowledgeStore = options.knowledgeStore;
+      memoryOptions = options.memoryOptions;
     }
 
     this.team = team;
     this.taskBoard = new TaskBoard();
     this.messageBus = new MessageBus();
 
-    this.executor = new AgentExecutor({ apiKey: resolvedApiKey });
+    // Build executor options with session persistence and memory management
+    const executorOptions: AgentExecutorOptions = resolvedProvider
+      ? { provider: resolvedProvider }
+      : { apiKey: resolvedApiKey };
+
+    if (sessionStore) {
+      executorOptions.sessionStore = sessionStore;
+      executorOptions.teamId = team.id;
+    }
+    if (memoryOptions) {
+      executorOptions.memoryOptions = memoryOptions;
+    }
+
+    this.executor = new AgentExecutor(executorOptions);
 
     this.context = {
       taskBoard: this.taskBoard,
@@ -76,7 +108,7 @@ export class Orchestrator {
       members: team.members.map((m) => m.agent),
     };
 
-    this.leader = new LeaderAgent(team.leader, this.context, this.executor);
+    this.manager = new ManagerAgent(team.manager, this.context, this.executor);
 
     // If a task store is provided, load existing tasks into the board
     if (this.taskStore) {
@@ -113,14 +145,86 @@ export class Orchestrator {
     }
   }
 
+  // ── Knowledge Helpers ──────────────────────────────────────────────────
+
+  private extractKnowledge(task: Task, response: string): void {
+    if (!this.knowledgeStore) return;
+
+    const entry: KnowledgeEntry = {
+      id: nanoid(),
+      teamId: this.team.id,
+      scope: "team",
+      scopeId: this.team.id,
+      type: "task_result",
+      content: response.slice(0, 2000),
+      source: `task:${task.id}`,
+      tags: this.extractTags(task.title, task.description),
+      importance: this.inferImportance(task),
+      createdAt: new Date(),
+    };
+
+    this.knowledgeStore.save(entry);
+  }
+
+  private extractTags(title: string, description: string): string[] {
+    const text = `${title} ${description}`;
+    const words = text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 3);
+    return [...new Set(words)].slice(0, 10);
+  }
+
+  private inferImportance(task: Task): number {
+    switch (task.priority) {
+      case "critical": return 0.9;
+      case "high": return 0.7;
+      case "medium": return 0.5;
+      case "low": return 0.3;
+      default: return 0.5;
+    }
+  }
+
+  private buildKnowledgeContext(task: Task): string {
+    if (!this.knowledgeStore) return "";
+
+    const results = this.knowledgeStore.query({
+      text: `${task.title} ${task.description}`,
+      teamId: this.team.id,
+      limit: 5,
+    });
+
+    if (results.length === 0) return "";
+
+    const context = results
+      .map((r) => `- [${r.entry.type}] ${r.entry.content.slice(0, 500)}`)
+      .join("\n");
+
+    return `\nRelevant context from previous work:\n${context}\n`;
+  }
+
   // ── Plan ──────────────────────────────────────────────────────────────
 
   async plan(objective: string): Promise<Task[]> {
-    const tasks = await this.leader.decompose(objective);
+    const tasks = await this.manager.decompose(objective);
     this.plannedTasks = tasks;
     this.persistAllPlannedTasks();
     this.emit({ type: "plan_created", tasks });
     return tasks;
+  }
+
+  async *streamPlan(objective: string): AsyncGenerator<StreamEvent> {
+    // Stream the decomposition events to the caller
+    yield* this.manager.streamDecompose(objective);
+
+    // After streaming completes, persist tasks and emit event
+    const tasks = this.taskBoard.listTasks().filter(
+      (t) => t.status === "pending",
+    );
+    this.plannedTasks = tasks;
+    this.persistAllPlannedTasks();
+    this.emit({ type: "plan_created", tasks });
   }
 
   // ── Plan Approval / Rejection ─────────────────────────────────────────
@@ -188,10 +292,10 @@ export class Orchestrator {
   // ── Execute ───────────────────────────────────────────────────────────
 
   async execute(): Promise<string> {
-    // Assign tasks via the leader
+    // Assign tasks via the manager
     const approvedTasks = this.taskBoard.listTasks({ status: "approved" });
     if (approvedTasks.length > 0) {
-      await this.leader.assignTasks(approvedTasks);
+      await this.manager.assignTasks(approvedTasks);
       // Persist assignment changes
       for (const task of approvedTasks) {
         this.persistTask(task.id);
@@ -217,6 +321,10 @@ export class Orchestrator {
             result.response || "Task completed",
           );
           this.persistTask(task.id);
+
+          // Extract knowledge from completed task
+          this.extractKnowledge(task, result.response || "");
+
           this.emit({
             type: "task_completed",
             taskId: task.id,
@@ -245,7 +353,7 @@ export class Orchestrator {
     const completedTasks = this.taskBoard.listTasks({
       status: "completed",
     });
-    const summary = await this.leader.synthesize(completedTasks);
+    const summary = await this.manager.synthesize(completedTasks);
 
     this.emit({ type: "execution_complete", summary });
     return summary;
@@ -262,9 +370,9 @@ export class Orchestrator {
       (m) => m.agent.id === assigneeId,
     )?.agent;
 
-    // Fall back to leader if no assignee or agent not found
+    // Fall back to manager if no assignee or agent not found
     if (!agentDef) {
-      agentDef = this.team.leader;
+      agentDef = this.team.manager;
     }
 
     // Get or create session for this agent
@@ -275,15 +383,54 @@ export class Orchestrator {
       this.agentSessions.set(agentDef.id, sessionId);
     }
 
+    // Inject knowledge context
+    const knowledgeContext = this.buildKnowledgeContext(task);
+
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-
+${knowledgeContext}
 Provide a detailed result of your work.`;
 
     return this.executor.run(sessionId, prompt);
+  }
+
+  async *streamRunTask(taskId: string): AsyncGenerator<StreamEvent> {
+    const task = this.taskBoard.getTaskOrThrow(taskId);
+    const assigneeId = task.assignee;
+
+    // Find the agent definition for the assignee
+    let agentDef = this.team.members.find(
+      (m) => m.agent.id === assigneeId,
+    )?.agent;
+
+    // Fall back to manager if no assignee or agent not found
+    if (!agentDef) {
+      agentDef = this.team.manager;
+    }
+
+    // Get or create session for this agent
+    let sessionId = this.agentSessions.get(agentDef.id);
+    if (!sessionId) {
+      const session = this.executor.createSession(agentDef);
+      sessionId = session.id;
+      this.agentSessions.set(agentDef.id, sessionId);
+    }
+
+    // Inject knowledge context
+    const knowledgeContext = this.buildKnowledgeContext(task);
+
+    const prompt = `Execute the following task:
+
+Title: ${task.title}
+Description: ${task.description}
+Priority: ${task.priority ?? "medium"}
+${knowledgeContext}
+Provide a detailed result of your work.`;
+
+    yield* this.executor.stream(sessionId, prompt);
   }
 
   // ── Chat with Agent ───────────────────────────────────────────────────
@@ -310,10 +457,37 @@ Provide a detailed result of your work.`;
     return result.response;
   }
 
-  // ── Chat with Leader ──────────────────────────────────────────────────
+  async *streamChatWithAgent(
+    agentId: string,
+    message: string,
+  ): AsyncGenerator<StreamEvent> {
+    const member = this.team.members.find(
+      (m) => m.agent.id === agentId,
+    );
+    if (!member) {
+      throw new Error(`Agent "${agentId}" not found in team`);
+    }
 
-  async chatWithLeader(message: string): Promise<string> {
-    return this.leader.chat(message);
+    let sessionId = this.agentSessions.get(agentId);
+    if (!sessionId) {
+      const session = this.executor.createSession(member.agent);
+      sessionId = session.id;
+      this.agentSessions.set(agentId, sessionId);
+    }
+
+    yield* this.executor.stream(sessionId, message);
+  }
+
+  // ── Chat with Manager ──────────────────────────────────────────────────
+
+  async chatWithManager(message: string): Promise<string> {
+    return this.manager.chat(message);
+  }
+
+  async *streamChatWithManager(
+    message: string,
+  ): AsyncGenerator<StreamEvent> {
+    yield* this.manager.streamChat(message);
   }
 
   // ── Event System ──────────────────────────────────────────────────────
@@ -349,5 +523,9 @@ Provide a detailed result of your work.`;
 
   listAllTasks(): Task[] {
     return this.taskBoard.listTasks();
+  }
+
+  getExecutor(): AgentExecutor {
+    return this.executor;
   }
 }

@@ -96,7 +96,7 @@ describe("output utilities", () => {
   describe("table", () => {
     it("should print headers and rows in aligned columns", () => {
       table(["Name", "Role", "Status"], [
-        ["Alice", "Leader", "active"],
+        ["Alice", "Manager", "active"],
         ["Bob", "Developer", "idle"],
       ]);
       // Should have at least 4 lines: header, separator, 2 data rows
@@ -112,7 +112,7 @@ describe("output utilities", () => {
       const allText = consoleLogs.map(stripAnsi).join("\n");
       expect(allText).toContain("Alice");
       expect(allText).toContain("Bob");
-      expect(allText).toContain("Leader");
+      expect(allText).toContain("Manager");
       expect(allText).toContain("Developer");
     });
 

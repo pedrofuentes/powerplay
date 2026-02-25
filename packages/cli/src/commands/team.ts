@@ -2,11 +2,7 @@ import { Command } from "commander";
 import {
   loadConfig,
   saveConfig,
-  saveTeamFile,
-  loadTeamFile,
-  loadAllTeamFiles,
-  deleteTeamFile,
-  type SerializedTeamConfig,
+  getTeamStore,
 } from "../utils/config.js";
 import {
   header,
@@ -25,7 +21,8 @@ import {
   loadRoleTemplate,
   loadAllRoleTemplates,
   createAgentFromRole,
-} from "@copilot-leader/core";
+  type TeamConfig,
+} from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
 
 // ── Team command ────────────────────────────────────────────────────────────
@@ -65,11 +62,11 @@ export function createTeamCommand(): Command {
     .description("List all teams")
     .action(() => {
       try {
-        const teams = loadAllTeamFiles();
+        const teams = getTeamStore().list();
         const config = loadConfig();
 
         if (teams.length === 0) {
-          warn("No teams found. Run: leader team create");
+          warn("No teams found. Run: powerplay team create");
           return;
         }
 
@@ -77,8 +74,8 @@ export function createTeamCommand(): Command {
         const headers = ["Name", "Members", "Created", "Active"];
         const rows = teams.map((t) => [
           t.name,
-          String((t.members?.length ?? 0) + 1), // +1 for leader
-          new Date(t.createdAt).toLocaleDateString(),
+          String(t.members.length + 1), // +1 for manager
+          t.createdAt.toLocaleDateString(),
           config.defaultTeam === t.name ? "  *" : "",
         ]);
         table(headers, rows);
@@ -97,12 +94,12 @@ export function createTeamCommand(): Command {
         const teamName = name ?? getActiveTeamName();
         if (!teamName) {
           warn(
-            "No team specified and no active team set. Run: leader team use <name>",
+            "No team specified and no active team set. Run: powerplay team use <name>",
           );
           return;
         }
 
-        const team = loadTeamFile(teamName);
+        const team = getTeamStore().findByName(teamName);
         if (!team) {
           error(`Team "${teamName}" not found.`);
           return;
@@ -121,7 +118,7 @@ export function createTeamCommand(): Command {
     .description("Set active team")
     .action((name: string) => {
       try {
-        const team = loadTeamFile(name);
+        const team = getTeamStore().findByName(name);
         if (!team) {
           error(`Team "${name}" not found.`);
           return;
@@ -144,11 +141,13 @@ export function createTeamCommand(): Command {
     .description("Delete a team")
     .action((name: string) => {
       try {
-        const deleted = deleteTeamFile(name);
-        if (!deleted) {
+        const team = getTeamStore().findByName(name);
+        if (!team) {
           error(`Team "${name}" not found.`);
           return;
         }
+
+        getTeamStore().delete(team.id);
 
         // Clear active team if it was the deleted one
         const config = loadConfig();
@@ -174,7 +173,7 @@ function getActiveTeamName(): string | undefined {
   return config.defaultTeam;
 }
 
-function showTeamDetails(team: SerializedTeamConfig): void {
+function showTeamDetails(team: TeamConfig): void {
   header(team.name);
 
   if (team.description) {
@@ -183,41 +182,27 @@ function showTeamDetails(team: SerializedTeamConfig): void {
   }
 
   info(`ID: ${team.id}`);
-  info(`Created: ${new Date(team.createdAt).toLocaleString()}`);
-  info(`Updated: ${new Date(team.updatedAt).toLocaleString()}`);
+  info(`Created: ${team.createdAt.toLocaleString()}`);
+  info(`Updated: ${team.updatedAt.toLocaleString()}`);
   console.log();
 
   // Agents table
-  const leader = team.leader as Record<string, unknown>;
-  const leaderRole = leader["role"] as Record<string, unknown>;
-
   const headers = ["Agent", "Role", "Status"];
   const rows: string[][] = [];
 
-  // Leader row
+  // Manager row
   rows.push([
-    agentStatus(
-      String(leader["name"] ?? "Leader"),
-      "active",
-    ),
-    String(leaderRole?.["title"] ?? "Leader"),
-    "leader",
+    agentStatus(team.manager.name, "active"),
+    team.manager.role.title,
+    "manager",
   ]);
 
   // Member rows
-  for (const member of team.members ?? []) {
-    const agent = member["agent"] as Record<string, unknown>;
-    const role = agent?.["role"] as Record<string, unknown>;
-    const status = String(member["status"] ?? "idle");
-    const currentTask = member["currentTask"] as string | undefined;
-
+  for (const member of team.members) {
+    const status = member.status;
     rows.push([
-      agentStatus(
-        String(agent?.["name"] ?? "Agent"),
-        status,
-        currentTask,
-      ),
-      String(role?.["title"] ?? "Unknown"),
+      agentStatus(member.agent.name, status, member.currentTask),
+      member.agent.role.title,
       status,
     ]);
   }
@@ -250,14 +235,14 @@ async function createTeamFromPreset(
   const builder = new TeamBuilder();
   builder.setName(teamName).setDescription(preset.description);
 
-  let leaderSet = false;
+  let managerSet = false;
   for (const entry of preset.roles) {
     const role = loadRoleTemplate(entry.role);
     for (let i = 0; i < entry.count; i++) {
       const agent = createAgentFromRole(role);
-      if (!leaderSet) {
-        builder.setLeader(agent);
-        leaderSet = true;
+      if (!managerSet) {
+        builder.setManager(agent);
+        managerSet = true;
       } else {
         builder.addMember(agent);
       }
@@ -265,8 +250,7 @@ async function createTeamFromPreset(
   }
 
   const team = builder.build();
-  const serialized = serializeTeam(team);
-  saveTeamFile(serialized);
+  getTeamStore().save(team);
 
   // Set as active team
   const config = loadConfig();
@@ -275,7 +259,7 @@ async function createTeamFromPreset(
   saveConfig(config);
 
   success(`Team "${teamName}" created with ${preset.roles.length} role(s).`);
-  showTeamDetails(serialized);
+  showTeamDetails(team);
 }
 
 async function createTeamInteractive(
@@ -351,7 +335,7 @@ async function createTeamInteractive(
 
       const selectedIndices = (
         await rl.question(
-          "Select roles (comma-separated numbers, first becomes leader): ",
+          "Select roles (comma-separated numbers, first becomes manager): ",
         )
       ).trim();
 
@@ -377,15 +361,14 @@ async function createTeamInteractive(
         const role = loadRoleTemplate(roles[indices[i]].id);
         const agent = createAgentFromRole(role);
         if (i === 0) {
-          builder.setLeader(agent);
+          builder.setManager(agent);
         } else {
           builder.addMember(agent);
         }
       }
 
       const team = builder.build();
-      const serialized = serializeTeam(team);
-      saveTeamFile(serialized);
+      getTeamStore().save(team);
 
       // Set as active team
       const config = loadConfig();
@@ -394,14 +377,9 @@ async function createTeamInteractive(
       saveConfig(config);
 
       success(`Team "${teamName}" created with ${indices.length} agent(s).`);
-      showTeamDetails(serialized);
+      showTeamDetails(team);
     }
   } finally {
     rl.close();
   }
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function serializeTeam(team: any): SerializedTeamConfig {
-  return JSON.parse(JSON.stringify(team)) as SerializedTeamConfig;
 }

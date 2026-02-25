@@ -2,8 +2,8 @@ import { Command } from "commander";
 import {
   loadConfig,
   saveConfig,
-  getApiKey,
-  saveTeamFile,
+  resolveProviderConfig,
+  getTeamStore,
 } from "../utils/config.js";
 import {
   header,
@@ -16,12 +16,32 @@ import {
 import {
   TeamBuilder,
   loadTeamPreset,
-  loadAllTeamPresets,
   loadRoleTemplate,
   loadAllRoleTemplates,
   createAgentFromRole,
-} from "@copilot-leader/core";
+  loadPresetsForCategory,
+  loadRolesForCategory,
+  createProvider,
+  CF_UPSTREAM_PROVIDERS,
+  type RoleCategory,
+} from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
+
+// ── Domain choices ──────────────────────────────────────────────────────────
+
+const DOMAIN_CHOICES: Array<{
+  key: string;
+  label: string;
+  category: RoleCategory | "custom";
+  description: string;
+}> = [
+  { key: "1", label: "Engineering", category: "engineering", description: "Software development" },
+  { key: "2", label: "Research", category: "research", description: "Analysis & investigation" },
+  { key: "3", label: "Content", category: "content", description: "Writing & editorial" },
+  { key: "4", label: "Design", category: "design", description: "Visual & UX" },
+  { key: "5", label: "Marketing", category: "marketing", description: "Campaigns & growth" },
+  { key: "6", label: "Custom", category: "custom", description: "Pick any roles" },
+];
 
 // ── Init command ────────────────────────────────────────────────────────────
 
@@ -35,45 +55,199 @@ export function createInitCommand(): Command {
       });
 
       try {
-        header("Welcome to Copilot Leader");
+        header("Welcome to Powerplay");
         dim(
           "This wizard will help you set up your AI agent team.\n",
         );
 
-        // Step 1: Check for API key
-        let apiKey: string | undefined;
+        // Step 1: Provider & model configuration
+        let skipProviderSetup = false;
         try {
-          apiKey = getApiKey();
-          success("API key found.");
-        } catch {
-          warn("No API key configured.");
-          const key = (
-            await rl.question("Enter your Anthropic API key: ")
-          ).trim();
-          if (!key) {
-            error("API key is required to continue.");
-            return;
-          }
+          const existingConfig = resolveProviderConfig();
           const config = loadConfig();
-          config.anthropicKey = key;
+          const modelName = config.defaultModel ?? "claude-sonnet";
+          success(`Provider already configured: ${existingConfig.type} (model: ${modelName})`);
+          const reconfigure = (
+            await rl.question("Reconfigure provider? (y/N): ")
+          ).trim().toLowerCase();
+          if (reconfigure !== "y" && reconfigure !== "yes") {
+            skipProviderSetup = true;
+          }
+        } catch {
+          // No provider configured — proceed with setup
+        }
+
+        if (!skipProviderSetup) {
+          // Step 1a: Choose provider
+          info("Select your AI provider:");
+          dim("  1. Anthropic (direct) — Claude models via Anthropic API");
+          dim("  2. Cloudflare AI Gateway — Route through Cloudflare to any provider");
+          dim("  3. GitHub Models — OpenAI models via GitHub token");
+
+          const providerInput = (
+            await rl.question("Choose a provider (1-3, default=1): ")
+          ).trim();
+
+          const config = loadConfig();
+
+          if (providerInput === "3") {
+            // GitHub Models
+            config.provider = "github-models";
+            const token = (
+              await rl.question("Enter your GitHub Personal Access Token: ")
+            ).trim();
+            if (!token) {
+              error("GitHub token is required to continue.");
+              return;
+            }
+            config.githubToken = token;
+          } else if (providerInput === "2") {
+            // Cloudflare AI Gateway
+            config.provider = "cloudflare-gateway";
+            const accountId = (
+              await rl.question("Enter your Cloudflare Account ID: ")
+            ).trim();
+            if (!accountId) {
+              error("Cloudflare Account ID is required.");
+              return;
+            }
+            config.cloudflareAccountId = accountId;
+
+            const gatewayId = (
+              await rl.question("Enter your Cloudflare Gateway ID: ")
+            ).trim();
+            if (!gatewayId) {
+              error("Cloudflare Gateway ID is required.");
+              return;
+            }
+            config.cloudflareGatewayId = gatewayId;
+
+            // Step: Choose upstream provider
+            console.log();
+            info("Which AI provider do you want to route through Cloudflare?");
+            for (let i = 0; i < CF_UPSTREAM_PROVIDERS.length; i++) {
+              dim(`  ${i + 1}. ${CF_UPSTREAM_PROVIDERS[i].label}`);
+            }
+
+            const upstreamInput = (
+              await rl.question(`Choose upstream provider (1-${CF_UPSTREAM_PROVIDERS.length}, default=1): `)
+            ).trim();
+
+            const upstreamIdx = parseInt(upstreamInput, 10) - 1;
+            const selectedUpstream = CF_UPSTREAM_PROVIDERS[upstreamIdx] ?? CF_UPSTREAM_PROVIDERS[0];
+            config.cfUpstream = selectedUpstream.slug;
+
+            console.log();
+            info("How do you want to authenticate?");
+            dim("  1. Upstream provider API key (pass-through)");
+            dim("  2. Cloudflare API token (unified billing)");
+
+            const authChoice = (
+              await rl.question("Choose auth method (1-2, default=1): ")
+            ).trim();
+
+            if (authChoice === "2") {
+              const cfToken = (
+                await rl.question("Enter your Cloudflare API token: ")
+              ).trim();
+              if (!cfToken) {
+                error("Cloudflare API token is required.");
+                return;
+              }
+              config.cloudflareApiToken = cfToken;
+            } else {
+              const keyLabel = selectedUpstream.slug === "anthropic"
+                ? "Anthropic API key"
+                : `${selectedUpstream.label} API key`;
+              const upstreamKey = (
+                await rl.question(`Enter your ${keyLabel}: `)
+              ).trim();
+              if (!upstreamKey) {
+                error(`${keyLabel} is required.`);
+                return;
+              }
+              if (selectedUpstream.slug === "anthropic") {
+                config.anthropicKey = upstreamKey;
+              } else {
+                config.cfUpstreamApiKey = upstreamKey;
+              }
+            }
+          } else {
+            // Anthropic (default)
+            config.provider = "anthropic";
+            const apiKey = (
+              await rl.question("Enter your Anthropic API key: ")
+            ).trim();
+            if (!apiKey) {
+              error("API key is required to continue.");
+              return;
+            }
+            config.anthropicKey = apiKey;
+          }
+
           saveConfig(config);
-          apiKey = key;
-          success("API key saved.");
+          success(`Provider "${config.provider}" configured.`);
+
+          // Step 1b: Model selection
+          console.log();
+          try {
+            const providerConfig = resolveProviderConfig();
+            const provider = createProvider(providerConfig);
+            const models = provider.models;
+
+            if (models.length > 0) {
+              info("Available models:");
+              for (let i = 0; i < models.length; i++) {
+                dim(`  ${i + 1}. ${models[i].id} — ${models[i].description}`);
+              }
+
+              const modelInput = (
+                await rl.question(`Choose a default model (1-${models.length}, default=1): `)
+              ).trim();
+
+              const modelIdx = parseInt(modelInput, 10) - 1;
+              const selectedModel = models[modelIdx] ?? models[0];
+              const updated = loadConfig();
+              updated.defaultModel = selectedModel.id;
+              saveConfig(updated);
+              success(`Default model set to "${selectedModel.id}".`);
+            }
+          } catch {
+            warn("Could not load models. You can set one later: powerplay config set default-model <model>");
+          }
         }
 
         console.log();
 
-        // Step 2: Ask about project
+        // Step 2: Ask domain
+        info("What kind of team are you building?");
+        for (const choice of DOMAIN_CHOICES) {
+          dim(`  ${choice.key}. ${choice.label} — ${choice.description}`);
+        }
+
+        const domainInput = (
+          await rl.question("Choose a domain (1-6): ")
+        ).trim().toLowerCase();
+
+        const domainChoice = DOMAIN_CHOICES.find(
+          (c) => c.key === domainInput || c.label.toLowerCase() === domainInput,
+        ) ?? DOMAIN_CHOICES[0];
+
+        const selectedCategory = domainChoice.category;
+
+        console.log();
+
+        // Step 3: Ask about project
         info("Tell us about your project.");
         const projectType = (
           await rl.question(
-            "What type of project? (web app, API, mobile, CLI, library, other): ",
+            "What type of project? ",
           )
         ).trim();
 
         const techStack = (
           await rl.question(
-            "Tech stack? (e.g., React + Node.js, Python + FastAPI): ",
+            "Tools or tech stack? ",
           )
         ).trim();
 
@@ -85,72 +259,50 @@ export function createInitCommand(): Command {
 
         console.log();
 
-        // Step 3: Recommend a team preset
-        let presets: Array<{ name: string; description: string }> = [];
-        try {
-          presets = loadAllTeamPresets();
-        } catch {
-          // No presets available
-        }
-
+        // Step 4: Recommend a team preset or go custom
         let recommendedPreset: string | undefined;
 
-        if (presets.length > 0) {
-          // Simple heuristic to recommend a preset
-          recommendedPreset = recommendPreset(
-            projectType,
-            teamSize,
-            presets,
-          );
-
-          header("Recommended Team");
-          if (recommendedPreset) {
-            const preset = loadTeamPreset(recommendedPreset);
-            info(`Preset: ${preset.name}`);
-            dim(preset.description);
-          } else {
-            info("Available presets:");
-            for (const p of presets) {
-              dim(`  ${p.name} — ${p.description}`);
-            }
+        if (selectedCategory !== "custom") {
+          // Get presets for the selected category
+          let presets: Array<{ id?: string; name: string; description: string }> = [];
+          try {
+            presets = loadPresetsForCategory(selectedCategory);
+          } catch {
+            // No presets available for this category
           }
 
-          console.log();
-          const useRecommendation = (
-            await rl.question(
-              recommendedPreset
-                ? `Use the "${recommendedPreset}" preset? (yes/no): `
-                : "Choose a preset (type name or 'custom'): ",
-            )
-          )
-            .trim()
-            .toLowerCase();
+          if (presets.length > 0) {
+            const recommended = recommendPreset(teamSize, presets);
 
-          if (
-            useRecommendation === "yes" ||
-            useRecommendation === "y"
-          ) {
-            // Use recommended preset
-          } else if (
-            useRecommendation === "no" ||
-            useRecommendation === "n" ||
-            useRecommendation === "custom"
-          ) {
-            recommendedPreset = undefined;
-          } else {
-            // Try to find the preset by name
-            const found = presets.find(
-              (p) => p.name.toLowerCase() === useRecommendation,
-            );
-            if (found) {
-              recommendedPreset = found.name;
+            header("Choose a team preset");
+            for (let i = 0; i < presets.length; i++) {
+              const presetId = presets[i].id ?? presets[i].name;
+              const marker = presetId === recommended ? " (recommended)" : "";
+              dim(`  ${i + 1}. ${presets[i].name}${marker} — ${presets[i].description}`);
+            }
+            dim(`  ${presets.length + 1}. Custom — Pick individual roles`);
+
+            const defaultIdx = recommended
+              ? presets.findIndex((p) => (p.id ?? p.name) === recommended) + 1
+              : 1;
+
+            console.log();
+            const presetInput = (
+              await rl.question(
+                `Choose a preset (1-${presets.length + 1}, default=${defaultIdx}): `,
+              )
+            ).trim();
+
+            const presetIdx = presetInput ? parseInt(presetInput, 10) - 1 : defaultIdx - 1;
+            if (presetIdx >= 0 && presetIdx < presets.length) {
+              recommendedPreset = presets[presetIdx].id ?? presets[presetIdx].name;
             } else {
               recommendedPreset = undefined;
             }
           }
         }
 
-        // Step 4: Create and save team
+        // Step 5: Create and save team
         const teamName = (
           await rl.question("Team name: ")
         ).trim() || "my-team";
@@ -159,6 +311,8 @@ export function createInitCommand(): Command {
 
         if (recommendedPreset) {
           await createTeamFromPreset(teamName, recommendedPreset, projectType, techStack);
+        } else if (selectedCategory !== "custom") {
+          await createCategoryTeam(rl, teamName, selectedCategory, projectType, techStack);
         } else {
           await createCustomTeam(rl, teamName, projectType, techStack);
         }
@@ -168,10 +322,10 @@ export function createInitCommand(): Command {
         success(`Team "${teamName}" is ready.`);
         console.log();
         info("Next steps:");
-        dim("  leader status          — View your team");
-        dim('  leader plan "..."      — Create a task plan');
-        dim("  leader chat            — Chat with the leader");
-        dim("  leader chat <agent>    — Chat with a specific agent");
+        dim("  powerplay status          — View your team");
+        dim('  powerplay plan "..."      — Create a task plan');
+        dim("  powerplay chat            — Chat with the manager");
+        dim("  powerplay chat <agent>    — Chat with a specific agent");
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       } finally {
@@ -183,40 +337,30 @@ export function createInitCommand(): Command {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function recommendPreset(
-  projectType: string,
   teamSize: string,
-  presets: Array<{ name: string; description: string }>,
+  presets: Array<{ id?: string; name: string; description: string }>,
 ): string | undefined {
-  const lower = projectType.toLowerCase();
   const size = teamSize.toLowerCase();
 
-  // Simple heuristic matching
-  if (size.includes("small") || size.includes("solo")) {
-    const solo = presets.find((p) => p.name.toLowerCase().includes("solo"));
-    if (solo) return solo.name;
+  function presetId(p: { id?: string; name: string }): string {
+    return p.id ?? p.name;
   }
 
-  if (size.includes("large") || lower.includes("enterprise")) {
+  // Simple heuristic matching by team size
+  if (size.includes("small") || size.includes("solo")) {
+    const solo = presets.find((p) => p.name.toLowerCase().includes("solo"));
+    if (solo) return presetId(solo);
+  }
+
+  if (size.includes("large")) {
     const enterprise = presets.find((p) =>
       p.name.toLowerCase().includes("enterprise"),
     );
-    if (enterprise) return enterprise.name;
+    if (enterprise) return presetId(enterprise);
   }
 
-  // Default to startup for most web/API projects
-  if (
-    lower.includes("web") ||
-    lower.includes("api") ||
-    lower.includes("app")
-  ) {
-    const startup = presets.find((p) =>
-      p.name.toLowerCase().includes("startup"),
-    );
-    if (startup) return startup.name;
-  }
-
-  // Return the first preset as fallback
-  return presets.length > 0 ? presets[0].name : undefined;
+  // Return the first preset as default for the category
+  return presets.length > 0 ? presetId(presets[0]) : undefined;
 }
 
 async function createTeamFromPreset(
@@ -233,14 +377,14 @@ async function createTeamFromPreset(
   const builder = new TeamBuilder();
   builder.setName(teamName).setDescription(description);
 
-  let leaderSet = false;
+  let managerSet = false;
   for (const entry of preset.roles) {
     const role = loadRoleTemplate(entry.role);
     for (let i = 0; i < entry.count; i++) {
       const agent = createAgentFromRole(role);
-      if (!leaderSet) {
-        builder.setLeader(agent);
-        leaderSet = true;
+      if (!managerSet) {
+        builder.setManager(agent);
+        managerSet = true;
       } else {
         builder.addMember(agent);
       }
@@ -248,9 +392,7 @@ async function createTeamFromPreset(
   }
 
   const team = builder.build();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const serialized = JSON.parse(JSON.stringify(team)) as any;
-  saveTeamFile(serialized);
+  getTeamStore().save(team);
 
   const config = loadConfig();
   config.defaultTeam = teamName;
@@ -262,47 +404,51 @@ async function createTeamFromPreset(
   );
 }
 
-async function createCustomTeam(
+async function createCategoryTeam(
   rl: ReturnType<typeof createInterface>,
   teamName: string,
+  category: RoleCategory,
   projectType: string,
   techStack: string,
 ): Promise<void> {
-  let roles: Array<{ id: string; title: string; domain: string }> = [];
+  let roles: Array<{ id: string; title: string; domain: string; category: string }> = [];
   try {
-    roles = loadAllRoleTemplates() as Array<{
+    roles = loadRolesForCategory(category) as Array<{
       id: string;
       title: string;
       domain: string;
+      category: string;
     }>;
   } catch {
     // No role templates available
   }
 
+  // Also include general roles (like manager) alongside category-specific roles
+  try {
+    const generalRoles = loadRolesForCategory("general") as Array<{
+      id: string;
+      title: string;
+      domain: string;
+      category: string;
+    }>;
+    roles = [...generalRoles, ...roles];
+  } catch {
+    // No general roles available
+  }
+
   if (roles.length === 0) {
-    warn(
-      "No role templates found. Creating a minimal team with default roles.",
-    );
-
-    // Create a fallback team description
-    const config = loadConfig();
-    config.defaultTeam = teamName;
-    saveConfig(config);
-
-    warn(
-      "Add role templates to templates/roles/ and recreate: leader team create",
-    );
+    warn("No role templates found for this category.");
     return;
   }
 
-  info("Select roles for your team:");
+  info(`Select roles for your ${category} team:`);
   for (let i = 0; i < roles.length; i++) {
     dim(`  ${i + 1}. ${roles[i].title} (${roles[i].domain})`);
   }
 
   const selection = (
     await rl.question(
-      "Enter role numbers (comma-separated, first becomes leader): ",
+      "Enter role numbers (comma-separated, first becomes manager): ",
     )
   ).trim();
 
@@ -316,7 +462,7 @@ async function createCustomTeam(
     return;
   }
 
-  const description = `Custom team | Project: ${projectType} | Stack: ${techStack}`;
+  const description = `${category} team | Project: ${projectType} | Stack: ${techStack}`;
   const builder = new TeamBuilder();
   builder.setName(teamName).setDescription(description);
 
@@ -324,16 +470,109 @@ async function createCustomTeam(
     const role = loadRoleTemplate(roles[indices[i]].id);
     const agent = createAgentFromRole(role);
     if (i === 0) {
-      builder.setLeader(agent);
+      builder.setManager(agent);
     } else {
       builder.addMember(agent);
     }
   }
 
   const team = builder.build();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const serialized = JSON.parse(JSON.stringify(team)) as any;
-  saveTeamFile(serialized);
+  getTeamStore().save(team);
+
+  const config = loadConfig();
+  config.defaultTeam = teamName;
+  config.activeTeamId = team.id;
+  saveConfig(config);
+
+  success(`Team "${teamName}" created with ${indices.length} agent(s).`);
+}
+
+async function createCustomTeam(
+  rl: ReturnType<typeof createInterface>,
+  teamName: string,
+  projectType: string,
+  techStack: string,
+): Promise<void> {
+  let roles: Array<{ id: string; title: string; domain: string; category: string }> = [];
+  try {
+    roles = loadAllRoleTemplates() as Array<{
+      id: string;
+      title: string;
+      domain: string;
+      category: string;
+    }>;
+  } catch {
+    // No role templates available
+  }
+
+  if (roles.length === 0) {
+    warn(
+      "No role templates found. Creating a minimal team with default roles.",
+    );
+
+    const config = loadConfig();
+    config.defaultTeam = teamName;
+    saveConfig(config);
+
+    warn(
+      "Add role templates to templates/roles/ and recreate: powerplay team create",
+    );
+    return;
+  }
+
+  // Group roles by category for display
+  const categories = new Map<string, typeof roles>();
+  for (const role of roles) {
+    const cat = role.category || "engineering";
+    if (!categories.has(cat)) {
+      categories.set(cat, []);
+    }
+    categories.get(cat)!.push(role);
+  }
+
+  info("Select roles for your team (grouped by category):");
+  let index = 0;
+  for (const [cat, catRoles] of categories) {
+    dim(`  [${cat}]`);
+    for (const role of catRoles) {
+      index++;
+      dim(`    ${index}. ${role.title} (${role.domain})`);
+    }
+  }
+
+  const selection = (
+    await rl.question(
+      "Enter role numbers (comma-separated, first becomes manager): ",
+    )
+  ).trim();
+
+  const flatRoles = Array.from(categories.values()).flat();
+  const indices = selection
+    .split(",")
+    .map((s) => parseInt(s.trim(), 10) - 1)
+    .filter((i) => i >= 0 && i < flatRoles.length);
+
+  if (indices.length === 0) {
+    error("No valid roles selected.");
+    return;
+  }
+
+  const description = `Custom team | Project: ${projectType} | Stack: ${techStack}`;
+  const builder = new TeamBuilder();
+  builder.setName(teamName).setDescription(description);
+
+  for (let i = 0; i < indices.length; i++) {
+    const role = loadRoleTemplate(flatRoles[indices[i]].id);
+    const agent = createAgentFromRole(role);
+    if (i === 0) {
+      builder.setManager(agent);
+    } else {
+      builder.addMember(agent);
+    }
+  }
+
+  const team = builder.build();
+  getTeamStore().save(team);
 
   const config = loadConfig();
   config.defaultTeam = teamName;

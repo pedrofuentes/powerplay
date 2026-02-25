@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getTaskStore } from "@/lib/store";
 import { StatusBadge } from "../../components/status-badge";
-import type { Task, TaskStatus } from "@copilot-leader/core";
+import type { Task, TaskStatus } from "@powerplay/core";
 
 // ── Column configuration ────────────────────────────────────────────────────
 

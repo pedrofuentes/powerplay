@@ -1,5 +1,5 @@
 import { nanoid } from "nanoid";
-import { AgentDefinition, AgentDefinitionSchema } from "./types.js";
+import { AgentDefinition, AgentDefinitionSchema, type RoleCategory } from "./types.js";
 
 export class AgentRegistry {
   private agents: Map<string, AgentDefinition> = new Map();
@@ -40,6 +40,10 @@ export class AgentRegistry {
 
   findBySkill(skillName: string): AgentDefinition[] {
     return this.list().filter((a) => a.skills.some((s) => s.name === skillName));
+  }
+
+  findByCategory(category: RoleCategory): AgentDefinition[] {
+    return this.list().filter((a) => a.role.category === category);
   }
 
   update(id: string, updates: Partial<Omit<AgentDefinition, "id">>): AgentDefinition {

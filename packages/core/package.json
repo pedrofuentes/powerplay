@@ -1,7 +1,7 @@
 {
-  "name": "@copilot-leader/core",
+  "name": "@powerplay/core",
   "version": "0.1.0",
-  "description": "Shared domain logic for copilot-leader — agents, teams, tasks, messages, and AI engine",
+  "description": "Shared domain logic for powerplay — agents, teams, tasks, messages, and AI engine",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -24,6 +24,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
     "nanoid": "^5.0.0",
+    "openai": "^6.25.0",
     "yaml": "^2.7.0",
     "zod": "^3.24.0"
   },

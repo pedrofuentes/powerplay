@@ -1,0 +1,183 @@
+import OpenAI from "openai";
+import type {
+  AIProvider,
+  ModelInfo,
+  ProviderChatParams,
+  ProviderChatResult,
+} from "./types.js";
+import type { StreamEvent } from "../types.js";
+
+// ── Options ─────────────────────────────────────────────────────────────────
+
+export interface OpenAICompatibleProviderOptions {
+  baseURL: string;
+  apiKey: string;
+  models: ModelInfo[];
+  name: string;
+}
+
+// ── OpenAI-Compatible Provider ──────────────────────────────────────────────
+
+/**
+ * Generic provider for any API that implements the OpenAI chat completions
+ * format. Used as a base for GitHub Models, Groq, Mistral, DeepSeek, etc.
+ */
+export class OpenAICompatibleProvider implements AIProvider {
+  readonly name: string;
+  private readonly _models: ModelInfo[];
+  protected client: OpenAI;
+
+  get models(): ModelInfo[] {
+    return this._models;
+  }
+
+  constructor(options: OpenAICompatibleProviderOptions) {
+    this.name = options.name;
+    this._models = options.models;
+    this.client = new OpenAI({
+      baseURL: options.baseURL,
+      apiKey: options.apiKey,
+    });
+  }
+
+  async chat(params: ProviderChatParams): Promise<ProviderChatResult> {
+    const messages: OpenAI.ChatCompletionMessageParam[] = [
+      { role: "system" as const, content: params.system },
+      ...params.messages.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      })),
+    ];
+
+    const requestParams: OpenAI.ChatCompletionCreateParamsNonStreaming = {
+      model: params.model,
+      max_tokens: params.maxTokens,
+      messages,
+    };
+
+    if (params.tools && params.tools.length > 0) {
+      requestParams.tools = params.tools.map((t) => ({
+        type: "function" as const,
+        function: {
+          name: t.name,
+          description: t.description,
+          parameters: t.input_schema as OpenAI.FunctionParameters,
+        },
+      }));
+    }
+
+    const response = await this.client.chat.completions.create(requestParams);
+    const choice = response.choices[0];
+
+    const toolCalls = (choice.message.tool_calls ?? [])
+      .filter(
+        (tc): tc is OpenAI.ChatCompletionMessageToolCall & { type: "function" } =>
+          tc.type === "function",
+      )
+      .map((tc) => ({
+        id: tc.id,
+        name: tc.function.name,
+        input: JSON.parse(tc.function.arguments) as Record<string, unknown>,
+      }));
+
+    return {
+      id: response.id,
+      text: choice.message.content ?? "",
+      toolCalls,
+      stopReason: choice.finish_reason ?? "stop",
+      usage: {
+        inputTokens: response.usage?.prompt_tokens ?? 0,
+        outputTokens: response.usage?.completion_tokens ?? 0,
+      },
+    };
+  }
+
+  async *stream(params: ProviderChatParams): AsyncGenerator<StreamEvent> {
+    const messages: OpenAI.ChatCompletionMessageParam[] = [
+      { role: "system" as const, content: params.system },
+      ...params.messages.map((m) => ({
+        role: m.role as "user" | "assistant",
+        content: m.content,
+      })),
+    ];
+
+    const requestParams: OpenAI.ChatCompletionCreateParamsStreaming = {
+      model: params.model,
+      max_tokens: params.maxTokens,
+      messages,
+      stream: true,
+    };
+
+    if (params.tools && params.tools.length > 0) {
+      requestParams.tools = params.tools.map((t) => ({
+        type: "function" as const,
+        function: {
+          name: t.name,
+          description: t.description,
+          parameters: t.input_schema as OpenAI.FunctionParameters,
+        },
+      }));
+    }
+
+    const stream = await this.client.chat.completions.create(requestParams);
+
+    let messageStarted = false;
+    // Track tool calls being assembled across chunks
+    const pendingTools = new Map<
+      number,
+      { id: string; name: string; argsJson: string }
+    >();
+
+    for await (const chunk of stream) {
+      if (!messageStarted && chunk.id) {
+        messageStarted = true;
+        yield { type: "message_start", messageId: chunk.id };
+      }
+
+      for (const choice of chunk.choices) {
+        const delta = choice.delta;
+
+        if (delta.content) {
+          yield { type: "text_delta", text: delta.content };
+        }
+
+        if (delta.tool_calls) {
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index;
+            if (tc.function?.name) {
+              // New tool call starting
+              pendingTools.set(idx, {
+                id: tc.id ?? "",
+                name: tc.function.name,
+                argsJson: tc.function.arguments ?? "",
+              });
+            } else if (tc.function?.arguments) {
+              // Continuation of tool call arguments
+              const pending = pendingTools.get(idx);
+              if (pending) {
+                pending.argsJson += tc.function.arguments;
+              }
+            }
+          }
+        }
+
+        if (choice.finish_reason) {
+          // Yield all assembled tool calls before message_stop
+          for (const [, tool] of pendingTools) {
+            yield {
+              type: "tool_use",
+              id: tool.id,
+              name: tool.name,
+              input: JSON.parse(tool.argsJson || "{}") as Record<
+                string,
+                unknown
+              >,
+            };
+          }
+          pendingTools.clear();
+          yield { type: "message_stop" };
+        }
+      }
+    }
+  }
+}

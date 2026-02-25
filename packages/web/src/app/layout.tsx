@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Nav } from "../components/nav";
 
 export const metadata: Metadata = {
-  title: "Copilot Leader",
+  title: "Powerplay",
   description: "AI agent team management dashboard",
 };
 

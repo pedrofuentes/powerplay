@@ -1,7 +1,8 @@
 name: "Startup Team"
 description: "A lean, agile team for fast-moving projects. One leader coordinates an architect and two developers for rapid iteration with strong technical foundations."
+category: engineering
 roles:
-  - role: leader
+  - role: manager
     count: 1
   - role: architect
     count: 1
