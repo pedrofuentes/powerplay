@@ -34,18 +34,7 @@ export function createRunCommand(): Command {
     .option("--budget <tokens>", "Maximum token budget for this run", parseInt)
     .action(async (taskId: string | undefined, opts: { stream: boolean; delegate?: boolean; dryRun?: boolean; budget?: number }) => {
       try {
-        // Resolve provider
-        let providerConfig;
-        try {
-          providerConfig = resolveProviderConfig();
-        } catch {
-          error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
-          );
-          return;
-        }
-
-        // Load active team
+        // Load active team first (check team before provider for better UX)
         const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
@@ -56,6 +45,17 @@ export function createRunCommand(): Command {
         const team = getTeamStore().findByName(teamName);
         if (!team) {
           error(`Team "${teamName}" not found.`);
+          return;
+        }
+
+        // Resolve provider
+        let providerConfig;
+        try {
+          providerConfig = resolveProviderConfig();
+        } catch {
+          error(
+            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
+          );
           return;
         }
 
@@ -142,6 +142,7 @@ export function createRunCommand(): Command {
         const orchestrator = new Orchestrator({
           team,
           provider,
+          defaultModel: config.defaultModel,
           taskStore,
           sessionStore,
           knowledgeStore,

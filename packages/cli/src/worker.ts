@@ -37,7 +37,8 @@ async function main(): Promise<void> {
 
     // Resolve provider and team
     const providerConfig = resolveProviderConfig();
-    const teamName = (args.teamName as string) ?? loadConfig().defaultTeam;
+    const config = loadConfig();
+    const teamName = (args.teamName as string) ?? config.defaultTeam;
     if (!teamName) {
       throw new Error("No team specified or configured");
     }
@@ -52,6 +53,7 @@ async function main(): Promise<void> {
     const orchestrator = new Orchestrator({
       team,
       provider,
+      defaultModel: config.defaultModel,
       taskStore,
     });
 

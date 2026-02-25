@@ -41,6 +41,8 @@ export interface OrchestratorOptions {
   team: TeamConfig;
   apiKey?: string;
   provider?: AIProvider;
+  /** Default model to use for AI operations */
+  defaultModel?: string;
   taskStore?: TaskStore;
   sessionStore?: SessionStore;
   knowledgeStore?: KnowledgeStore;
@@ -71,6 +73,7 @@ export class Orchestrator {
     let team: TeamConfig;
     let resolvedApiKey: string | undefined;
     let resolvedProvider: AIProvider | undefined;
+    let resolvedDefaultModel: string | undefined;
     let sessionStore: SessionStore | undefined;
     let memoryOptions: MemoryManagerOptions | undefined;
 
@@ -84,6 +87,7 @@ export class Orchestrator {
       team = options.team;
       resolvedApiKey = options.apiKey;
       resolvedProvider = options.provider;
+      resolvedDefaultModel = options.defaultModel;
       this.taskStore = options.taskStore;
       sessionStore = options.sessionStore;
       this.knowledgeStore = options.knowledgeStore;
@@ -102,6 +106,9 @@ export class Orchestrator {
         ? { provider: resolvedProvider }
         : { apiKey: resolvedApiKey };
 
+      if (resolvedDefaultModel) {
+        executorOptions.defaultModel = resolvedDefaultModel;
+      }
       if (sessionStore) {
         executorOptions.sessionStore = sessionStore;
         executorOptions.teamId = team.id;
