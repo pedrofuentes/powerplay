@@ -61,6 +61,7 @@ core/src/
 │   ├── manager.ts   # ManagerAgent — task decomposition, assignment, synthesis
 │   ├── orchestrator.ts  # Orchestrator — full lifecycle coordination
 │   ├── memory.ts    # MemoryManager — cross-session context retention
+│   ├── model-cache.ts # Cached model lookups (O(1) via WeakMap)
 │   ├── streaming.ts # SSE streaming utilities
 │   └── providers/   # AI provider abstraction layer
 │       ├── types.ts         # AIProvider interface, ProviderConfig
@@ -171,6 +172,20 @@ The provider factory (`createProvider()`) routes based on `ProviderConfig.type`:
 | `github-models` | `GitHubModelsProvider` | GitHub Models marketplace |
 
 Cloudflare Gateway supports 7 upstream providers: Anthropic, OpenAI, Groq, Mistral, DeepSeek, xAI (Grok), Google AI Studio.
+
+### Performance Optimizations
+
+The engine layer implements several caching strategies to minimize overhead:
+
+| Cache | Location | Strategy |
+|-------|----------|----------|
+| **Model Maps** | `model-cache.ts` | WeakMap keyed by provider instance. O(1) lookups for model aliases. |
+| **Regex Patterns** | `executor.ts` | Known alias patterns compiled once at module load. |
+| **Role Templates** | `loader.ts` | In-memory Map caches parsed YAML templates after first load. |
+| **Team Presets** | `loader.ts` | Same caching strategy as role templates. |
+| **Provider Instance** | `config.ts` (CLI) | Reused within CLI command lifecycle. |
+
+The WeakMap-based caches allow provider instances to be garbage collected when no longer referenced, preventing memory leaks in long-running processes.
 
 ## CLI Package (`@powerplay/cli`)
 

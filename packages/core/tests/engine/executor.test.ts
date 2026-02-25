@@ -258,10 +258,39 @@ describe("AgentExecutor", () => {
       );
     });
 
-    it("throws for unknown model", () => {
-      expect(() =>
-        executor.mapModelId("gpt-4"),
-      ).toThrow('Unknown model "gpt-4"');
+    it("falls back to first model for unknown model without dashes (cross-provider support)", () => {
+      // Suppress the warning for this test
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      
+      // Unknown model without dashes should fallback to first model (claude-sonnet)
+      const result = executor.mapModelId("unknownmodel");
+      expect(result).toBe("claude-sonnet-4-6");
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Model "unknownmodel" not available'),
+      );
+      
+      warnSpy.mockRestore();
+    });
+
+    it("passes through custom model IDs with dashes", () => {
+      // Custom model IDs (not known aliases) are passed through directly
+      expect(executor.mapModelId("my-custom-model")).toBe("my-custom-model");
+      expect(executor.mapModelId("gpt-4o-2024-08-06")).toBe("gpt-4o-2024-08-06");
+    });
+
+    it("falls back for known provider aliases not in catalog", () => {
+      // Known aliases like claude-opus, gpt-4 should fall back if not in provider's catalog
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      
+      // claude-opus IS in this provider's catalog, so it should map to the API ID
+      expect(executor.mapModelId("claude-opus")).toBe("claude-opus-4-6");
+      
+      // But gpt-4 and gpt-4o are known aliases that aren't in the Anthropic catalog
+      // They should fall back to the provider's first model
+      expect(executor.mapModelId("gpt-4")).toBe("claude-sonnet-4-6");
+      expect(executor.mapModelId("gpt-4o")).toBe("claude-sonnet-4-6");
+      
+      warnSpy.mockRestore();
     });
 
     it("passes through raw API model IDs", () => {
@@ -424,18 +453,20 @@ describe("AgentExecutor", () => {
       expect(callArgs.max_tokens).toBe(8192);
     });
 
-    it("uses defaultModel when agent model is the default", async () => {
+    it("uses global defaultModel regardless of agent model", async () => {
       const customExecutor = new AgentExecutor({
         apiKey: "test-key",
         defaultModel: "claude-opus",
       });
       mockCreate.mockResolvedValueOnce(makeTextResponse("OK"));
 
-      const agent = makeAgent({ model: "claude-opus" });
+      // Agent has a different model set, but global defaultModel should be used
+      const agent = makeAgent({ model: "claude-sonnet" });
       const session = customExecutor.createSession(agent);
       await customExecutor.run(session.id, "hello");
 
       const callArgs = mockCreate.mock.calls[0][0];
+      // Should use the executor's defaultModel, not the agent's model
       expect(callArgs.model).toBe("claude-opus-4-6");
     });
 

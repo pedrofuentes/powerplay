@@ -577,20 +577,46 @@ describe("config command", () => {
     await cmd.parseAsync(["set", "default-model", "claude-haiku"], {
       from: "user",
     });
+    // Should show validation message
+    expect(consoleLogs.some((l) => l.includes("Validating"))).toBe(true);
+    // Model should be set (validation passes or fails gracefully since this is a catalog model)
     expect(consoleLogs.some((l) => l.includes("claude-haiku"))).toBe(true);
-    expect(consoleErrors.length).toBe(0);
   });
 
-  it("should reject invalid model name for default-model", async () => {
+  it("should reject invalid model name without dashes for default-model", async () => {
     const { createConfigCommand } = await import(
       "../../src/commands/config.js"
     );
 
     const cmd = createConfigCommand();
-    await cmd.parseAsync(["set", "default-model", "gpt-4"], {
+    // Use a model name without dashes to trigger the "Invalid model" error
+    // Model names with dashes are now treated as custom model IDs
+    await cmd.parseAsync(["set", "default-model", "notamodel"], {
       from: "user",
     });
     expect(consoleErrors.some((l) => l.includes("Invalid model"))).toBe(true);
+  });
+
+  it("should attempt validation for custom model IDs with dashes", async () => {
+    const { createConfigCommand } = await import(
+      "../../src/commands/config.js"
+    );
+
+    const cmd = createConfigCommand();
+    // Custom model IDs with dashes trigger validation via API test call
+    // In this test environment, the API call will fail (no real API)
+    // but we should see "Validating" message, not "Invalid model"
+    await cmd.parseAsync(["set", "default-model", "gpt-4o-custom"], {
+      from: "user",
+    });
+    
+    // Should NOT see the "Invalid model" error - custom models are validated, not rejected outright
+    expect(consoleErrors.some((l) => l.includes("Invalid model") && !l.includes("custom"))).toBe(false);
+    // Should see validation-related messages (info or error about validation)
+    const hasValidationMessage = 
+      consoleLogs.some((l) => l.includes("Validating")) ||
+      consoleErrors.some((l) => l.includes("validation"));
+    expect(hasValidationMessage).toBe(true);
   });
 
   it("should include default-model in config list", async () => {

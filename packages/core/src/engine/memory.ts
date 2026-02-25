@@ -5,6 +5,7 @@ import type {
 } from "./types.js";
 import type { AIProvider } from "./providers/types.js";
 import type { ModelInfo } from "./providers/types.js";
+import { getModelLookupMap, getModelMapById } from "./model-cache.js";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -68,9 +69,8 @@ export class MemoryManager {
    * Looks up context window for a model in the provider's catalog.
    */
   getContextWindow(modelId: string, provider: AIProvider): number {
-    const found = provider.models.find(
-      (m: ModelInfo) => m.id === modelId || m.apiId === modelId,
-    );
+    const modelMap = getModelLookupMap(provider);
+    const found = modelMap.get(modelId);
     return found?.contextWindow ?? this.defaultContextWindow;
   }
 
@@ -153,9 +153,9 @@ ${conversationText}
 
 Respond ONLY with the summary text, no preamble.`;
 
-    // Resolve model ID for the API call
-    const apiModelId =
-      provider.models.find((m) => m.id === modelId)?.apiId ?? modelId;
+    // Resolve model ID for the API call (O(1) via cached Map)
+    const modelMap = getModelMapById(provider);
+    const apiModelId = modelMap.get(modelId)?.apiId ?? modelId;
 
     // Call provider to generate summary using the same model
     const result = await provider.chat({

@@ -18,6 +18,8 @@ import {
   createProvider,
   TokenTracker,
   type OrchestratorEvent,
+  SecurityManager,
+  getDefaultSecurityPolicy,
 } from "@powerplay/core";
 
 // ── Run command ─────────────────────────────────────────────────────────────
@@ -123,12 +125,27 @@ export function createRunCommand(): Command {
         const sessionStore = new SessionStore();
         const knowledgeStore = new KnowledgeStore();
         const provider = createProvider(providerConfig);
+
+        // Create security manager from config
+        const defaultPolicy = getDefaultSecurityPolicy();
+        const securityPolicy = config.security ?? defaultPolicy;
+        // Ensure working directory is set to current working directory
+        const policyWithCwd = {
+          ...securityPolicy,
+          fileSystemPolicy: {
+            ...securityPolicy.fileSystemPolicy,
+            workingDirectory: process.cwd(),
+          },
+        };
+        const securityManager = new SecurityManager({ policy: policyWithCwd });
+
         const orchestrator = new Orchestrator({
           team,
           provider,
           taskStore,
           sessionStore,
           knowledgeStore,
+          securityManager,
         });
 
         if (taskId && opts.stream) {

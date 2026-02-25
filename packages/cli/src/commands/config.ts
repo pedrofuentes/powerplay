@@ -2,7 +2,7 @@ import { Command } from "commander";
 import { createInterface } from "node:readline/promises";
 import { SUPPORTED_MODELS, createProvider } from "@powerplay/core";
 import { loadConfig, saveConfig, getConfigDir, resolveProviderConfig } from "../utils/config.js";
-import { success, error, info, header, dim } from "../utils/output.js";
+import { success, error, info, header, dim, warn } from "../utils/output.js";
 
 // ── Valid config keys and their display names ───────────────────────────────
 
@@ -26,14 +26,55 @@ function resolveKey(key: string): string | undefined {
   return VALID_KEYS[key];
 }
 
-function getValidModels(): Set<string> {
-  try {
+// ── Provider cache (reused within CLI command lifecycle) ───────────────────
+let cachedProvider: ReturnType<typeof createProvider> | null = null;
+let cachedModelSet: Set<string> | null = null;
+
+function getCachedProvider() {
+  if (!cachedProvider) {
     const providerConfig = resolveProviderConfig();
-    const provider = createProvider(providerConfig);
-    return new Set(provider.models.map((m) => m.id));
+    cachedProvider = createProvider(providerConfig);
+  }
+  return cachedProvider;
+}
+
+function getValidModels(): Set<string> {
+  if (cachedModelSet) return cachedModelSet;
+  
+  try {
+    const provider = getCachedProvider();
+    cachedModelSet = new Set(provider.models.map((m) => m.id));
+    return cachedModelSet;
   } catch {
     // Fall back to default Anthropic models when provider can't be resolved
     return new Set(SUPPORTED_MODELS.map((m) => m.id));
+  }
+}
+
+/**
+ * Validate a model ID by making a test API call.
+ * Returns { valid: true } if the model works, or { valid: false, error: string } if not.
+ */
+export async function validateModel(modelId: string): Promise<{ valid: boolean; error?: string }> {
+  try {
+    const provider = getCachedProvider();
+    
+    // Get the actual API model ID for catalog models (O(1) via Set lookup)
+    const validModels = getValidModels();
+    const isInCatalog = validModels.has(modelId);
+    const catalogModel = isInCatalog 
+      ? provider.models.find((m) => m.id === modelId) 
+      : undefined;
+    const apiModelId = catalogModel?.apiId ?? modelId;
+    
+    if (provider.validateModel) {
+      return await provider.validateModel(apiModelId);
+    }
+    
+    // Provider doesn't support validation, allow the model
+    return { valid: true };
+  } catch (err) {
+    return { valid: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -78,14 +119,31 @@ export function createConfigCommand(): Command {
 
         const config = loadConfig();
 
-        // Validate model name against current provider's model list
+        // Validate model via API test call
         if (key === "default-model") {
           const validModels = getValidModels();
-          if (!validModels.has(finalValue)) {
+          const isInCatalog = validModels.has(finalValue);
+          const looksLikeCustomModel = finalValue.includes("-") || finalValue.includes("/") || finalValue.includes(":");
+          
+          if (!isInCatalog && !looksLikeCustomModel) {
             error(
-              `Invalid model "${finalValue}". Valid models: ${[...validModels].join(", ")}`,
+              `Invalid model "${finalValue}". Valid models: ${[...validModels].join(", ")}\n` +
+              `Or use a custom API model ID (e.g., "gpt-4o-2024-08-06").`,
             );
             return;
+          }
+          
+          // Validate the model via API test call
+          info(`Validating model "${finalValue}"...`);
+          const result = await validateModel(finalValue);
+          
+          if (!result.valid) {
+            error(`Model "${finalValue}" validation failed: ${result.error}`);
+            return;
+          }
+          
+          if (!isInCatalog) {
+            warn(`Using custom model "${finalValue}" (not in catalog).`);
           }
         }
 

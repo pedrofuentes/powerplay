@@ -9,13 +9,20 @@ import {
 import { join } from "node:path";
 import { homedir } from "node:os";
 
-const DEFAULT_DATA_DIR = join(homedir(), ".powerplay", "data");
+/**
+ * Returns the default data directory lazily to prevent bundler
+ * static analysis from resolving homedir() at build time.
+ * This fixes EPERM errors on Windows during Next.js builds.
+ */
+function getDefaultDataDir(): string {
+  return join(homedir(), ".powerplay", "data");
+}
 
 export class JsonStore<T extends { id: string }> {
   private dir: string;
 
   constructor(collection: string, basePath?: string) {
-    this.dir = join(basePath ?? DEFAULT_DATA_DIR, collection);
+    this.dir = join(basePath ?? getDefaultDataDir(), collection);
     mkdirSync(this.dir, { recursive: true });
   }
 
