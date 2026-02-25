@@ -14,6 +14,19 @@ import type { SessionStore } from "../persistence/sessions.js";
 import type { PersistedSession } from "../persistence/sessions.js";
 import { AnthropicProvider } from "./providers/anthropic.js";
 import { MemoryManager, SUMMARY_MARKER } from "./memory.js";
+import { getModelMapById, getModelLookupMap } from "./model-cache.js";
+
+// ── Known Model Alias Patterns (compiled once) ─────────────────────────────
+// These patterns match provider-specific aliases that should fall back to default
+// rather than being treated as custom model IDs
+const KNOWN_ALIAS_PATTERNS: RegExp[] = [
+  /^claude-(opus|sonnet|haiku)$/,
+  /^gpt-4o?$/,
+  /^gpt-3\\.5$/,
+];
+
+// Re-export getModelLookupMap for external use
+export { getModelLookupMap };
 
 // ── Model Metadata (backward-compatible export) ────────────────────────────
 
@@ -210,13 +223,37 @@ export class AgentExecutor {
 
   // ── Model Mapping ─────────────────────────────────────────────────────
 
+  /**
+   * Map a model alias to the provider's API model ID.
+   * If the model isn't found in the provider's catalog, it's passed through
+   * as a custom model ID (validated at runtime by the provider).
+   */
   mapModelId(model: string): string {
-    // Look up the friendly alias in the provider's model catalog
-    const found = this.provider.models.find((m) => m.id === model);
+    // Look up the friendly alias in the provider's model catalog (O(1) via cached Map)
+    const modelMap = getModelMapById(this.provider);
+    const found = modelMap.get(model);
     if (found) return found.apiId;
 
-    // Allow raw API model IDs to pass through (e.g. "claude-sonnet-4-20250514")
-    if (model.includes("-") && model.length > 15) return model;
+    // Check if this looks like a provider-specific alias that should fall back
+    const isKnownAlias = KNOWN_ALIAS_PATTERNS.some((pat) => pat.test(model));
+
+    // Allow custom model IDs to pass through directly (but not known aliases)
+    // This supports models not in the catalog (e.g. new models, fine-tunes)
+    // Custom models typically have longer names with dates: gpt-4o-2024-08-06, claude-sonnet-4-20250514
+    if (!isKnownAlias && (model.includes("-") || model.includes("/") || model.includes(":"))) {
+      return model;
+    }
+
+    // Cross-provider fallback: if model isn't in catalog, use provider's default
+    // This allows teams created with one provider to work with another
+    const fallback = this.provider.models[0];
+    if (fallback) {
+      console.warn(
+        `[powerplay] Model "${model}" not available for provider "${this.provider.name}". ` +
+          `Using "${fallback.id}" instead. Available: ${this.provider.models.map((m) => m.id).join(", ")}`,
+      );
+      return fallback.apiId;
+    }
 
     throw new Error(
       `Unknown model "${model}" for provider "${this.provider.name}". ` +
@@ -239,13 +276,14 @@ export class AgentExecutor {
     session.updatedAt = new Date();
 
     const systemPrompt = this.buildSystemPrompt(agent);
-    const model = this.mapModelId(agent.model ?? this.defaultModel);
+    // Use global default model (not per-agent model)
+    const model = this.mapModelId(this.defaultModel);
 
     // Memory compression: check and compress if needed
     await this.memoryManager.maybeCompress(
       session.history,
       systemPrompt,
-      agent.model ?? this.defaultModel,
+      this.defaultModel,
       this.provider,
       this.maxTokens,
     );
@@ -299,13 +337,14 @@ export class AgentExecutor {
     session.updatedAt = new Date();
 
     const systemPrompt = this.buildSystemPrompt(agent);
-    const model = this.mapModelId(agent.model ?? this.defaultModel);
+    // Use global default model (not per-agent model)
+    const model = this.mapModelId(this.defaultModel);
 
     // Memory compression: check and compress if needed
     await this.memoryManager.maybeCompress(
       session.history,
       systemPrompt,
-      agent.model ?? this.defaultModel,
+      this.defaultModel,
       this.provider,
       this.maxTokens,
     );

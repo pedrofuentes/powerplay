@@ -6,6 +6,7 @@ import type {
   ExecutionContext,
   MemoryManagerOptions,
   StreamEvent,
+  ToolDefinition,
 } from "./types.js";
 import type { AIProvider } from "./providers/types.js";
 import { nanoid } from "nanoid";
@@ -17,6 +18,7 @@ import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
 import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError } from "../errors.js";
+import type { SecurityManager } from "../security/manager.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -43,6 +45,8 @@ export interface OrchestratorOptions {
   sessionStore?: SessionStore;
   knowledgeStore?: KnowledgeStore;
   memoryOptions?: MemoryManagerOptions;
+  /** Security manager for enforcing security policies on agent actions */
+  securityManager?: SecurityManager;
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -59,6 +63,7 @@ export class Orchestrator {
   private agentSessions: Map<string, string> = new Map(); // agentId -> sessionId
   private taskStore?: TaskStore;
   private knowledgeStore?: KnowledgeStore;
+  private securityManager?: SecurityManager;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -82,6 +87,7 @@ export class Orchestrator {
       sessionStore = options.sessionStore;
       this.knowledgeStore = options.knowledgeStore;
       memoryOptions = options.memoryOptions;
+      this.securityManager = options.securityManager;
     }
 
     this.team = team;
@@ -116,6 +122,92 @@ export class Orchestrator {
     if (this.taskStore) {
       this.loadTasksFromStore();
     }
+  }
+
+  // ── Security Helpers ─────────────────────────────────────────────────
+
+  /**
+   * Get the security manager if configured.
+   */
+  getSecurityManager(): SecurityManager | undefined {
+    return this.securityManager;
+  }
+
+  /**
+   * Filter tool definitions through the security manager.
+   * Returns only tools that are allowed by the security policy.
+   */
+  private async filterToolsBySecurityPolicy(
+    tools: ToolDefinition[],
+    agentId: string,
+  ): Promise<ToolDefinition[]> {
+    if (!this.securityManager) {
+      return tools;
+    }
+
+    const allowedTools: ToolDefinition[] = [];
+    for (const tool of tools) {
+      const result = await this.securityManager.checkToolCall(agentId, tool.name, {});
+      if (result.allowed) {
+        allowedTools.push(tool);
+      }
+    }
+    return allowedTools;
+  }
+
+  /**
+   * Audit an agent interaction for security logging.
+   */
+  private auditAgentInteraction(
+    agentId: string,
+    action: string,
+    details?: Record<string, unknown>,
+  ): void {
+    if (!this.securityManager) return;
+
+    // Use a generic tool call audit for agent interactions
+    // This logs the interaction without blocking it
+    void this.securityManager.checkToolCall(
+      agentId,
+      `agent:${action}`,
+      details ?? {},
+    );
+  }
+
+  /**
+   * Validate tool calls from an agent response against security policy.
+   * Returns the result with any blocked tool calls removed and errors logged.
+   */
+  private async validateToolCalls(
+    result: AgentRunResult,
+    agentId: string,
+  ): Promise<AgentRunResult> {
+    if (!this.securityManager || result.toolCalls.length === 0) {
+      return result;
+    }
+
+    const validatedToolCalls: typeof result.toolCalls = [];
+    for (const toolCall of result.toolCalls) {
+      const checkResult = await this.securityManager.checkToolCall(
+        agentId,
+        toolCall.name,
+        toolCall.input,
+      );
+
+      if (checkResult.allowed) {
+        validatedToolCalls.push(toolCall);
+      } else {
+        // Log the blocked tool call
+        console.warn(
+          `[security] Blocked tool call "${toolCall.name}" from agent "${agentId}": ${checkResult.reason}`,
+        );
+      }
+    }
+
+    return {
+      ...result,
+      toolCalls: validatedToolCalls,
+    };
   }
 
   // ── Persistence Helpers ──────────────────────────────────────────────
@@ -587,7 +679,15 @@ Priority: ${task.priority ?? "medium"}
 ${knowledgeContext}
 Provide a detailed result of your work.`;
 
-    return this.executor.run(sessionId, prompt);
+    // Audit the agent interaction
+    this.auditAgentInteraction(agentDef.id, "runTask", {
+      taskId,
+      taskTitle: task.title,
+    });
+
+    // Execute and validate tool calls through security
+    const result = await this.executor.run(sessionId, prompt);
+    return this.validateToolCalls(result, agentDef.id);
   }
 
   async *streamRunTask(taskId: string): AsyncGenerator<StreamEvent> {
@@ -646,8 +746,17 @@ Provide a detailed result of your work.`;
       this.agentSessions.set(agentId, sessionId);
     }
 
+    // Audit the agent interaction
+    this.auditAgentInteraction(agentId, "chat", {
+      messageLength: message.length,
+    });
+
     const result = await this.executor.run(sessionId, message);
-    return result.response;
+    
+    // Validate any tool calls in the response
+    const validatedResult = await this.validateToolCalls(result, agentId);
+    
+    return validatedResult.response;
   }
 
   async *streamChatWithAgent(

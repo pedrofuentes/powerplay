@@ -43,6 +43,13 @@ export interface AIProvider {
   readonly models: ModelInfo[];
   chat(params: ProviderChatParams): Promise<ProviderChatResult>;
   stream(params: ProviderChatParams): AsyncGenerator<StreamEvent>;
+  
+  /**
+   * Validate that a model ID works with this provider.
+   * Makes a minimal API call to verify the model is accessible.
+   * @returns true if model is valid, false otherwise
+   */
+  validateModel?(modelId: string): Promise<{ valid: boolean; error?: string }>;
 }
 
 // ── Provider configuration union ────────────────────────────────────────────

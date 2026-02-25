@@ -47,6 +47,13 @@ export interface TeamPreset {
   roles: Array<{ role: string; count: number }>;
 }
 
+// ── Template Caches (loaded once, reused on subsequent calls) ───────────────
+const roleCache = new Map<string, AgentRole>();
+const fullRoleCache = new Map<string, RoleTemplate>();
+const teamPresetCache = new Map<string, TeamPreset>();
+let allRolesCache: AgentRole[] | null = null;
+let allPresetsCache: TeamPreset[] | null = null;
+
 // ── Resolve templates directory ─────────────────────────────────────────────
 
 function getTemplatesDir(): string {
@@ -60,6 +67,10 @@ import { TemplateNotFoundError } from "../../errors.js";
 // ── Internal helpers ────────────────────────────────────────────────────────
 
 function loadFullRoleTemplate(roleId: string): RoleTemplate {
+  // Check cache first
+  const cached = fullRoleCache.get(roleId);
+  if (cached) return cached;
+
   const filePath = join(getTemplatesDir(), "roles", `${roleId}.yaml`);
   let content: string;
   try {
@@ -68,7 +79,9 @@ function loadFullRoleTemplate(roleId: string): RoleTemplate {
     throw new TemplateNotFoundError(roleId, filePath);
   }
   const parsed = YAML.parse(content);
-  return RoleTemplateSchema.parse(parsed);
+  const template = RoleTemplateSchema.parse(parsed);
+  fullRoleCache.set(roleId, template);
+  return template;
 }
 
 function listYamlFiles(dir: string): string[] {
@@ -88,8 +101,13 @@ function listYamlFiles(dir: string): string[] {
 /**
  * Load a single role template by its ID (filename without extension).
  * Returns only the AgentRole portion, validated against AgentRoleSchema.
+ * Results are cached for subsequent calls.
  */
 export function loadRoleTemplate(roleId: string): AgentRole {
+  // Check cache first
+  const cached = roleCache.get(roleId);
+  if (cached) return cached;
+
   const filePath = join(getTemplatesDir(), "roles", `${roleId}.yaml`);
   let content: string;
   try {
@@ -98,16 +116,24 @@ export function loadRoleTemplate(roleId: string): AgentRole {
     throw new TemplateNotFoundError(roleId, filePath);
   }
   const parsed = YAML.parse(content);
-  return AgentRoleSchema.parse(parsed);
+  const role = AgentRoleSchema.parse(parsed);
+  roleCache.set(roleId, role);
+  return role;
 }
 
 /**
  * Load all role templates from the templates/roles/ directory.
+ * Results are cached; individual roles also populate the role cache.
  */
 export function loadAllRoleTemplates(): AgentRole[] {
+  // Return cached result if available
+  if (allRolesCache) return allRolesCache;
+
   const rolesDir = join(getTemplatesDir(), "roles");
   const ids = listYamlFiles(rolesDir);
-  return ids.map((id) => loadRoleTemplate(id));
+  const roles = ids.map((id) => loadRoleTemplate(id));
+  allRolesCache = roles;
+  return roles;
 }
 
 /**
@@ -141,8 +167,13 @@ export function createAgentFromRole(
 
 /**
  * Load a team preset by its ID (filename without extension).
+ * Results are cached for subsequent calls.
  */
 export function loadTeamPreset(presetId: string): TeamPreset {
+  // Check cache first
+  const cached = teamPresetCache.get(presetId);
+  if (cached) return cached;
+
   const filePath = join(getTemplatesDir(), "teams", `${presetId}.yaml`);
   let content: string;
   try {
@@ -151,16 +182,24 @@ export function loadTeamPreset(presetId: string): TeamPreset {
     throw new Error(`Team preset "${presetId}" not found at ${filePath}`);
   }
   const parsed = YAML.parse(content);
-  return TeamPresetSchema.parse(parsed);
+  const preset = TeamPresetSchema.parse(parsed);
+  teamPresetCache.set(presetId, preset);
+  return preset;
 }
 
 /**
  * Load all team presets from the templates/teams/ directory.
+ * Results are cached; individual presets also populate the preset cache.
  */
 export function loadAllTeamPresets(): TeamPreset[] {
+  // Return cached result if available
+  if (allPresetsCache) return allPresetsCache;
+
   const teamsDir = join(getTemplatesDir(), "teams");
   const ids = listYamlFiles(teamsDir);
-  return ids.map((id) => ({ ...loadTeamPreset(id), id }));
+  const presets = ids.map((id) => ({ ...loadTeamPreset(id), id }));
+  allPresetsCache = presets;
+  return presets;
 }
 
 /**

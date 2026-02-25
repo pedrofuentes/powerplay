@@ -13,6 +13,7 @@ import {
   warn,
   dim,
 } from "../utils/output.js";
+import { validateModel } from "./config.js";
 import {
   TeamBuilder,
   loadTeamPreset,
@@ -43,12 +44,279 @@ const DOMAIN_CHOICES: Array<{
   { key: "6", label: "Custom", category: "custom", description: "Pick any roles" },
 ];
 
+// ── Model setup helper ──────────────────────────────────────────────────────
+
+/**
+ * Interactive model selection and validation.
+ * Returns true if a model was successfully configured, false otherwise.
+ */
+async function setupModel(rl: ReturnType<typeof createInterface>): Promise<boolean> {
+  try {
+    const providerConfig = resolveProviderConfig();
+    const provider = createProvider(providerConfig);
+    const models = provider.models;
+
+    if (models.length === 0) {
+      warn("No models available for this provider.");
+      return false;
+    }
+
+    info("Available models:");
+    for (let i = 0; i < models.length; i++) {
+      dim(`  ${i + 1}. ${models[i].id} — ${models[i].description}`);
+    }
+    dim(`  ${models.length + 1}. [Custom] — Enter a custom model ID`);
+
+    const modelInput = (
+      await rl.question(`Choose a default model (1-${models.length + 1}, default=1): `)
+    ).trim();
+
+    const modelIdx = parseInt(modelInput, 10) - 1;
+    let selectedModelId: string;
+    
+    if (modelIdx === models.length) {
+      // Custom model selected
+      const customModel = (
+        await rl.question("Enter custom model ID: ")
+      ).trim();
+      
+      if (!customModel) {
+        warn("No model entered, using default.");
+        selectedModelId = models[0].id;
+      } else {
+        selectedModelId = customModel;
+      }
+    } else {
+      selectedModelId = (models[modelIdx] ?? models[0]).id;
+    }
+    
+    // Validate the model
+    info(`Validating model "${selectedModelId}"...`);
+    const validation = await validateModel(selectedModelId);
+    
+    if (!validation.valid) {
+      error(`Model validation failed: ${validation.error}`);
+      warn("Using default model instead.");
+      selectedModelId = models[0].id;
+      
+      // Validate the fallback too
+      const fallbackValidation = await validateModel(selectedModelId);
+      if (!fallbackValidation.valid) {
+        error(`Default model also failed: ${fallbackValidation.error}`);
+        warn("You can set a model later: powerplay config set default-model <model>");
+        return false;
+      }
+    }
+    
+    const config = loadConfig();
+    config.defaultModel = selectedModelId;
+    saveConfig(config);
+    success(`Default model set to "${selectedModelId}".`);
+    return true;
+  } catch (err) {
+    warn(`Could not configure model: ${err instanceof Error ? err.message : String(err)}`);
+    warn("You can set one later: powerplay config set default-model <model>");
+    return false;
+  }
+}
+
+// ── Team setup helper ───────────────────────────────────────────────────────
+
+/**
+ * Interactive team setup: domain selection, project info, and team creation.
+ * Returns the team name if successful, undefined otherwise.
+ */
+async function setupTeam(rl: ReturnType<typeof createInterface>): Promise<string | undefined> {
+  try {
+    // Step 1: Ask domain
+    info("What kind of team are you building?");
+    for (const choice of DOMAIN_CHOICES) {
+      dim(`  ${choice.key}. ${choice.label} — ${choice.description}`);
+    }
+
+    const domainInput = (
+      await rl.question("Choose a domain (1-6): ")
+    ).trim().toLowerCase();
+
+    const domainChoice = DOMAIN_CHOICES.find(
+      (c) => c.key === domainInput || c.label.toLowerCase() === domainInput,
+    ) ?? DOMAIN_CHOICES[0];
+
+    const selectedCategory = domainChoice.category;
+
+    console.log();
+
+    // Step 2: Ask about project
+    info("Tell us about your project.");
+    const projectType = (
+      await rl.question(
+        "What type of project? ",
+      )
+    ).trim();
+
+    const techStack = (
+      await rl.question(
+        "Tools or tech stack? ",
+      )
+    ).trim();
+
+    const teamSize = (
+      await rl.question(
+        "Team size preference? (small=2-3, medium=4-5, large=6+): ",
+      )
+    ).trim();
+
+    console.log();
+
+    // Step 3: Recommend a team preset or go custom
+    let recommendedPreset: string | undefined;
+
+    if (selectedCategory !== "custom") {
+      // Get presets for the selected category
+      let presets: Array<{ id?: string; name: string; description: string }> = [];
+      try {
+        presets = loadPresetsForCategory(selectedCategory);
+      } catch {
+        // No presets available for this category
+      }
+
+      if (presets.length > 0) {
+        const recommended = recommendPreset(teamSize, presets);
+
+        header("Choose a team preset");
+        for (let i = 0; i < presets.length; i++) {
+          const presetId = presets[i].id ?? presets[i].name;
+          const marker = presetId === recommended ? " (recommended)" : "";
+          dim(`  ${i + 1}. ${presets[i].name}${marker} — ${presets[i].description}`);
+        }
+        dim(`  ${presets.length + 1}. Custom — Pick individual roles`);
+
+        const defaultIdx = recommended
+          ? presets.findIndex((p) => (p.id ?? p.name) === recommended) + 1
+          : 1;
+
+        console.log();
+        const presetInput = (
+          await rl.question(
+            `Choose a preset (1-${presets.length + 1}, default=${defaultIdx}): `,
+          )
+        ).trim();
+
+        const presetIdx = presetInput ? parseInt(presetInput, 10) - 1 : defaultIdx - 1;
+        if (presetIdx >= 0 && presetIdx < presets.length) {
+          recommendedPreset = presets[presetIdx].id ?? presets[presetIdx].name;
+        } else {
+          recommendedPreset = undefined;
+        }
+      }
+    }
+
+    // Step 4: Create and save team
+    const teamName = (
+      await rl.question("Team name: ")
+    ).trim() || "my-team";
+
+    console.log();
+
+    if (recommendedPreset) {
+      await createTeamFromPreset(teamName, recommendedPreset, projectType, techStack);
+    } else if (selectedCategory !== "custom") {
+      await createCategoryTeam(rl, teamName, selectedCategory, projectType, techStack);
+    } else {
+      await createCustomTeam(rl, teamName, projectType, techStack);
+    }
+
+    return teamName;
+  } catch (err) {
+    error(`Team setup failed: ${err instanceof Error ? err.message : String(err)}`);
+    return undefined;
+  }
+}
+
 // ── Init command ────────────────────────────────────────────────────────────
 
 export function createInitCommand(): Command {
-  return new Command("init")
-    .description("AI-assisted onboarding")
+  const cmd = new Command("init")
+    .description("AI-assisted onboarding");
+
+  // ── init model subcommand ─────────────────────────────────────────────────
+  cmd.command("model")
+    .description("Configure or change the default AI model")
     .action(async () => {
+      const rl = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      });
+
+      try {
+        header("Model Configuration");
+        console.log();
+        
+        // Show current model if configured
+        const config = loadConfig();
+        if (config.defaultModel) {
+          info(`Current model: ${config.defaultModel}`);
+          const reconfigure = (
+            await rl.question("Change model? (y/N): ")
+          ).trim().toLowerCase();
+          if (reconfigure !== "y" && reconfigure !== "yes") {
+            dim("Keeping current model.");
+            return;
+          }
+          console.log();
+        }
+        
+        await setupModel(rl);
+      } finally {
+        rl.close();
+      }
+    });
+
+  // ── init team subcommand ──────────────────────────────────────────────────
+  cmd.command("team")
+    .description("Create or reconfigure your AI agent team")
+    .action(async () => {
+      const rl = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      });
+
+      try {
+        header("Team Configuration");
+        console.log();
+        
+        // Show current team if configured
+        const config = loadConfig();
+        if (config.defaultTeam) {
+          info(`Current team: ${config.defaultTeam}`);
+          const reconfigure = (
+            await rl.question("Create a new team? (y/N): ")
+          ).trim().toLowerCase();
+          if (reconfigure !== "y" && reconfigure !== "yes") {
+            dim("Keeping current team.");
+            return;
+          }
+          console.log();
+        }
+        
+        const teamName = await setupTeam(rl);
+        
+        if (teamName) {
+          console.log();
+          success(`Team "${teamName}" is ready.`);
+          console.log();
+          info("Next steps:");
+          dim("  powerplay status          — View your team");
+          dim('  powerplay plan "..."      — Create a task plan');
+          dim("  powerplay chat            — Chat with the manager");
+        }
+      } finally {
+        rl.close();
+      }
+    });
+
+  // ── Main init command ─────────────────────────────────────────────────────
+  cmd.action(async () => {
       const rl = createInterface({
         input: process.stdin,
         output: process.stdout,
@@ -82,7 +350,7 @@ export function createInitCommand(): Command {
           info("Select your AI provider:");
           dim("  1. Anthropic (direct) — Claude models via Anthropic API");
           dim("  2. Cloudflare AI Gateway — Route through Cloudflare to any provider");
-          dim("  3. GitHub Models — OpenAI models via GitHub token");
+          dim("  3. GitHub Models — GPT-4o, Llama, Mistral, DeepSeek & more via GitHub token");
 
           const providerInput = (
             await rl.question("Choose a provider (1-3, default=1): ")
@@ -190,148 +458,33 @@ export function createInitCommand(): Command {
 
           // Step 1b: Model selection
           console.log();
-          try {
-            const providerConfig = resolveProviderConfig();
-            const provider = createProvider(providerConfig);
-            const models = provider.models;
-
-            if (models.length > 0) {
-              info("Available models:");
-              for (let i = 0; i < models.length; i++) {
-                dim(`  ${i + 1}. ${models[i].id} — ${models[i].description}`);
-              }
-
-              const modelInput = (
-                await rl.question(`Choose a default model (1-${models.length}, default=1): `)
-              ).trim();
-
-              const modelIdx = parseInt(modelInput, 10) - 1;
-              const selectedModel = models[modelIdx] ?? models[0];
-              const updated = loadConfig();
-              updated.defaultModel = selectedModel.id;
-              saveConfig(updated);
-              success(`Default model set to "${selectedModel.id}".`);
-            }
-          } catch {
-            warn("Could not load models. You can set one later: powerplay config set default-model <model>");
-          }
+          await setupModel(rl);
         }
 
         console.log();
 
-        // Step 2: Ask domain
-        info("What kind of team are you building?");
-        for (const choice of DOMAIN_CHOICES) {
-          dim(`  ${choice.key}. ${choice.label} — ${choice.description}`);
+        // Step 2: Team setup (domain, project info, team creation)
+        const teamName = await setupTeam(rl);
+
+        if (teamName) {
+          console.log();
+          header("Setup Complete");
+          success(`Team "${teamName}" is ready.`);
+          console.log();
+          info("Next steps:");
+          dim("  powerplay status          — View your team");
+          dim('  powerplay plan "..."      — Create a task plan');
+          dim("  powerplay chat            — Chat with the manager");
+          dim("  powerplay chat <agent>    — Chat with a specific agent");
         }
-
-        const domainInput = (
-          await rl.question("Choose a domain (1-6): ")
-        ).trim().toLowerCase();
-
-        const domainChoice = DOMAIN_CHOICES.find(
-          (c) => c.key === domainInput || c.label.toLowerCase() === domainInput,
-        ) ?? DOMAIN_CHOICES[0];
-
-        const selectedCategory = domainChoice.category;
-
-        console.log();
-
-        // Step 3: Ask about project
-        info("Tell us about your project.");
-        const projectType = (
-          await rl.question(
-            "What type of project? ",
-          )
-        ).trim();
-
-        const techStack = (
-          await rl.question(
-            "Tools or tech stack? ",
-          )
-        ).trim();
-
-        const teamSize = (
-          await rl.question(
-            "Team size preference? (small=2-3, medium=4-5, large=6+): ",
-          )
-        ).trim();
-
-        console.log();
-
-        // Step 4: Recommend a team preset or go custom
-        let recommendedPreset: string | undefined;
-
-        if (selectedCategory !== "custom") {
-          // Get presets for the selected category
-          let presets: Array<{ id?: string; name: string; description: string }> = [];
-          try {
-            presets = loadPresetsForCategory(selectedCategory);
-          } catch {
-            // No presets available for this category
-          }
-
-          if (presets.length > 0) {
-            const recommended = recommendPreset(teamSize, presets);
-
-            header("Choose a team preset");
-            for (let i = 0; i < presets.length; i++) {
-              const presetId = presets[i].id ?? presets[i].name;
-              const marker = presetId === recommended ? " (recommended)" : "";
-              dim(`  ${i + 1}. ${presets[i].name}${marker} — ${presets[i].description}`);
-            }
-            dim(`  ${presets.length + 1}. Custom — Pick individual roles`);
-
-            const defaultIdx = recommended
-              ? presets.findIndex((p) => (p.id ?? p.name) === recommended) + 1
-              : 1;
-
-            console.log();
-            const presetInput = (
-              await rl.question(
-                `Choose a preset (1-${presets.length + 1}, default=${defaultIdx}): `,
-              )
-            ).trim();
-
-            const presetIdx = presetInput ? parseInt(presetInput, 10) - 1 : defaultIdx - 1;
-            if (presetIdx >= 0 && presetIdx < presets.length) {
-              recommendedPreset = presets[presetIdx].id ?? presets[presetIdx].name;
-            } else {
-              recommendedPreset = undefined;
-            }
-          }
-        }
-
-        // Step 5: Create and save team
-        const teamName = (
-          await rl.question("Team name: ")
-        ).trim() || "my-team";
-
-        console.log();
-
-        if (recommendedPreset) {
-          await createTeamFromPreset(teamName, recommendedPreset, projectType, techStack);
-        } else if (selectedCategory !== "custom") {
-          await createCategoryTeam(rl, teamName, selectedCategory, projectType, techStack);
-        } else {
-          await createCustomTeam(rl, teamName, projectType, techStack);
-        }
-
-        console.log();
-        header("Setup Complete");
-        success(`Team "${teamName}" is ready.`);
-        console.log();
-        info("Next steps:");
-        dim("  powerplay status          — View your team");
-        dim('  powerplay plan "..."      — Create a task plan');
-        dim("  powerplay chat            — Chat with the manager");
-        dim("  powerplay chat <agent>    — Chat with a specific agent");
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       } finally {
         rl.close();
       }
     });
+
+  return cmd;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────

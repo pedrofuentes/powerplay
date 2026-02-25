@@ -133,6 +133,38 @@ vi.mock("@powerplay/core", () => ({
   loadRoleTemplate: vi.fn(),
   loadAllRoleTemplates: vi.fn(() => []),
   createAgentFromRole: vi.fn(),
+  SecurityManager: vi.fn(() => ({
+    checkToolCall: vi.fn(async () => ({ allowed: true, reason: "Test" })),
+    getPolicy: vi.fn(),
+  })),
+  getDefaultSecurityPolicy: vi.fn(() => ({
+    commandPolicy: {
+      mode: "interactive",
+      allowlist: [],
+      denylist: [],
+      requireApproval: [],
+      permanentlyApproved: [],
+    },
+    fileSystemPolicy: {
+      workingDirectory: process.cwd(),
+      allowParentAccess: false,
+      blockedPaths: [],
+      readonlyPaths: [],
+      permanentlyApprovedPaths: [],
+    },
+    toolPolicy: {
+      allowExternalPlugins: false,
+      trustedSources: [],
+    },
+    auditLog: {
+      enabled: false,
+      logPath: "",
+      logCommands: true,
+      logFileOps: true,
+      logToolCalls: true,
+      logPermissionRequests: true,
+    },
+  })),
 }));
 
 // ── Import commands after mocks ─────────────────────────────────────────────

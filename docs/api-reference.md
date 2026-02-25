@@ -43,11 +43,13 @@ class AgentRegistry {
 
 ### Template Loading
 
+Templates are cached in memory after first load for performance. Subsequent calls return cached instances.
+
 ```typescript
-// Load a single role template by name
+// Load a single role template by name (cached)
 function loadRoleTemplate(name: string): RoleTemplate;
 
-// Load all available role templates
+// Load all available role templates (cached)
 function loadAllRoleTemplates(): RoleTemplate[];
 
 // Load roles for a specific category
@@ -56,10 +58,10 @@ function loadRolesForCategory(category: string): RoleTemplate[];
 // Create an AgentDefinition from a role template
 function createAgentFromRole(role: RoleTemplate, options?: { id?: string; name?: string }): AgentDefinition;
 
-// Load a team preset by name
+// Load a team preset by name (cached)
 function loadTeamPreset(name: string): TeamPreset;
 
-// Load all team presets
+// Load all team presets (cached)
 function loadAllTeamPresets(): TeamPreset[];
 
 // Load presets for a specific category

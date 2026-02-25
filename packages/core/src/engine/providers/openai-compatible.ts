@@ -180,4 +180,32 @@ export class OpenAICompatibleProvider implements AIProvider {
       }
     }
   }
+
+  /**
+   * Validate that a model ID works with this provider.
+   * Makes a minimal API call to verify the model is accessible.
+   */
+  async validateModel(modelId: string): Promise<{ valid: boolean; error?: string }> {
+    try {
+      await this.client.chat.completions.create({
+        model: modelId,
+        max_tokens: 1,
+        messages: [{ role: "user", content: "test" }],
+      });
+      return { valid: true };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // Extract user-friendly error message
+      if (message.includes("model") || message.includes("Model")) {
+        return { valid: false, error: `Model "${modelId}" is not available: ${message}` };
+      }
+      if (message.includes("401") || message.includes("Unauthorized")) {
+        return { valid: false, error: "Invalid API token" };
+      }
+      if (message.includes("403") || message.includes("Forbidden")) {
+        return { valid: false, error: `No access to model "${modelId}"` };
+      }
+      return { valid: false, error: message };
+    }
+  }
 }
