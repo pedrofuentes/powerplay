@@ -34,6 +34,7 @@ export const ErrorCode = {
 
   // Budget / limit errors
   BUDGET_EXCEEDED: "BUDGET_EXCEEDED",
+  MODEL_TOKEN_LIMIT: "MODEL_TOKEN_LIMIT",
 
   // Migration errors
   MIGRATION_ERROR: "MIGRATION_ERROR",
@@ -264,6 +265,38 @@ export class BudgetExceededError extends PowerplayError {
     this.name = "BudgetExceededError";
     this.budgetTokens = budgetTokens;
     this.usedTokens = usedTokens;
+  }
+}
+
+/**
+ * Thrown when a model's per-request token limit is exceeded.
+ * Common with free-tier API limits (e.g., GitHub Models gpt-4o-mini: 8K tokens).
+ * @public
+ */
+export class ModelTokenLimitError extends PowerplayError {
+  readonly model: string;
+  readonly provider: string;
+  readonly maxTokens?: number;
+  readonly suggestions: string[];
+
+  constructor(
+    model: string,
+    provider: string,
+    options?: { maxTokens?: number; suggestions?: string[] },
+  ) {
+    const maxStr = options?.maxTokens ? ` (max ${options.maxTokens.toLocaleString()} tokens)` : "";
+    const suggestStr = options?.suggestions?.length
+      ? `\nTry a model with higher limits: ${options.suggestions.join(", ")}`
+      : "";
+    super(
+      ErrorCode.MODEL_TOKEN_LIMIT,
+      `Request too large for ${model}${maxStr}.${suggestStr}`,
+    );
+    this.name = "ModelTokenLimitError";
+    this.model = model;
+    this.provider = provider;
+    this.maxTokens = options?.maxTokens;
+    this.suggestions = options?.suggestions ?? [];
   }
 }
 

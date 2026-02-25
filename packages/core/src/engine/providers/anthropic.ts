@@ -6,6 +6,7 @@ import type {
   ProviderChatResult,
 } from "./types.js";
 import type { StreamEvent } from "../types.js";
+import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
@@ -64,6 +65,33 @@ export class AnthropicProvider implements AIProvider {
     this.client = new Anthropic(clientOptions);
   }
 
+  /**
+   * Handle API errors and convert to typed Powerplay errors.
+   */
+  protected handleApiError(err: unknown, model: string): never {
+    const message = err instanceof Error ? err.message : String(err);
+    const statusCode = (err as { status?: number })?.status;
+
+    // 413: Request body too large
+    if (statusCode === 413 || message.includes("413") || message.toLowerCase().includes("too large")) {
+      const maxMatch = message.match(/(\d[\d,]*)\s*tokens?/i);
+      const maxTokens = maxMatch ? parseInt(maxMatch[1].replace(/,/g, ""), 10) : undefined;
+      throw new ModelTokenLimitError(model, this.name, {
+        maxTokens,
+        suggestions: ["claude-sonnet", "claude-opus"],
+      });
+    }
+
+    // 429: Rate limit
+    if (statusCode === 429 || message.includes("429") || message.toLowerCase().includes("rate limit")) {
+      const retryMatch = message.match(/retry.+?(\d+)/i);
+      const retryAfterMs = retryMatch ? parseInt(retryMatch[1], 10) * 1000 : undefined;
+      throw new ProviderRateLimitError(this.name, retryAfterMs);
+    }
+
+    throw err;
+  }
+
   async chat(params: ProviderChatParams): Promise<ProviderChatResult> {
     const apiParams: Anthropic.MessageCreateParams = {
       model: params.model,
@@ -83,7 +111,12 @@ export class AnthropicProvider implements AIProvider {
       }));
     }
 
-    const response = await this.client.messages.create(apiParams);
+    let response;
+    try {
+      response = await this.client.messages.create(apiParams);
+    } catch (err) {
+      this.handleApiError(err, params.model);
+    }
 
     let text = "";
     const toolCalls: ProviderChatResult["toolCalls"] = [];
@@ -140,65 +173,69 @@ export class AnthropicProvider implements AIProvider {
       { id: string; name: string; inputJson: string }
     >();
 
-    for await (const event of stream) {
-      if (event.type === "message_start") {
-        yield {
-          type: "message_start",
-          messageId: (event as { message: { id: string } }).message.id,
-        };
-      } else if (event.type === "content_block_start") {
-        yield {
-          type: "content_block_start",
-          index: (event as { index: number }).index,
-        };
-        const contentBlock = (
-          event as {
-            content_block: { type: string; id?: string; name?: string };
-          }
-        ).content_block;
-        if (contentBlock.type === "tool_use") {
-          // Start tracking — do NOT yield tool_use yet (input is incomplete)
-          toolBlocks.set((event as { index: number }).index, {
-            id: contentBlock.id!,
-            name: contentBlock.name!,
-            inputJson: "",
-          });
-        }
-      } else if (event.type === "content_block_delta") {
-        const delta = (
-          event as {
-            delta: { type: string; text?: string; partial_json?: string };
-            index: number;
-          }
-        );
-        if (delta.delta.type === "text_delta") {
-          yield { type: "text_delta", text: delta.delta.text! };
-        } else if (delta.delta.type === "input_json_delta") {
-          const block = toolBlocks.get(delta.index);
-          if (block) {
-            block.inputJson += delta.delta.partial_json ?? "";
-          }
-        }
-      } else if (event.type === "content_block_stop") {
-        const idx = (event as { index: number }).index;
-        const block = toolBlocks.get(idx);
-        if (block) {
-          // Yield complete tool_use with fully assembled input
+    try {
+      for await (const event of stream) {
+        if (event.type === "message_start") {
           yield {
-            type: "tool_use",
-            id: block.id,
-            name: block.name,
-            input: JSON.parse(block.inputJson || "{}") as Record<
-              string,
-              unknown
-            >,
+            type: "message_start",
+            messageId: (event as { message: { id: string } }).message.id,
           };
-          toolBlocks.delete(idx);
+        } else if (event.type === "content_block_start") {
+          yield {
+            type: "content_block_start",
+            index: (event as { index: number }).index,
+          };
+          const contentBlock = (
+            event as {
+              content_block: { type: string; id?: string; name?: string };
+            }
+          ).content_block;
+          if (contentBlock.type === "tool_use") {
+            // Start tracking — do NOT yield tool_use yet (input is incomplete)
+            toolBlocks.set((event as { index: number }).index, {
+              id: contentBlock.id!,
+              name: contentBlock.name!,
+              inputJson: "",
+            });
+          }
+        } else if (event.type === "content_block_delta") {
+          const delta = (
+            event as {
+              delta: { type: string; text?: string; partial_json?: string };
+              index: number;
+            }
+          );
+          if (delta.delta.type === "text_delta") {
+            yield { type: "text_delta", text: delta.delta.text! };
+          } else if (delta.delta.type === "input_json_delta") {
+            const block = toolBlocks.get(delta.index);
+            if (block) {
+              block.inputJson += delta.delta.partial_json ?? "";
+            }
+          }
+        } else if (event.type === "content_block_stop") {
+          const idx = (event as { index: number }).index;
+          const block = toolBlocks.get(idx);
+          if (block) {
+            // Yield complete tool_use with fully assembled input
+            yield {
+              type: "tool_use",
+              id: block.id,
+              name: block.name,
+              input: JSON.parse(block.inputJson || "{}") as Record<
+                string,
+                unknown
+              >,
+            };
+            toolBlocks.delete(idx);
+          }
+          yield { type: "content_block_stop", index: idx };
+        } else if (event.type === "message_stop") {
+          yield { type: "message_stop" };
         }
-        yield { type: "content_block_stop", index: idx };
-      } else if (event.type === "message_stop") {
-        yield { type: "message_stop" };
       }
+    } catch (err) {
+      this.handleApiError(err, params.model);
     }
   }
 

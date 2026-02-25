@@ -6,6 +6,7 @@ import type {
   ProviderChatResult,
 } from "./types.js";
 import type { StreamEvent } from "../types.js";
+import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
@@ -40,6 +41,47 @@ export class OpenAICompatibleProvider implements AIProvider {
     });
   }
 
+  /**
+   * Handle API errors and convert to typed Powerplay errors.
+   */
+  protected handleApiError(err: unknown, model: string): never {
+    const message = err instanceof Error ? err.message : String(err);
+    const statusCode = (err as { status?: number })?.status;
+
+    // 413: Request body too large (token limit exceeded)
+    if (statusCode === 413 || message.includes("413") || message.toLowerCase().includes("too large")) {
+      // Extract max tokens from error message if present (e.g., "Max size: 8000 tokens")
+      const maxMatch = message.match(/(\d[\d,]*)\s*tokens?/i);
+      const maxTokens = maxMatch ? parseInt(maxMatch[1].replace(/,/g, ""), 10) : undefined;
+
+      // Suggest models with higher limits for this provider
+      const suggestions = this.getSuggestedModels(model);
+
+      throw new ModelTokenLimitError(model, this.name, { maxTokens, suggestions });
+    }
+
+    // 429: Rate limit
+    if (statusCode === 429 || message.includes("429") || message.toLowerCase().includes("rate limit")) {
+      const retryMatch = message.match(/retry.+?(\d+)/i);
+      const retryAfterMs = retryMatch ? parseInt(retryMatch[1], 10) * 1000 : undefined;
+      throw new ProviderRateLimitError(this.name, retryAfterMs);
+    }
+
+    // Re-throw other errors
+    throw err;
+  }
+
+  /**
+   * Get suggested alternative models with higher token limits.
+   */
+  protected getSuggestedModels(currentModel: string): string[] {
+    // Models generally known to have higher free-tier limits
+    const preferred = ["gpt-4o", "claude-sonnet", "llama-3.3-70b", "mistral-large"];
+    return preferred.filter(
+      (m) => m !== currentModel && this._models.some((info) => info.id === m),
+    );
+  }
+
   async chat(params: ProviderChatParams): Promise<ProviderChatResult> {
     const messages: OpenAI.ChatCompletionMessageParam[] = [
       { role: "system" as const, content: params.system },
@@ -66,7 +108,12 @@ export class OpenAICompatibleProvider implements AIProvider {
       }));
     }
 
-    const response = await this.client.chat.completions.create(requestParams);
+    let response;
+    try {
+      response = await this.client.chat.completions.create(requestParams);
+    } catch (err) {
+      this.handleApiError(err, params.model);
+    }
     const choice = response.choices[0];
 
     const toolCalls = (choice.message.tool_calls ?? [])
@@ -119,7 +166,12 @@ export class OpenAICompatibleProvider implements AIProvider {
       }));
     }
 
-    const stream = await this.client.chat.completions.create(requestParams);
+    let stream;
+    try {
+      stream = await this.client.chat.completions.create(requestParams);
+    } catch (err) {
+      this.handleApiError(err, params.model);
+    }
 
     let messageStarted = false;
     // Track tool calls being assembled across chunks

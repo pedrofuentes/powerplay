@@ -431,12 +431,15 @@ describe("AgentExecutor", () => {
     });
 
     it("handles API errors gracefully", async () => {
-      mockCreate.mockRejectedValueOnce(new Error("API rate limit exceeded"));
+      // Simulate a rate limit error (429) - now converted to ProviderRateLimitError
+      const rateLimitError = new Error("API rate limit exceeded");
+      (rateLimitError as { status?: number }).status = 429;
+      mockCreate.mockRejectedValueOnce(rateLimitError);
 
       const session = executor.createSession(makeAgent());
       await expect(
         executor.run(session.id, "hello"),
-      ).rejects.toThrow("API rate limit exceeded");
+      ).rejects.toThrow("Rate limit exceeded");
     });
 
     it("passes max_tokens to the API", async () => {
