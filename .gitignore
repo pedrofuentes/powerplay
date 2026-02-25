@@ -5,6 +5,7 @@ node_modules/
 dist/
 .next/
 out/
+*.tsbuildinfo
 
 # Database
 *.db
@@ -24,6 +25,7 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+nul
 
 # Turbo
 .turbo/
