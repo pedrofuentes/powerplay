@@ -23,4 +23,9 @@ export {
   GitHubModelsProvider,
   type GitHubModelsProviderOptions,
 } from "./github-models.js";
+export {
+  CopilotProvider,
+  type CopilotProviderOptions,
+  type DeviceFlowResult,
+} from "./copilot.js";
 export { createProvider } from "./factory.js";

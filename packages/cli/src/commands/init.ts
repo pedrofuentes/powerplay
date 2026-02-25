@@ -24,6 +24,7 @@ import {
   loadRolesForCategory,
   createProvider,
   CF_UPSTREAM_PROVIDERS,
+  CopilotProvider,
   type RoleCategory,
 } from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
@@ -312,6 +313,53 @@ export function createInitCommand(): Command {
         }
       } finally {
         rl.close();
+      }
+    });
+
+  // ── init copilot subcommand ───────────────────────────────────────────────
+  cmd.command("copilot")
+    .description("Authenticate with GitHub Copilot (premium models)")
+    .action(async () => {
+      try {
+        header("GitHub Copilot Authentication");
+        console.log();
+        info("This will authenticate Powerplay with your GitHub Copilot subscription.");
+        info("You'll need an active GitHub Copilot subscription.");
+        console.log();
+
+        dim("Starting device code authentication flow...");
+        console.log();
+
+        const deviceFlow = await CopilotProvider.startDeviceFlow();
+
+        // Display the code prominently
+        success(`Your verification code: ${deviceFlow.userCode}`);
+        console.log();
+        info(`Open: ${deviceFlow.verificationUri}`);
+        info("Enter the code above to authorize Powerplay.");
+        console.log();
+        dim("Waiting for authorization...");
+
+        const accessToken = await deviceFlow.pollForToken();
+
+        // Save the token
+        const config = loadConfig();
+        config.copilotAccessToken = accessToken;
+        config.provider = "copilot";
+        saveConfig(config);
+
+        console.log();
+        success("GitHub Copilot authenticated successfully!");
+        console.log();
+        info("Available premium models:");
+        for (const model of CopilotProvider.MODEL_CATALOG) {
+          dim(`  • ${model.id} — ${model.description}`);
+        }
+        console.log();
+        dim("Set your default model: powerplay config set default-model <model>");
+        dim("Or run: powerplay init model");
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
       }
     });
 
