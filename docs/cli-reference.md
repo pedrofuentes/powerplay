@@ -335,6 +335,140 @@ powerplay update --channel stable
 
 ---
 
+## `powerplay security`
+
+Manage security policy and agent guardrails.
+
+### `security status`
+
+Show current security configuration.
+
+```bash
+powerplay security status
+```
+
+Displays:
+- Command policy mode and rule counts
+- File system sandbox settings
+- Tool/plugin policy
+- Audit log configuration
+
+### `security permissions`
+
+List all permission rules.
+
+```bash
+powerplay security permissions           # All rules
+powerplay security permissions -t command # Command rules only
+powerplay security permissions -t file    # File rules only
+```
+
+### `security allow <command>`
+
+Add a command to the permanent allowlist.
+
+```bash
+powerplay security allow "npm install"
+powerplay security allow "pnpm add"
+```
+
+### `security deny <command>`
+
+Add a command to the denylist (blocked permanently).
+
+```bash
+powerplay security deny "rm -rf"
+powerplay security deny "git push --force"
+```
+
+### `security remove <rule>`
+
+Remove a rule from allowlist or denylist.
+
+```bash
+powerplay security remove "npm install"
+```
+
+### `security mode [mode]`
+
+Get or set the command policy mode.
+
+```bash
+powerplay security mode              # Show current mode
+powerplay security mode strict       # Only allowlisted commands
+powerplay security mode permissive   # All except denylisted
+powerplay security mode interactive  # Prompt for unknown (default)
+powerplay security mode disabled     # No commands allowed
+```
+
+### `security audit`
+
+View audit log entries.
+
+```bash
+powerplay security audit                 # Recent entries
+powerplay security audit -n 50           # Last 50 entries
+powerplay security audit --agent dev-1   # Filter by agent
+powerplay security audit --denied        # Only blocked actions
+powerplay security audit --format json   # JSON output
+```
+
+### Options
+
+```
+-n, --count <n>     Number of entries (default: 20)
+-a, --agent <id>    Filter by agent ID
+--action <action>   Filter by action type
+--denied            Show only denied actions
+--format <format>   Output: table, json, csv (default: table)
+```
+
+### `security summary`
+
+Show audit log summary statistics.
+
+```bash
+powerplay security summary
+powerplay security summary --since 2026-02-01
+```
+
+### `security reset`
+
+Reset security policy to defaults.
+
+```bash
+powerplay security reset --yes
+```
+
+### `security preset <name>`
+
+Apply a security preset.
+
+```bash
+powerplay security preset dev     # Permissive for development
+powerplay security preset strict  # Locked down for production
+```
+
+### `security block-path <pattern>`
+
+Add a path pattern to the blocked list.
+
+```bash
+powerplay security block-path "*.secret"
+powerplay security block-path "config/production/*"
+```
+
+### `security read-only <pattern>`
+
+Mark files matching pattern as read-only.
+
+```bash
+powerplay security read-only "*.lock"
+powerplay security read-only "pnpm-workspace.yaml"
+```
+
+---
+
 ## Environment Variables
 
 | Variable | Description |

@@ -16,6 +16,7 @@ import { createInitCommand } from "./commands/init.js";
 import { createModelsCommand } from "./commands/models.js";
 import { createJobsCommand } from "./commands/jobs.js";
 import { createUpdateCommand } from "./commands/update.js";
+import { createSecurityCommand } from "./commands/security.js";
 
 const program = new Command();
 
@@ -38,5 +39,6 @@ program.addCommand(createInitCommand());
 program.addCommand(createModelsCommand());
 program.addCommand(createJobsCommand());
 program.addCommand(createUpdateCommand());
+program.addCommand(createSecurityCommand());
 
 program.parse();

@@ -1,0 +1,273 @@
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import {
+  SecurityManager,
+  createSecurityManager,
+  createDevSecurityManager,
+  createStrictSecurityManager,
+  type PermissionHandler,
+} from "../../src/security/manager.js";
+import { getDefaultSecurityPolicy } from "../../src/security/types.js";
+
+describe("SecurityManager", () => {
+  let manager: SecurityManager;
+
+  beforeEach(() => {
+    manager = createSecurityManager();
+  });
+
+  describe("command checking", () => {
+    it("allows safe commands synchronously", () => {
+      const result = manager.checkCommandSync("test-agent", "git status");
+      expect(result.allowed).toBe(true);
+    });
+
+    it("blocks dangerous commands synchronously", () => {
+      const result = manager.checkCommandSync("test-agent", "rm -rf /");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("allows commands in unsafe mode", async () => {
+      manager.setUnsafeMode(true);
+      const result = await manager.checkCommand("test-agent", "rm -rf /");
+      expect(result.allowed).toBe(true);
+    });
+  });
+
+  describe("file operation checking", () => {
+    it("allows operations within sandbox synchronously", () => {
+      const result = manager.checkFileOpSync("./src/file.ts", "read");
+      expect(result.allowed).toBe(true);
+    });
+
+    it("blocks operations outside sandbox", () => {
+      const result = manager.checkFileOpSync("../../etc/passwd", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("blocks sensitive files", () => {
+      const result = manager.checkFileOpSync(".env", "read");
+      expect(result.allowed).toBe(false);
+    });
+  });
+
+  describe("permission handler", () => {
+    it("calls permission handler for approval-required commands", async () => {
+      const handler: PermissionHandler = vi.fn().mockResolvedValue({
+        decision: "allow_once",
+      });
+
+      manager.setPermissionHandler(handler);
+
+      const result = await manager.checkCommand("agent-1", "npm install express");
+      expect(handler).toHaveBeenCalled();
+      expect(result.allowed).toBe(true);
+    });
+
+    it("permanently approves when handler returns allow_permanent", async () => {
+      const handler: PermissionHandler = vi.fn().mockResolvedValue({
+        decision: "allow_permanent",
+      });
+
+      manager.setPermissionHandler(handler);
+
+      await manager.checkCommand("agent-1", "my-custom-tool");
+
+      // Second call should not trigger handler
+      const result = manager.checkCommandSync("agent-1", "my-custom-tool");
+      expect(result.allowed).toBe(true);
+    });
+
+    it("permanently denies when handler returns deny_permanent", async () => {
+      const handler: PermissionHandler = vi.fn().mockResolvedValue({
+        decision: "deny_permanent",
+      });
+
+      manager.setPermissionHandler(handler);
+
+      await manager.checkCommand("agent-1", "risky-command");
+
+      // Should be in denylist now
+      const result = manager.checkCommandSync("agent-1", "risky-command");
+      expect(result.allowed).toBe(false);
+      expect(result.requiresApproval).toBe(false);
+    });
+  });
+
+  describe("allowlist/denylist management", () => {
+    it("can add commands to allowlist", () => {
+      manager.allowCommand("my-tool");
+      const result = manager.checkCommandSync("agent-1", "my-tool --flag");
+      expect(result.allowed).toBe(true);
+    });
+
+    it("can add commands to denylist", () => {
+      manager.denyCommand("bad-tool");
+      const result = manager.checkCommandSync("agent-1", "bad-tool");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("can remove command rules", () => {
+      manager.allowCommand("temp-tool");
+      expect(manager.checkCommandSync("agent-1", "temp-tool").allowed).toBe(true);
+
+      manager.removeCommandRule("temp-tool");
+      // Back to requiring approval in interactive mode
+      expect(manager.checkCommandSync("agent-1", "temp-tool").requiresApproval).toBe(true);
+    });
+  });
+
+  describe("path management", () => {
+    it("can block additional paths", () => {
+      manager.blockPath("*.secret");
+      const result = manager.checkFileOpSync("config.secret", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("can set paths as read-only", () => {
+      manager.setReadOnly("important.txt");
+      const readResult = manager.checkFileOpSync("important.txt", "read");
+      expect(readResult.allowed).toBe(true);
+
+      const writeResult = manager.checkFileOpSync("important.txt", "write");
+      expect(writeResult.allowed).toBe(false);
+    });
+  });
+
+  describe("tool validation", () => {
+    it("allows built-in tools", async () => {
+      const result = await manager.checkToolCall("agent-1", "create_task", {});
+      expect(result.allowed).toBe(true);
+    });
+
+    it("blocks external plugins by default", async () => {
+      const result = await manager.checkToolCall(
+        "agent-1",
+        "external-plugin/dangerous-tool",
+        {},
+      );
+      expect(result.allowed).toBe(false);
+    });
+
+    it("allows trusted sources", async () => {
+      const result = await manager.checkToolCall(
+        "agent-1",
+        "@powerplay/extra-tools",
+        {},
+      );
+      expect(result.allowed).toBe(true);
+    });
+  });
+
+  describe("audit log", () => {
+    it("records command executions", async () => {
+      await manager.checkCommand("agent-1", "git status");
+      manager.flushAuditLog();
+
+      const entries = manager.getAuditLog(10);
+      expect(entries.length).toBeGreaterThan(0);
+      expect(entries.some((e) => e.target === "git status")).toBe(true);
+    });
+
+    it("records blocked commands", async () => {
+      await manager.checkCommand("agent-1", "rm -rf /");
+      manager.flushAuditLog();
+
+      const entries = manager.getAuditLog(10);
+      expect(entries.some((e) => e.action === "command_blocked")).toBe(true);
+    });
+
+    it("can export audit log as JSON", () => {
+      manager.checkCommandSync("agent-1", "ls");
+      manager.flushAuditLog();
+
+      const json = manager.exportAuditLog("json");
+      expect(json).toContain("[");
+      const parsed = JSON.parse(json);
+      expect(Array.isArray(parsed)).toBe(true);
+    });
+
+    it("can export audit log as CSV", () => {
+      manager.checkCommandSync("agent-1", "pwd");
+      manager.flushAuditLog();
+
+      const csv = manager.exportAuditLog("csv");
+      expect(csv).toContain("timestamp");
+      expect(csv).toContain("agentId");
+    });
+
+    it("can get audit summary", async () => {
+      await manager.checkCommand("agent-1", "git status");
+      await manager.checkCommand("agent-1", "rm -rf /");
+      manager.flushAuditLog();
+
+      const summary = manager.getAuditSummary();
+      expect(summary.total).toBeGreaterThan(0);
+      expect(summary.denied).toBeGreaterThan(0);
+    });
+  });
+
+  describe("policy access", () => {
+    it("returns the current policy", () => {
+      const policy = manager.getPolicy();
+      expect(policy.commandPolicy).toBeDefined();
+      expect(policy.fileSystemPolicy).toBeDefined();
+      expect(policy.toolPolicy).toBeDefined();
+      expect(policy.auditLog).toBeDefined();
+    });
+
+    it("can update policy", () => {
+      manager.updatePolicy({
+        commandPolicy: { mode: "strict" } as any,
+      });
+      const policy = manager.getPolicy();
+      expect(policy.commandPolicy.mode).toBe("strict");
+    });
+  });
+
+  describe("factory functions", () => {
+    it("createDevSecurityManager creates permissive manager", () => {
+      const devManager = createDevSecurityManager();
+      const policy = devManager.getPolicy();
+      expect(policy.commandPolicy.mode).toBe("permissive");
+      expect(policy.fileSystemPolicy.allowParentAccess).toBe(true);
+      expect(policy.toolPolicy.allowExternalPlugins).toBe(true);
+    });
+
+    it("createStrictSecurityManager creates strict manager", () => {
+      const strictManager = createStrictSecurityManager();
+      const policy = strictManager.getPolicy();
+      expect(policy.commandPolicy.mode).toBe("strict");
+      expect(policy.fileSystemPolicy.allowParentAccess).toBe(false);
+      expect(policy.toolPolicy.allowExternalPlugins).toBe(false);
+    });
+  });
+
+  describe("unsafe mode", () => {
+    it("reports unsafe mode status", () => {
+      expect(manager.isUnsafeMode()).toBe(false);
+      manager.setUnsafeMode(true);
+      expect(manager.isUnsafeMode()).toBe(true);
+    });
+
+    it("bypasses all checks in unsafe mode", async () => {
+      manager.setUnsafeMode(true);
+
+      const cmdResult = await manager.checkCommand("agent-1", "rm -rf /");
+      expect(cmdResult.allowed).toBe(true);
+
+      const fileResult = await manager.checkFileOp("agent-1", ".env", "read");
+      expect(fileResult.allowed).toBe(true);
+    });
+  });
+
+  describe("working directory", () => {
+    it("returns the sandbox working directory", () => {
+      const workDir = manager.getWorkingDirectory();
+      expect(workDir).toBe(process.cwd());
+    });
+
+    it("checks if path is within sandbox", () => {
+      expect(manager.isWithinSandbox("./src/file.ts")).toBe(true);
+    });
+  });
+});
