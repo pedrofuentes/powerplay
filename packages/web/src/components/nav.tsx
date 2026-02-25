@@ -62,7 +62,7 @@ export function Nav(): React.JSX.Element {
   return (
     <nav style={sidebarStyle}>
       <div style={titleStyle}>
-        <h1 style={h1Style}>Copilot Leader</h1>
+        <h1 style={h1Style}>Powerplay</h1>
         <p style={subtitleStyle}>Agent Team Dashboard</p>
       </div>
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getTeamStore } from "@/lib/store";
 import { StatusBadge } from "../../components/status-badge";
-import type { AgentDefinition, TeamMember } from "@copilot-leader/core";
+import type { AgentDefinition, TeamMember } from "@powerplay/core";
 
 // ── Shared inline styles ────────────────────────────────────────────────────
 
@@ -57,21 +57,21 @@ const emptyStyle: React.CSSProperties = {
 interface AgentWithStatus {
   agent: AgentDefinition;
   status: string;
-  isLeader: boolean;
+  isManager: boolean;
 }
 
-function collectAgents(teams: { leader: AgentDefinition; members: TeamMember[] }[]): AgentWithStatus[] {
+function collectAgents(teams: { manager: AgentDefinition; members: TeamMember[] }[]): AgentWithStatus[] {
   const agents: AgentWithStatus[] = [];
   const seen = new Set<string>();
 
   for (const team of teams) {
-    if (!seen.has(team.leader.id)) {
-      agents.push({ agent: team.leader, status: "active", isLeader: true });
-      seen.add(team.leader.id);
+    if (!seen.has(team.manager.id)) {
+      agents.push({ agent: team.manager, status: "active", isManager: true });
+      seen.add(team.manager.id);
     }
     for (const member of team.members) {
       if (!seen.has(member.agent.id)) {
-        agents.push({ agent: member.agent, status: member.status, isLeader: false });
+        agents.push({ agent: member.agent, status: member.status, isManager: false });
         seen.add(member.agent.id);
       }
     }
@@ -109,7 +109,7 @@ export default function AgentsPage(): React.JSX.Element {
               fontFamily: "monospace",
             }}
           >
-            npx copilot-leader team create
+            npx powerplay team create
           </code>
         </div>
       </div>
@@ -124,7 +124,7 @@ export default function AgentsPage(): React.JSX.Element {
       </p>
 
       <div style={gridStyle}>
-        {agents.map(({ agent, status, isLeader }) => (
+        {agents.map(({ agent, status, isManager }) => (
           <Link
             key={agent.id}
             href={`/agents/${agent.id}`}
@@ -140,7 +140,7 @@ export default function AgentsPage(): React.JSX.Element {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                  {isLeader && (
+                  {isManager && (
                     <span
                       style={{
                         fontSize: "0.6rem",

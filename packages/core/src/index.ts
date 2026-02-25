@@ -1,4 +1,4 @@
-// @copilot-leader/core — shared domain logic
+// @powerplay/core — shared domain logic
 // This barrel export will grow as we add agents, teams, tasks, messages, and engine modules.
 
 export const VERSION = "0.1.0";
@@ -23,6 +23,8 @@ export {
   createAgentFromRole,
   loadTeamPreset,
   loadAllTeamPresets,
+  loadRolesForCategory,
+  loadPresetsForCategory,
 } from "./agents/templates/loader.js";
 
 export { JsonStore } from "./persistence/store.js";
@@ -30,9 +32,44 @@ export { TeamStore } from "./persistence/teams.js";
 export { TaskStore } from "./persistence/tasks.js";
 export { SessionStore } from "./persistence/sessions.js";
 export type { PersistedSession } from "./persistence/sessions.js";
+export { KnowledgeStore } from "./persistence/knowledge.js";
+export type {
+  KnowledgeEntry,
+  KnowledgeType,
+  RelevanceQuery,
+  ScoredEntry,
+} from "./persistence/knowledge.js";
 
 export * from "./engine/types.js";
-export { AgentExecutor } from "./engine/executor.js";
-export { LeaderAgent } from "./engine/leader.js";
+export { AgentExecutor, SUPPORTED_MODELS, type ModelInfo } from "./engine/executor.js";
+export { ManagerAgent } from "./engine/manager.js";
 export { Orchestrator, type OrchestratorEvent, type OrchestratorOptions } from "./engine/orchestrator.js";
 export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";
+export { MemoryManager, SUMMARY_MARKER } from "./engine/memory.js";
+
+export type {
+  AIProvider,
+  ModelInfo as ProviderModelInfo,
+  ProviderConfig,
+  ProviderChatParams,
+  ProviderChatResult,
+} from "./engine/providers/types.js";
+export {
+  AnthropicProvider,
+  type AnthropicProviderOptions,
+} from "./engine/providers/anthropic.js";
+export {
+  CloudflareGatewayProvider,
+  CF_UPSTREAM_PROVIDERS,
+  type CloudflareGatewayOptions,
+  type UpstreamProviderInfo,
+} from "./engine/providers/cloudflare.js";
+export {
+  OpenAICompatibleProvider,
+  type OpenAICompatibleProviderOptions,
+} from "./engine/providers/openai-compatible.js";
+export {
+  GitHubModelsProvider,
+  type GitHubModelsProviderOptions,
+} from "./engine/providers/github-models.js";
+export { createProvider } from "./engine/providers/factory.js";

@@ -4,23 +4,24 @@ import type {
   ExecutionContext,
   ToolDefinition,
   AgentRunResult,
+  StreamEvent,
 } from "./types.js";
 import type { AgentExecutor } from "./executor.js";
 
-// ── LeaderAgent ─────────────────────────────────────────────────────────────
+// ── ManagerAgent ─────────────────────────────────────────────────────────────
 
-export class LeaderAgent {
-  private leaderDef: AgentDefinition;
+export class ManagerAgent {
+  private managerDef: AgentDefinition;
   private context: ExecutionContext;
   private executor: AgentExecutor;
   private sessionId: string | null = null;
 
   constructor(
-    leaderDef: AgentDefinition,
+    managerDef: AgentDefinition,
     context: ExecutionContext,
     executor: AgentExecutor,
   ) {
-    this.leaderDef = leaderDef;
+    this.managerDef = managerDef;
     this.context = context;
     this.executor = executor;
   }
@@ -29,15 +30,15 @@ export class LeaderAgent {
 
   private ensureSession(): string {
     if (!this.sessionId) {
-      const session = this.executor.createSession(this.leaderDef);
+      const session = this.executor.createSession(this.managerDef);
       this.sessionId = session.id;
     }
     return this.sessionId;
   }
 
-  // ── Leader Tools ──────────────────────────────────────────────────────
+  // ── Manager Tools ──────────────────────────────────────────────────────
 
-  getLeaderTools(): ToolDefinition[] {
+  getManagerTools(): ToolDefinition[] {
     return [
       {
         name: "create_task",
@@ -182,7 +183,7 @@ export class LeaderAgent {
         const task = this.context.taskBoard.createTask({
           title: input.title as string,
           description: input.description as string,
-          createdBy: this.leaderDef.id,
+          createdBy: this.managerDef.id,
           priority: input.priority as
             | "low"
             | "medium"
@@ -248,7 +249,7 @@ export class LeaderAgent {
 
       case "send_message": {
         const message = this.context.messageBus.publish({
-          from: this.leaderDef.id,
+          from: this.managerDef.id,
           to: input.to as string,
           channel: `${this.context.teamId}-comms`,
           content: input.content as string,
@@ -262,7 +263,7 @@ export class LeaderAgent {
 
       case "request_approval": {
         const message = this.context.messageBus.publish({
-          from: this.leaderDef.id,
+          from: this.managerDef.id,
           to: "user",
           channel: `${this.context.teamId}-approvals`,
           content: input.summary as string,
@@ -306,17 +307,32 @@ export class LeaderAgent {
     }
   }
 
+  // ── Helpers ──────────────────────────────────────────────────────────
+
+  private formatMemberDescriptions(): string {
+    return this.context.members
+      .map(
+        (m) =>
+          `- ${m.id}: ${m.name} (${m.role.title}, skills: ${m.skills.map((s) => s.name).join(", ")})`,
+      )
+      .join("\n");
+  }
+
   // ── Decompose Objective ───────────────────────────────────────────────
 
   async decompose(objective: string): Promise<Task[]> {
     const sid = this.ensureSession();
-    const tools = this.getLeaderTools();
+    const tools = this.getManagerTools();
 
-    const prompt = `You are the team leader. Break down the following objective into concrete tasks using the create_task tool. Consider dependencies between tasks and assign appropriate priorities.
+    const members = this.formatMemberDescriptions();
+    const prompt = `You are the team manager. Break down the following objective into concrete tasks using the create_task tool.
+
+Your team members:
+${members}
 
 Objective: ${objective}
 
-Create all necessary tasks now using the create_task tool.`;
+Create tasks suited to your team's capabilities and skills. Consider dependencies between tasks and assign appropriate priorities.`;
 
     let result: AgentRunResult = await this.executor.run(sid, prompt, tools);
 
@@ -340,11 +356,75 @@ Create all necessary tasks now using the create_task tool.`;
     return createdTasks;
   }
 
+  async *streamDecompose(objective: string): AsyncGenerator<StreamEvent> {
+    const sid = this.ensureSession();
+    const tools = this.getManagerTools();
+
+    const members = this.formatMemberDescriptions();
+    const prompt = `You are the team manager. Break down the following objective into concrete tasks using the create_task tool.
+
+Your team members:
+${members}
+
+Objective: ${objective}
+
+Create tasks suited to your team's capabilities and skills. Consider dependencies between tasks and assign appropriate priorities.`;
+
+    const createdTasks: Task[] = [];
+    let currentToolCalls: Array<{
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+    }> = [];
+
+    // First round — stream events and collect tool calls
+    for await (const event of this.executor.stream(sid, prompt, tools)) {
+      if (event.type === "tool_use") {
+        currentToolCalls.push({
+          id: event.id,
+          name: event.name,
+          input: event.input,
+        });
+      }
+      yield event;
+    }
+
+    // Multi-turn tool-call loop
+    while (currentToolCalls.length > 0) {
+      for (const call of currentToolCalls) {
+        const toolResult = await this.handleToolCall(call.name, call.input);
+        const parsed = JSON.parse(toolResult);
+        if (parsed.success && call.name === "create_task" && parsed.taskId) {
+          const task = this.context.taskBoard.getTask(parsed.taskId);
+          if (task) createdTasks.push(task);
+        }
+      }
+
+      currentToolCalls = [];
+      const toolResultsSummary = `Tool calls processed. ${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
+
+      for await (const event of this.executor.stream(
+        sid,
+        toolResultsSummary,
+        tools,
+      )) {
+        if (event.type === "tool_use") {
+          currentToolCalls.push({
+            id: event.id,
+            name: event.name,
+            input: event.input,
+          });
+        }
+        yield event;
+      }
+    }
+  }
+
   // ── Chat ──────────────────────────────────────────────────────────────
 
   async chat(message: string): Promise<string> {
     const sid = this.ensureSession();
-    const tools = this.getLeaderTools();
+    const tools = this.getManagerTools();
     const result = await this.executor.run(sid, message, tools);
 
     // Handle any tool calls
@@ -355,16 +435,35 @@ Create all necessary tasks now using the create_task tool.`;
     return result.response;
   }
 
+  async *streamChat(message: string): AsyncGenerator<StreamEvent> {
+    const sid = this.ensureSession();
+    const tools = this.getManagerTools();
+    const toolCalls: Array<{
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+    }> = [];
+
+    for await (const event of this.executor.stream(sid, message, tools)) {
+      if (event.type === "tool_use") {
+        toolCalls.push({ id: event.id, name: event.name, input: event.input });
+      }
+      yield event;
+    }
+
+    // Execute tool side-effects after stream completes
+    for (const call of toolCalls) {
+      await this.handleToolCall(call.name, call.input);
+    }
+  }
+
   // ── Assign Tasks ──────────────────────────────────────────────────────
 
   async assignTasks(tasks: Task[]): Promise<Task[]> {
     const sid = this.ensureSession();
-    const tools = this.getLeaderTools();
+    const tools = this.getManagerTools();
 
-    const memberDescriptions = this.context.members.map(
-      (m) =>
-        `- ${m.id}: ${m.name} (${m.role.title}, skills: ${m.skills.map((s) => s.name).join(", ")})`,
-    );
+    const memberDescriptions = this.formatMemberDescriptions();
 
     const taskDescriptions = tasks.map(
       (t) => `- ${t.id}: ${t.title} (priority: ${t.priority ?? "medium"})`,
@@ -373,7 +472,7 @@ Create all necessary tasks now using the create_task tool.`;
     const prompt = `Assign the following tasks to the most suitable team members using the assign_task tool.
 
 Available team members:
-${memberDescriptions.join("\n")}
+${memberDescriptions}
 
 Tasks to assign:
 ${taskDescriptions.join("\n")}

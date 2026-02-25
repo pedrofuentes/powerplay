@@ -1,0 +1,10 @@
+name: "Marketing Team"
+description: "A marketing team for campaigns and growth projects. A strategist plans the approach while a growth analyst tracks metrics and optimizes performance."
+category: marketing
+roles:
+  - role: manager
+    count: 1
+  - role: marketing-strategist
+    count: 1
+  - role: growth-analyst
+    count: 1

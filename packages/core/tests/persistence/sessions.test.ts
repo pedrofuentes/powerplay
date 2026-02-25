@@ -4,22 +4,19 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SessionStore } from "../../src/persistence/sessions.js";
 import type { PersistedSession } from "../../src/persistence/sessions.js";
-import type { Message } from "../../src/messages/types.js";
+import type { ConversationMessage } from "../../src/engine/types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeMessage(overrides: Partial<Message> = {}): Message {
+function makeMessage(
+  overrides: Partial<ConversationMessage> = {},
+): ConversationMessage {
   return {
-    id: overrides.id ?? "msg-1",
-    from: overrides.from ?? "user",
-    to: overrides.to ?? "agent-1",
-    channel: overrides.channel ?? "ch-1",
+    role: overrides.role ?? "user",
     content: overrides.content ?? "Hello",
-    type: overrides.type ?? "chat",
-    timestamp: overrides.timestamp ?? new Date("2025-06-01T10:00:00.000Z"),
   };
 }
 
@@ -31,6 +28,8 @@ function makeSession(
     agentId: overrides.agentId ?? "agent-1",
     teamId: overrides.teamId ?? "team-1",
     messages: overrides.messages ?? [makeMessage()],
+    summary: overrides.summary,
+    totalTokensEstimate: overrides.totalTokensEstimate,
     status: overrides.status ?? "active",
     createdAt: overrides.createdAt ?? new Date("2025-06-01T10:00:00.000Z"),
     updatedAt: overrides.updatedAt ?? new Date("2025-06-01T12:00:00.000Z"),
@@ -87,17 +86,52 @@ describe("SessionStore", () => {
     });
 
     it("preserves messages in session", () => {
-      const messages = [
-        makeMessage({ id: "msg-1", content: "Hello" }),
-        makeMessage({ id: "msg-2", content: "World", from: "agent-1", to: "user" }),
+      const messages: ConversationMessage[] = [
+        makeMessage({ role: "user", content: "Hello" }),
+        makeMessage({ role: "assistant", content: "Hi there!" }),
       ];
       const session = makeSession({ messages });
       store.save(session);
 
       const retrieved = store.get("session-1");
       expect(retrieved!.messages).toHaveLength(2);
+      expect(retrieved!.messages[0].role).toBe("user");
       expect(retrieved!.messages[0].content).toBe("Hello");
-      expect(retrieved!.messages[1].content).toBe("World");
+      expect(retrieved!.messages[1].role).toBe("assistant");
+      expect(retrieved!.messages[1].content).toBe("Hi there!");
+    });
+  });
+
+  // ── summary and totalTokensEstimate ─────────────────────────────────
+
+  describe("summary and totalTokensEstimate", () => {
+    it("persists summary field", () => {
+      const session = makeSession({
+        summary: "[CONVERSATION SUMMARY]\nUser discussed auth implementation.",
+      });
+      store.save(session);
+
+      const retrieved = store.get("session-1");
+      expect(retrieved!.summary).toBe(
+        "[CONVERSATION SUMMARY]\nUser discussed auth implementation.",
+      );
+    });
+
+    it("persists totalTokensEstimate field", () => {
+      const session = makeSession({ totalTokensEstimate: 45_000 });
+      store.save(session);
+
+      const retrieved = store.get("session-1");
+      expect(retrieved!.totalTokensEstimate).toBe(45_000);
+    });
+
+    it("handles undefined summary and totalTokensEstimate", () => {
+      const session = makeSession();
+      store.save(session);
+
+      const retrieved = store.get("session-1");
+      expect(retrieved!.summary).toBeUndefined();
+      expect(retrieved!.totalTokensEstimate).toBeUndefined();
     });
   });
 

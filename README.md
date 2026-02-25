@@ -1,11 +1,11 @@
-# copilot-leader-cli
+# powerplay
 
-Manage a team of AI agents from your terminal and web browser. A leader agent coordinates specialist agents — architects, developers, testers, and reviewers — while you act as VP/director: reviewing plans, approving roadmaps, and chatting directly with any agent.
+Manage a team of AI agents from your terminal and web browser. A manager agent coordinates specialist agents — architects, developers, testers, and reviewers — while you act as VP/director: reviewing plans, approving roadmaps, and chatting directly with any agent.
 
 ## Architecture
 
 ```
-copilot-leader-cli/
+powerplay/
 ├── packages/
 │   ├── core/          # Shared domain logic, AI engine, persistence
 │   ├── cli/           # Terminal interface (Commander.js)
@@ -17,111 +17,128 @@ copilot-leader-cli/
 └── pnpm-workspace.yaml
 ```
 
-**Tech stack:** TypeScript, pnpm workspaces, Turborepo, Anthropic Claude API, Commander.js, Next.js 15 (App Router), JSON file persistence, Vitest.
+**Tech stack:** TypeScript, pnpm workspaces, Turborepo, multi-provider AI engine (Anthropic, Cloudflare AI Gateway, GitHub Models), Commander.js, Next.js 15 (App Router), JSON file persistence, Vitest.
 
 ## Prerequisites
 
 - Node.js >= 22.0.0
 - pnpm >= 9.0.0
-- An [Anthropic API key](https://console.anthropic.com/)
+- An API key for one of the supported providers (Anthropic, Cloudflare AI Gateway, GitHub Models)
 
 ## Installation
 
 ```bash
-git clone <repo-url> copilot-leader-cli
-cd copilot-leader-cli
+git clone <repo-url> powerplay
+cd powerplay
 pnpm install
 pnpm build
 ```
 
 ## Quick Start
 
-### 1. Configure your API key
+### 1. Configure your provider
+
+The easiest way is the interactive wizard:
 
 ```bash
-# Option A: Environment variable
-export ANTHROPIC_API_KEY=sk-ant-...
+powerplay init
+```
 
-# Option B: CLI config
-./packages/cli/dist/index.js config set anthropic-key sk-ant-...
+Or configure manually:
+
+```bash
+# Option A: Anthropic (default)
+export ANTHROPIC_API_KEY=sk-ant-...
+# or: powerplay config set anthropic-key sk-ant-...
+
+# Option B: Cloudflare AI Gateway (routes to any upstream provider)
+powerplay config set provider cloudflare-gateway
+powerplay config set cloudflare-account-id <id>
+powerplay config set cloudflare-gateway-id <id>
+
+# Option C: GitHub Models
+powerplay config set provider github-models
+powerplay config set github-token <ghp-...>
 ```
 
 ### 2. Create a team
 
 ```bash
-leader team create --preset startup
-leader team use "My Team"
+powerplay team create --preset startup
+powerplay team use "My Team"
 ```
 
 Or use AI-assisted onboarding:
 
 ```bash
-leader init
+powerplay init
 ```
 
 ### 3. Plan work
 
 ```bash
-leader plan "Build a REST API for user management"
+powerplay plan "Build a REST API for user management"
 ```
 
-The leader agent decomposes the objective into tasks and assigns them to team members.
+The manager agent decomposes the objective into tasks and assigns them to team members.
 
 ### 4. Review and approve
 
 ```bash
-leader approve          # Approve all planned tasks
-leader approve <id>     # Approve a specific task
-leader reject <id> -r "Not in scope"
+powerplay approve          # Approve all planned tasks
+powerplay approve <id>     # Approve a specific task
+powerplay reject <id> -r "Not in scope"
 ```
 
 ### 5. Execute
 
 ```bash
-leader run              # Execute all approved tasks
-leader run <id>         # Execute a specific task
+powerplay run              # Execute all approved tasks
+powerplay run <id>         # Execute a specific task
 ```
 
 ### 6. Monitor
 
 ```bash
-leader status           # Terminal dashboard
+powerplay status           # Terminal dashboard
 ```
 
 Or open the web dashboard:
 
 ```bash
-pnpm --filter @copilot-leader/web dev
+pnpm --filter @powerplay/web dev
 # Open http://localhost:3000
 ```
 
 ### 7. Chat with agents
 
 ```bash
-leader chat             # Chat with the leader
-leader chat architect   # Chat with a specific agent
+powerplay chat             # Chat with the manager
+powerplay chat architect   # Chat with a specific agent
 ```
 
 ## CLI Command Reference
 
 | Command | Description |
 |---------|-------------|
-| `leader init` | AI-assisted team onboarding wizard |
-| `leader config set <key> <value>` | Set configuration value |
-| `leader config get <key>` | Get configuration value |
-| `leader config list` | List all configuration |
-| `leader config path` | Show config file path |
-| `leader team create` | Create a new team |
-| `leader team list` | List saved teams |
-| `leader team show <name>` | Show team details |
-| `leader team use <name>` | Set active team |
-| `leader team delete <name>` | Delete a team |
-| `leader plan "<objective>"` | Decompose objective into tasks |
-| `leader approve [taskId]` | Approve planned tasks |
-| `leader reject [taskId] -r <reason>` | Reject with feedback |
-| `leader run [taskId]` | Execute approved tasks |
-| `leader status` | Show team and task dashboard |
-| `leader chat [agent]` | Interactive chat with an agent |
+| `powerplay init` | AI-assisted team onboarding wizard |
+| `powerplay config set <key> <value>` | Set configuration value |
+| `powerplay config get <key>` | Get configuration value |
+| `powerplay config list` | List all configuration |
+| `powerplay config path` | Show config file path |
+| `powerplay team create` | Create a new team |
+| `powerplay team list` | List saved teams |
+| `powerplay team show <name>` | Show team details |
+| `powerplay team use <name>` | Set active team |
+| `powerplay team delete <name>` | Delete a team |
+| `powerplay plan "<objective>"` | Decompose objective into tasks |
+| `powerplay approve [taskId]` | Approve planned tasks |
+| `powerplay reject [taskId] -r <reason>` | Reject with feedback |
+| `powerplay run [taskId]` | Execute approved tasks |
+| `powerplay status` | Show team and task dashboard |
+| `powerplay chat [agent]` | Interactive chat with an agent |
+| `powerplay models` | List available AI models for the current provider |
+| `powerplay jobs` | Manage background jobs |
 
 ## Web Dashboard
 
@@ -137,24 +154,42 @@ The web dashboard provides:
 
 ### Agent Roles
 
-Built-in role templates in `templates/roles/`:
+Built-in role templates in `templates/roles/`, organized by category:
 
-| Role | Domain | Description |
-|------|--------|-------------|
-| Leader | Management | Decomposes objectives, delegates, synthesizes results |
-| Architect | Architecture | System design, API contracts, data modeling |
-| Developer | Implementation | Code implementation, debugging, refactoring |
-| Tester | Testing | Test strategy, test writing, quality assurance |
-| Reviewer | Review | Code review, best practices, security analysis |
-| DevOps | Infrastructure | CI/CD, deployment, monitoring |
+| Category | Role | Domain |
+|----------|------|--------|
+| General | Manager | Management |
+| Engineering | Architect | Architecture |
+| Engineering | Developer | Implementation |
+| Engineering | Frontend | Frontend Development |
+| Engineering | Systems Engineer | Systems Engineering |
+| Engineering | Tester | Testing |
+| Engineering | Reviewer | Review |
+| Engineering | DevOps | Infrastructure |
+| Research | Research Lead | Research Leadership |
+| Research | Analyst | Analysis |
+| Research | Data Scientist | Data Science |
+| Design | Creative Director | Creative Direction |
+| Design | UX Designer | UX Design |
+| Design | Graphic Designer | Graphic Design |
+| Content | Content Strategist | Content Strategy |
+| Content | Copywriter | Copywriting |
+| Marketing | Marketing Strategist | Marketing Strategy |
+| Marketing | Growth Analyst | Growth Analytics |
+| Marketing | Product Manager | Product Management |
 
 ### Team Presets
 
-| Preset | Composition |
-|--------|-------------|
-| `solo` | Leader + 1 Developer |
-| `startup` | Leader + Architect + 2 Developers |
-| `enterprise` | Leader + Architect + 3 Developers + Tester + Reviewer + DevOps |
+| Category | Preset | Composition |
+|----------|--------|-------------|
+| Engineering | `solo` | Manager + Developer |
+| Engineering | `startup` | Manager + Architect + 2 Developers |
+| Engineering | `enterprise` | Manager + Architect + 3 Developers + Tester + Reviewer + DevOps |
+| Engineering | `fullstack` | Manager + Product Manager + Architect + 2 Developers + Frontend + UX Designer + Graphic Designer + Tester |
+| Research | `research-team` | Research Lead + Analyst + Data Scientist |
+| Design | `design-team` | Creative Director + UX Designer + Graphic Designer |
+| Content | `content-team` | Content Strategist + Copywriter |
+| Marketing | `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager |
 
 ### Task Lifecycle
 
@@ -163,14 +198,14 @@ pending → planned → approved → in_progress → review → completed
                  ↘ rejected
 ```
 
-Tasks follow a state machine with enforced valid transitions. The leader agent manages the workflow, and you approve/reject at decision points.
+Tasks follow a state machine with enforced valid transitions. The manager agent manages the workflow, and you approve/reject at decision points.
 
 ## Data Storage
 
-All data is stored as JSON files under `~/.copilot-leader/`:
+All data is stored as JSON files under `~/.powerplay/`:
 
 ```
-~/.copilot-leader/
+~/.powerplay/
 ├── config.json         # CLI configuration
 ├── teams/              # Team files (CLI format)
 └── data/
@@ -192,7 +227,7 @@ pnpm build
 pnpm test
 
 # Development mode (web)
-pnpm --filter @copilot-leader/web dev
+pnpm --filter @powerplay/web dev
 
 # Lint
 pnpm lint
@@ -205,16 +240,16 @@ pnpm format
 
 | Package | Tests | Description |
 |---------|-------|-------------|
-| `@copilot-leader/core` | 565 | Domain logic, AI engine, persistence, E2E workflows |
-| `@copilot-leader/cli` | 88 | Command parsing, config management, output formatting |
-| **Total** | **653** | All tests use mocked Anthropic API (no real API calls) |
+| `@powerplay/core` | 746 | Domain logic, AI engine, providers, persistence, E2E workflows |
+| `@powerplay/cli` | 131 | Command parsing, config management, output formatting, jobs |
+| **Total** | **877** | All tests use mocked APIs (no real API calls) |
 
 ### Package Dependencies
 
 ```
-@copilot-leader/core    ← Shared domain logic (no dependencies on cli/web)
-@copilot-leader/cli     ← Depends on core
-@copilot-leader/web     ← Depends on core
+@powerplay/core    ← Shared domain logic (no dependencies on cli/web)
+@powerplay/cli     ← Depends on core
+@powerplay/web     ← Depends on core
 ```
 
 ## License

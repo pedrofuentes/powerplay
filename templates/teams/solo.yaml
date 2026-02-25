@@ -1,7 +1,8 @@
 name: "Solo Team"
 description: "The minimal viable team for simple tasks and quick prototyping. A leader provides structure and oversight while a single developer handles all implementation work."
+category: engineering
 roles:
-  - role: leader
+  - role: manager
     count: 1
   - role: developer
     count: 1

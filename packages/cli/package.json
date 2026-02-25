@@ -1,13 +1,14 @@
 {
-  "name": "@copilot-leader/cli",
+  "name": "@powerplay/cli",
   "version": "0.1.0",
-  "description": "CLI interface for copilot-leader — manage your AI agent team from the terminal",
+  "description": "CLI interface for powerplay — manage your AI agent team from the terminal",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "leader": "./dist/index.js"
+    "powerplay": "./dist/index.js",
+    "pp": "./dist/index.js"
   },
   "scripts": {
     "build": "tsc",
@@ -19,7 +20,7 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
-    "@copilot-leader/core": "workspace:*",
+    "@powerplay/core": "workspace:*",
     "chalk": "^5.4.0",
     "commander": "^13.0.0",
     "ink": "^5.1.0",

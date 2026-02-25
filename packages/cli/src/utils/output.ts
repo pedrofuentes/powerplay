@@ -19,7 +19,7 @@ export function warn(text: string): void {
 }
 
 export function info(text: string): void {
-  console.log(chalk.cyan(`ℹ ${text}`));
+  console.log(chalk.cyan(`ℹ   ${text}`));
 }
 
 export function dim(text: string): void {

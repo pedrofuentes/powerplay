@@ -1,5 +1,7 @@
 import { Command } from "commander";
-import { loadConfig, saveConfig, getConfigDir } from "../utils/config.js";
+import { createInterface } from "node:readline/promises";
+import { SUPPORTED_MODELS, createProvider } from "@powerplay/core";
+import { loadConfig, saveConfig, getConfigDir, resolveProviderConfig } from "../utils/config.js";
 import { success, error, info, header, dim } from "../utils/output.js";
 
 // ── Valid config keys and their display names ───────────────────────────────
@@ -8,10 +10,29 @@ const VALID_KEYS: Record<string, string> = {
   "anthropic-key": "anthropicKey",
   "default-team": "defaultTeam",
   "active-team-id": "activeTeamId",
+  "provider": "provider",
+  "default-model": "defaultModel",
+  "cloudflare-account-id": "cloudflareAccountId",
+  "cloudflare-gateway-id": "cloudflareGatewayId",
+  "cloudflare-api-token": "cloudflareApiToken",
+  "github-token": "githubToken",
 };
+
+const SENSITIVE_KEYS = new Set(["anthropic-key", "cloudflare-api-token", "github-token"]);
 
 function resolveKey(key: string): string | undefined {
   return VALID_KEYS[key];
+}
+
+function getValidModels(): Set<string> {
+  try {
+    const providerConfig = resolveProviderConfig();
+    const provider = createProvider(providerConfig);
+    return new Set(provider.models.map((m) => m.id));
+  } catch {
+    // Fall back to default Anthropic models when provider can't be resolved
+    return new Set(SUPPORTED_MODELS.map((m) => m.id));
+  }
 }
 
 // ── Config command ──────────────────────────────────────────────────────────
@@ -22,11 +43,11 @@ export function createConfigCommand(): Command {
   // ── set ─────────────────────────────────────────────────────────────────
 
   cmd
-    .command("set <key> <value>")
+    .command("set <key> [value]")
     .description(
-      "Set a config value (anthropic-key, default-team, active-team-id)",
+      "Set a config value (anthropic-key, default-team, default-model, provider, cloudflare-account-id, cloudflare-gateway-id, cloudflare-api-token, github-token)",
     )
-    .action((key: string, value: string) => {
+    .action(async (key: string, value?: string) => {
       try {
         const configKey = resolveKey(key);
         if (!configKey) {
@@ -36,12 +57,40 @@ export function createConfigCommand(): Command {
           return;
         }
 
+        let finalValue = value;
+        if (finalValue === undefined) {
+          const rl = createInterface({
+            input: process.stdin,
+            output: process.stdout,
+          });
+          try {
+            finalValue = (await rl.question(`Enter value for ${key}: `)).trim();
+          } finally {
+            rl.close();
+          }
+          if (!finalValue) {
+            error("No value provided.");
+            return;
+          }
+        }
+
         const config = loadConfig();
-        (config as Record<string, unknown>)[configKey] = value;
+
+        // Validate model name against current provider's model list
+        if (key === "default-model") {
+          const validModels = getValidModels();
+          if (!validModels.has(finalValue)) {
+            error(
+              `Invalid model "${finalValue}". Valid models: ${[...validModels].join(", ")}`,
+            );
+            return;
+          }
+        }
+
+        (config as Record<string, unknown>)[configKey] = finalValue;
         saveConfig(config);
 
-        // Mask sensitive values
-        const displayValue = key === "anthropic-key" ? maskKey(value) : value;
+        const displayValue = SENSITIVE_KEYS.has(key) ? maskKey(finalValue) : finalValue;
         success(`Set ${key} = ${displayValue}`);
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
@@ -70,7 +119,7 @@ export function createConfigCommand(): Command {
           dim(`${key} is not set`);
         } else {
           const displayValue =
-            key === "anthropic-key" ? maskKey(String(value)) : String(value);
+            SENSITIVE_KEYS.has(key) ? maskKey(String(value)) : String(value);
           info(`${key} = ${displayValue}`);
         }
       } catch (err) {
@@ -92,7 +141,7 @@ export function createConfigCommand(): Command {
           const value = (config as Record<string, unknown>)[configKey];
           if (value !== undefined) {
             const displayValue =
-              displayKey === "anthropic-key"
+              SENSITIVE_KEYS.has(displayKey)
                 ? maskKey(String(value))
                 : String(value);
             info(`${displayKey} = ${displayValue}`);

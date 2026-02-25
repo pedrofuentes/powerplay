@@ -3,26 +3,39 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 // ── Mock config utilities ───────────────────────────────────────────────────
 
 const mockConfig: Record<string, unknown> = {};
-const mockTeams: Record<string, unknown> = {};
+const mockTeams: Record<string, Record<string, unknown>> = {};
+
+const mockTeamStore = {
+  save: vi.fn((team: Record<string, unknown>) => {
+    mockTeams[team["name"] as string] = team;
+  }),
+  get: vi.fn((id: string) => {
+    return Object.values(mockTeams).find((t) => t["id"] === id) ?? null;
+  }),
+  list: vi.fn(() => Object.values(mockTeams)),
+  findByName: vi.fn((name: string) => mockTeams[name] ?? null),
+  delete: vi.fn((id: string) => {
+    const entry = Object.entries(mockTeams).find(([, t]) => t["id"] === id);
+    if (entry) {
+      delete mockTeams[entry[0]];
+      return true;
+    }
+    return false;
+  }),
+  exists: vi.fn((id: string) => Object.values(mockTeams).some((t) => t["id"] === id)),
+  clear: vi.fn(() => {
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+  }),
+};
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
   saveConfig: vi.fn((cfg: Record<string, unknown>) => {
     Object.assign(mockConfig, cfg);
   }),
-  loadTeamFile: vi.fn((name: string) => mockTeams[name] ?? undefined),
-  loadAllTeamFiles: vi.fn(() => Object.values(mockTeams)),
-  saveTeamFile: vi.fn((team: Record<string, unknown>) => {
-    mockTeams[team["name"] as string] = team;
-  }),
-  deleteTeamFile: vi.fn((name: string) => {
-    if (mockTeams[name]) {
-      delete mockTeams[name];
-      return true;
-    }
-    return false;
-  }),
+  getTeamStore: vi.fn(() => mockTeamStore),
   getApiKey: vi.fn(() => "test-api-key"),
+  resolveProviderConfig: vi.fn(() => ({ type: "anthropic", apiKey: "test-api-key" })),
 }));
 
 // ── Mock output utilities (capture calls without printing) ──────────────────
@@ -35,6 +48,14 @@ const captured: Record<string, string[]> = {
   info: [],
   dim: [],
 };
+
+vi.mock("../../src/utils/stream-renderer.js", () => ({
+  renderStream: vi.fn(async () => ""),
+}));
+
+vi.mock("../../src/utils/jobs.js", () => ({
+  delegateToWorker: vi.fn(),
+}));
 
 vi.mock("../../src/utils/output.js", () => ({
   header: vi.fn((msg: string) => captured.header.push(msg)),
@@ -49,17 +70,22 @@ vi.mock("../../src/utils/output.js", () => ({
   progressBar: vi.fn(() => "████░░ 50%"),
 }));
 
-// ── Mock @copilot-leader/core ───────────────────────────────────────────────
+// ── Mock @powerplay/core ───────────────────────────────────────────────
 
 const mockOrchestrator = {
   plan: vi.fn(),
+  streamPlan: vi.fn(async function* () {}),
   approvePlan: vi.fn(),
   rejectPlan: vi.fn(),
   approveTask: vi.fn(),
   rejectTask: vi.fn(),
   execute: vi.fn(),
   runTask: vi.fn(),
+  streamRunTask: vi.fn(async function* () {}),
+  streamChatWithManager: vi.fn(async function* () {}),
+  streamChatWithAgent: vi.fn(async function* () {}),
   subscribe: vi.fn(),
+  listAllTasks: vi.fn(() => []),
 };
 
 const mockTaskStoreInstance = {
@@ -68,19 +94,34 @@ const mockTaskStoreInstance = {
   save: vi.fn(),
 };
 
-vi.mock("@copilot-leader/core", () => ({
+vi.mock("@powerplay/core", () => ({
   Orchestrator: vi.fn(() => mockOrchestrator),
   TaskStore: vi.fn(() => mockTaskStoreInstance),
+  SessionStore: vi.fn(() => ({})),
+  KnowledgeStore: vi.fn(() => ({})),
+  createProvider: vi.fn(() => ({
+    name: "anthropic",
+    models: [
+      { id: "claude-sonnet", apiId: "claude-sonnet-4-6", description: "Best balance of speed and intelligence (default)" },
+      { id: "claude-opus", apiId: "claude-opus-4-6", description: "Highest intelligence, best for complex reasoning" },
+      { id: "claude-haiku", apiId: "claude-haiku-4-5-20251001", description: "Fastest and most cost-effective" },
+    ],
+  })),
+  SUPPORTED_MODELS: [
+    { id: "claude-sonnet", apiId: "claude-sonnet-4-6", description: "Best balance of speed and intelligence (default)" },
+    { id: "claude-opus", apiId: "claude-opus-4-6", description: "Highest intelligence, best for complex reasoning" },
+    { id: "claude-haiku", apiId: "claude-haiku-4-5-20251001", description: "Fastest and most cost-effective" },
+  ],
   TeamBuilder: vi.fn(() => ({
     setName: vi.fn().mockReturnThis(),
     setDescription: vi.fn().mockReturnThis(),
-    setLeader: vi.fn().mockReturnThis(),
+    setManager: vi.fn().mockReturnThis(),
     addMember: vi.fn().mockReturnThis(),
     build: vi.fn(() => ({
       id: "team-1",
       name: "test-team",
       description: "A test team",
-      leader: { id: "leader-1", name: "Leader" },
+      manager: { id: "manager-1", name: "Manager" },
       members: [],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -100,7 +141,7 @@ import { createPlanCommand } from "../../src/commands/plan.js";
 import { createApproveCommand, createRejectCommand } from "../../src/commands/approve.js";
 import { createStatusCommand } from "../../src/commands/status.js";
 import { createRunCommand } from "../../src/commands/run.js";
-import { loadConfig, loadTeamFile, deleteTeamFile, getApiKey } from "../../src/utils/config.js";
+import { loadConfig, getTeamStore, resolveProviderConfig } from "../../src/utils/config.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -126,10 +167,10 @@ const sampleTeam = {
   id: "team-1",
   name: "alpha",
   description: "Alpha team",
-  leader: {
-    id: "leader-1",
+  manager: {
+    id: "manager-1",
     name: "Engineering Manager",
-    role: { id: "leader", title: "Engineering Manager", domain: "leadership" },
+    role: { id: "manager", title: "Engineering Manager", domain: "leadership" },
   },
   members: [
     {
@@ -165,7 +206,7 @@ describe("CLI commands", () => {
       const cmd = createTeamCommand();
       cmd.parse(["node", "test", "list"]);
 
-      expect(captured.warn).toContain("No teams found. Run: leader team create");
+      expect(captured.warn).toContain("No teams found. Run: powerplay team create");
     });
 
     it("displays teams when they exist", () => {
@@ -255,9 +296,7 @@ describe("CLI commands", () => {
     });
 
     it("shows error when team not found", async () => {
-      mockConfig.defaultTeam = "missing-team";
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "missing-team" });
-      vi.mocked(loadTeamFile).mockReturnValue(undefined);
 
       const cmd = createPlanCommand();
       await cmd.parseAsync(["node", "test", "Build auth"]);
@@ -265,11 +304,10 @@ describe("CLI commands", () => {
       expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
     });
 
-    it("calls orchestrator.plan with objective", async () => {
-      mockConfig.defaultTeam = "alpha";
+    it("calls orchestrator.streamPlan with objective (streaming default)", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
-      mockOrchestrator.plan.mockResolvedValue([
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.listAllTasks.mockReturnValue([
         {
           id: "task-1",
           title: "Design schema",
@@ -282,15 +320,34 @@ describe("CLI commands", () => {
       const cmd = createPlanCommand();
       await cmd.parseAsync(["node", "test", "Build auth"]);
 
-      expect(mockOrchestrator.plan).toHaveBeenCalledWith("Build auth");
+      expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith("Build auth");
       expect(captured.header.some((h) => h.includes("Task Plan"))).toBe(true);
     });
 
-    it("warns when plan returns empty tasks", async () => {
-      mockConfig.defaultTeam = "alpha";
+    it("calls orchestrator.plan with --no-stream", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.plan.mockResolvedValue([]);
+      mockOrchestrator.listAllTasks.mockReturnValue([
+        {
+          id: "task-1",
+          title: "Design schema",
+          status: "planned",
+          assignee: "dev-1",
+          priority: "high",
+        },
+      ]);
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test", "--no-stream", "Build auth"]);
+
+      expect(mockOrchestrator.plan).toHaveBeenCalledWith("Build auth");
+    });
+
+    it("warns when plan returns empty tasks", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.listAllTasks.mockReturnValue([]);
 
       const cmd = createPlanCommand();
       await cmd.parseAsync(["node", "test", "Build auth"]);
@@ -299,7 +356,7 @@ describe("CLI commands", () => {
     });
 
     it("shows error when no API key", async () => {
-      vi.mocked(getApiKey).mockImplementationOnce(() => {
+      vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
         throw new Error("No API key");
       });
 
@@ -324,7 +381,7 @@ describe("CLI commands", () => {
 
     it("approves all tasks when no taskId", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.approvePlan.mockResolvedValue(undefined);
 
       const cmd = createApproveCommand();
@@ -336,7 +393,7 @@ describe("CLI commands", () => {
 
     it("approves specific task by ID", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
 
       const cmd = createApproveCommand();
       await cmd.parseAsync(["node", "test", "task-123"]);
@@ -351,7 +408,7 @@ describe("CLI commands", () => {
   describe("reject", () => {
     it("rejects all tasks with default reason", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
 
       const cmd = createRejectCommand();
@@ -362,7 +419,7 @@ describe("CLI commands", () => {
 
     it("rejects specific task with reason", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
 
       const cmd = createRejectCommand();
       await cmd.parseAsync(["node", "test", "task-123", "-r", "Not needed"]);
@@ -371,7 +428,7 @@ describe("CLI commands", () => {
     });
 
     it("shows error when no API key", async () => {
-      vi.mocked(getApiKey).mockImplementationOnce(() => {
+      vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
         throw new Error("No API key");
       });
 
@@ -396,7 +453,6 @@ describe("CLI commands", () => {
 
     it("shows error when team not found", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "missing" });
-      vi.mocked(loadTeamFile).mockReturnValue(undefined);
 
       const cmd = createStatusCommand();
       await cmd.parseAsync(["node", "test"]);
@@ -406,7 +462,7 @@ describe("CLI commands", () => {
 
     it("displays status when team exists", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([]);
 
       const cmd = createStatusCommand();
@@ -417,7 +473,7 @@ describe("CLI commands", () => {
 
     it("displays task status when tasks exist", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
         { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
         { id: "t2", title: "Write tests", status: "in_progress", assignee: "dev-1", priority: "medium" },
@@ -444,7 +500,6 @@ describe("CLI commands", () => {
 
     it("shows error when team not found", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "missing" });
-      vi.mocked(loadTeamFile).mockReturnValue(undefined);
 
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test"]);
@@ -454,7 +509,7 @@ describe("CLI commands", () => {
 
     it("executes all approved tasks", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
@@ -464,20 +519,30 @@ describe("CLI commands", () => {
       expect(captured.success.some((s) => s.includes("complete"))).toBe(true);
     });
 
-    it("runs specific task by ID", async () => {
+    it("streams specific task by ID (default)", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
-      mockOrchestrator.runTask.mockResolvedValue(undefined);
+      mockTeams["alpha"] = sampleTeam;
 
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test", "task-456"]);
+
+      expect(mockOrchestrator.streamRunTask).toHaveBeenCalledWith("task-456");
+    });
+
+    it("runs specific task by ID with --no-stream", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.runTask.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--no-stream", "task-456"]);
 
       expect(mockOrchestrator.runTask).toHaveBeenCalledWith("task-456");
     });
 
     it("subscribes to events for live progress", async () => {
       vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
-      vi.mocked(loadTeamFile).mockReturnValue(sampleTeam as any);
+      mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
@@ -487,7 +552,7 @@ describe("CLI commands", () => {
     });
 
     it("shows error when no API key", async () => {
-      vi.mocked(getApiKey).mockImplementationOnce(() => {
+      vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
         throw new Error("No API key");
       });
 

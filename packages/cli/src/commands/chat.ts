@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig, loadTeamFile, getApiKey } from "../utils/config.js";
+import { loadConfig, getTeamStore, resolveProviderConfig } from "../utils/config.js";
 import {
   header,
   success,
@@ -8,28 +8,35 @@ import {
   warn,
   dim,
 } from "../utils/output.js";
+import { renderStream } from "../utils/stream-renderer.js";
+import { delegateToWorker } from "../utils/jobs.js";
 import { createInterface } from "node:readline/promises";
 import {
   Orchestrator,
   TaskStore,
+  SessionStore,
+  KnowledgeStore,
+  createProvider,
   type TeamConfig,
-} from "@copilot-leader/core";
+} from "@powerplay/core";
 
 // ── Chat command ────────────────────────────────────────────────────────────
 
 export function createChatCommand(): Command {
   return new Command("chat")
-    .argument("[agent]", "Agent to chat with (default: leader)")
+    .argument("[agent]", "Agent to chat with (default: manager)")
     .description("Chat with an agent")
-    .action(async (agentName?: string) => {
+    .option("--no-stream", "Disable streaming (wait for full response)")
+    .option("--delegate", "Run in background and exit immediately")
+    .action(async (agentName: string | undefined, opts: { stream: boolean; delegate?: boolean }) => {
       try {
-        // Validate API key
-        let apiKey: string;
+        // Resolve provider
+        let providerConfig;
         try {
-          apiKey = getApiKey();
+          providerConfig = resolveProviderConfig();
         } catch {
           error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: leader config set anthropic-key <key>",
+            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
           );
           return;
         }
@@ -38,18 +45,18 @@ export function createChatCommand(): Command {
         const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
-          warn("No active team. Run: leader team use <name>");
+          warn("No active team. Run: powerplay team use <name>");
           return;
         }
 
-        const team = loadTeamFile(teamName);
+        const team = getTeamStore().findByName(teamName);
         if (!team) {
           error(`Team "${teamName}" not found.`);
           return;
         }
 
         // Resolve target agent name
-        const targetAgent = agentName ?? "leader";
+        const targetAgent = agentName ?? "manager";
         const resolvedAgent = resolveAgent(team, targetAgent);
         if (!resolvedAgent) {
           error(`Agent "${targetAgent}" not found in team "${teamName}".`);
@@ -57,15 +64,26 @@ export function createChatCommand(): Command {
           return;
         }
 
+        // Background delegation
+        if (opts.delegate) {
+          warn("Chat mode does not support --delegate (interactive input required).");
+          return;
+        }
+
         // Create orchestrator for chat
         const taskStore = new TaskStore();
+        const sessionStore = new SessionStore();
+        const knowledgeStore = new KnowledgeStore();
+        const provider = createProvider(providerConfig);
         const orchestrator = new Orchestrator({
-          team: team as unknown as TeamConfig,
-          apiKey,
+          team,
+          provider,
           taskStore,
+          sessionStore,
+          knowledgeStore,
         });
 
-        await startChatLoop(team, resolvedAgent, orchestrator);
+        await startChatLoop(team, resolvedAgent, orchestrator, opts.stream);
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       }
@@ -77,16 +95,21 @@ export function createChatCommand(): Command {
 interface ResolvedAgent {
   id: string;
   name: string;
-  isLeader: boolean;
+  isManager: boolean;
 }
 
 async function startChatLoop(
-  team: ReturnType<typeof loadTeamFile>,
+  team: TeamConfig,
   agent: ResolvedAgent,
   orchestrator: Orchestrator,
+  streaming: boolean,
 ): Promise<void> {
   header(`Chat with ${agent.name}`);
-  dim("Commands: /exit, /switch <agent>, /status, /help");
+  dim(
+    streaming
+      ? "Commands: /exit, /switch <agent>, /status, /help"
+      : "Commands: /exit, /switch <agent>, /status, /help  (streaming disabled)",
+  );
   console.log();
 
   const rl = createInterface({
@@ -133,7 +156,8 @@ async function startChatLoop(
 
           case "status":
             info(`Chatting with: ${currentAgent.name}`);
-            info(`Team: ${team?.name ?? "Unknown"}`);
+            info(`Team: ${team.name}`);
+            info(`Streaming: ${streaming ? "on" : "off"}`);
             break;
 
           case "help":
@@ -153,13 +177,22 @@ async function startChatLoop(
 
       // Send message to agent via orchestrator
       try {
-        let response: string;
-        if (currentAgent.isLeader) {
-          response = await orchestrator.chatWithLeader(trimmed);
+        if (streaming) {
+          // Stream response in real-time
+          const stream = currentAgent.isManager
+            ? orchestrator.streamChatWithManager(trimmed)
+            : orchestrator.streamChatWithAgent(currentAgent.id, trimmed);
+          await renderStream(stream, { prefix: currentAgent.name });
         } else {
-          response = await orchestrator.chatWithAgent(currentAgent.id, trimmed);
+          // Non-streaming: wait for full response
+          let response: string;
+          if (currentAgent.isManager) {
+            response = await orchestrator.chatWithManager(trimmed);
+          } else {
+            response = await orchestrator.chatWithAgent(currentAgent.id, trimmed);
+          }
+          console.log(`${currentAgent.name}: ${response}`);
         }
-        console.log(`${currentAgent.name}: ${response}`);
       } catch (chatErr) {
         error(
           `Chat error: ${chatErr instanceof Error ? chatErr.message : String(chatErr)}`,
@@ -176,46 +209,34 @@ async function startChatLoop(
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function resolveAgent(
-  team: ReturnType<typeof loadTeamFile>,
+  team: TeamConfig,
   name: string,
 ): ResolvedAgent | undefined {
-  if (!team) return undefined;
-
-  const leader = team.leader as Record<string, unknown>;
-  const leaderRole = leader["role"] as Record<string, unknown> | undefined;
-
-  // Check if asking for leader
+  // Check if asking for manager
   if (
-    name === "leader" ||
-    String(leader["name"] ?? "").toLowerCase() === name.toLowerCase() ||
-    String(leaderRole?.["id"] ?? "").toLowerCase() === name.toLowerCase()
+    name === "manager" ||
+    team.manager.name.toLowerCase() === name.toLowerCase() ||
+    team.manager.role.id.toLowerCase() === name.toLowerCase()
   ) {
     return {
-      id: String(leader["id"] ?? "leader"),
-      name: String(leader["name"] ?? leaderRole?.["title"] ?? "Leader"),
-      isLeader: true,
+      id: team.manager.id,
+      name: team.manager.name,
+      isManager: true,
     };
   }
 
   // Search members
-  for (const member of (team.members ?? []) as Record<string, unknown>[]) {
-    const agent = member["agent"] as Record<string, unknown>;
-    if (!agent) continue;
-
-    const role = agent["role"] as Record<string, unknown> | undefined;
-    const agentName = String(agent["name"] ?? "").toLowerCase();
-    const agentRoleId = String(role?.["id"] ?? "").toLowerCase();
-    const agentRoleTitle = String(role?.["title"] ?? "").toLowerCase();
-
+  for (const member of team.members) {
+    const agent = member.agent;
     if (
-      agentName === name.toLowerCase() ||
-      agentRoleId === name.toLowerCase() ||
-      agentRoleTitle === name.toLowerCase()
+      agent.name.toLowerCase() === name.toLowerCase() ||
+      agent.role.id.toLowerCase() === name.toLowerCase() ||
+      agent.role.title.toLowerCase() === name.toLowerCase()
     ) {
       return {
-        id: String(agent["id"] ?? ""),
-        name: String(agent["name"] ?? role?.["title"] ?? "Agent"),
-        isLeader: false,
+        id: agent.id,
+        name: agent.name,
+        isManager: false,
       };
     }
   }
@@ -223,21 +244,10 @@ function resolveAgent(
   return undefined;
 }
 
-function listAvailableAgents(team: ReturnType<typeof loadTeamFile>): void {
-  if (!team) return;
-
-  const leader = team.leader as Record<string, unknown>;
-  const leaderRole = leader["role"] as Record<string, unknown> | undefined;
+function listAvailableAgents(team: TeamConfig): void {
   dim("Available agents:");
-  dim(
-    `  leader — ${String(leader["name"] ?? leaderRole?.["title"] ?? "Leader")}`,
-  );
-  for (const member of (team.members ?? []) as Record<string, unknown>[]) {
-    const agent = member["agent"] as Record<string, unknown>;
-    if (!agent) continue;
-    const role = agent["role"] as Record<string, unknown>;
-    dim(
-      `  ${String(role?.["id"] ?? "unknown")} — ${String(agent["name"] ?? role?.["title"] ?? "Agent")}`,
-    );
+  dim(`  manager — ${team.manager.name}`);
+  for (const member of team.members) {
+    dim(`  ${member.agent.role.id} — ${member.agent.name}`);
   }
 }

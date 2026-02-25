@@ -1,4 +1,4 @@
-import type { Message } from "../messages/types.js";
+import type { ConversationMessage } from "../engine/types.js";
 import { JsonStore } from "./store.js";
 
 export type SessionStatus = "active" | "paused" | "completed" | "aborted";
@@ -7,7 +7,9 @@ export interface PersistedSession {
   id: string;
   agentId: string;
   teamId: string;
-  messages: Message[];
+  messages: ConversationMessage[];
+  summary?: string;
+  totalTokensEstimate?: number;
   status: SessionStatus;
   createdAt: Date;
   updatedAt: Date;

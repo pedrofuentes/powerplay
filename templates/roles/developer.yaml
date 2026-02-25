@@ -1,6 +1,7 @@
 id: developer
 title: "Staff Software Developer"
 domain: implementation
+category: engineering
 skills:
   - name: implementation
     level: staff

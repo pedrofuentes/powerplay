@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTeamStore } from "@/lib/store";
 import { StatusBadge } from "../../../components/status-badge";
 import { ChatPanel } from "../../../components/chat-panel";
-import type { AgentDefinition } from "@copilot-leader/core";
+import type { AgentDefinition } from "@powerplay/core";
 
 // ── Shared inline styles ────────────────────────────────────────────────────
 
@@ -50,10 +50,10 @@ const linkStyle: React.CSSProperties = {
 
 // ── Helper ──────────────────────────────────────────────────────────────────
 
-function findAgent(id: string, teams: { leader: AgentDefinition; members: { agent: AgentDefinition; status: string }[] }[]): { agent: AgentDefinition; status: string } | null {
+function findAgent(id: string, teams: { manager: AgentDefinition; members: { agent: AgentDefinition; status: string }[] }[]): { agent: AgentDefinition; status: string } | null {
   for (const team of teams) {
-    if (team.leader.id === id) {
-      return { agent: team.leader, status: "active" };
+    if (team.manager.id === id) {
+      return { agent: team.manager, status: "active" };
     }
     for (const member of team.members) {
       if (member.agent.id === id) {

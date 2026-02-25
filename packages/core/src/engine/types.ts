@@ -1,7 +1,9 @@
-import type { AgentDefinition, AgentModel } from "../agents/types.js";
+import type { AgentDefinition } from "../agents/types.js";
 import type { Task } from "../tasks/types.js";
 import type { TaskBoard } from "../tasks/board.js";
 import type { MessageBus } from "../messages/bus.js";
+import type { AIProvider } from "./providers/types.js";
+import type { SessionStore } from "../persistence/sessions.js";
 
 // ── Conversation ────────────────────────────────────────────────────────────
 
@@ -56,9 +58,13 @@ export interface ToolDefinition {
 // ── Agent Executor Options ──────────────────────────────────────────────────
 
 export interface AgentExecutorOptions {
-  apiKey: string;
-  defaultModel?: AgentModel;
+  provider?: AIProvider;
+  apiKey?: string;
+  defaultModel?: string;
   maxTokens?: number;
+  sessionStore?: SessionStore;
+  teamId?: string;
+  memoryOptions?: MemoryManagerOptions;
 }
 
 // ── Agent Run Result ────────────────────────────────────────────────────────
@@ -76,4 +82,26 @@ export interface AgentRunResult {
     inputTokens: number;
     outputTokens: number;
   };
+}
+
+// ── Memory Management ───────────────────────────────────────────────────────
+
+export interface MemoryManagerOptions {
+  /** Fraction of context window that triggers compression (default: 0.7) */
+  compressionThreshold?: number;
+  /** Number of recent messages to keep verbatim after compression (default: 10) */
+  keepRecentMessages?: number;
+  /** Default context window size for unknown models (default: 200000) */
+  defaultContextWindow?: number;
+}
+
+export interface MemoryCompressionResult {
+  /** Whether compression was performed */
+  compressed: boolean;
+  /** Estimated tokens before compression */
+  tokensBefore: number;
+  /** Estimated tokens after compression (if compressed) */
+  tokensAfter?: number;
+  /** The summary text (if compression occurred) */
+  summary?: string;
 }

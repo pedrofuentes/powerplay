@@ -32,7 +32,7 @@ import { TeamStore } from "../../src/persistence/teams.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function makeLeaderDef(): AgentDefinition {
+function makeManagerDef(): AgentDefinition {
   return {
     id: "leader-1",
     name: "Engineering Manager",
@@ -80,7 +80,7 @@ function makeTeam(): TeamConfig {
     id: "team-alpha",
     name: "Alpha Team",
     description: "Integration test team",
-    leader: makeLeaderDef(),
+    manager: makeManagerDef(),
     members: [
       { agent: makeMemberDef("dev-fe", "Frontend Developer", "frontend"), status: "idle" },
       { agent: makeMemberDef("dev-be", "Backend Developer", "backend"), status: "idle" },
@@ -152,7 +152,7 @@ describe("E2E Workflow Integration", () => {
       const events: OrchestratorEvent[] = [];
       orchestrator.subscribe((e) => events.push(e));
 
-      // Step 1: Plan — leader decomposes into 3 tasks
+      // Step 1: Plan — manager decomposes into 3 tasks
       mockCreate
         .mockResolvedValueOnce(
           makeToolUseResponse([
@@ -201,9 +201,9 @@ describe("E2E Workflow Integration", () => {
       const storedTasks = taskStore.list();
       expect(storedTasks.every((t) => t.status === "approved")).toBe(true);
 
-      // Step 3: Execute — leader assigns, agents execute
+      // Step 3: Execute — manager assigns, agents execute
       mockCreate
-        // Leader assigns tasks
+        // Manager assigns tasks
         .mockResolvedValueOnce(makeTextResponse("Tasks have been assigned."))
         // Agent 1 executes task 1
         .mockResolvedValueOnce(
@@ -217,7 +217,7 @@ describe("E2E Workflow Integration", () => {
         .mockResolvedValueOnce(
           makeTextResponse("15 integration tests written, all passing."),
         )
-        // Leader synthesizes
+        // Manager synthesizes
         .mockResolvedValueOnce(
           makeTextResponse(
             "User management API is complete with schema design, implementation, and tests.",
@@ -528,17 +528,17 @@ describe("E2E Workflow Integration", () => {
 
   // ── Chat integration ──────────────────────────────────────────────
   describe("chat integration", () => {
-    it("supports chatting with leader and agents in the same workflow", async () => {
+    it("supports chatting with manager and agents in the same workflow", async () => {
       const orchestrator = new Orchestrator({
         team: makeTeam(),
         apiKey: "test-key",
       });
 
-      // Chat with leader
+      // Chat with manager
       mockCreate.mockResolvedValueOnce(
         makeTextResponse("The team is ready to start working on the API."),
       );
-      const leaderReply = await orchestrator.chatWithLeader("What's the team status?");
+      const leaderReply = await orchestrator.chatWithManager("What's the team status?");
       expect(leaderReply).toContain("team is ready");
 
       // Chat with a team member
@@ -563,11 +563,11 @@ describe("E2E Workflow Integration", () => {
       const tasks = await orchestrator.plan("Build the UI");
       expect(tasks).toHaveLength(1);
 
-      // Continue chatting with leader about the plan
+      // Continue chatting with manager about the plan
       mockCreate.mockResolvedValueOnce(
         makeTextResponse("The UI task is ready for review. It involves building React components."),
       );
-      const planDiscussion = await orchestrator.chatWithLeader("Tell me about the plan");
+      const planDiscussion = await orchestrator.chatWithManager("Tell me about the plan");
       expect(planDiscussion).toContain("UI task");
     });
   });

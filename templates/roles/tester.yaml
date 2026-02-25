@@ -1,6 +1,7 @@
 id: tester
 title: "Senior QA Engineer"
 domain: testing
+category: engineering
 skills:
   - name: test-strategy
     level: staff

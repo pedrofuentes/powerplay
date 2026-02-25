@@ -1,6 +1,7 @@
 id: devops
 title: "Senior DevOps Engineer"
 domain: infrastructure
+category: engineering
 skills:
   - name: ci-cd
     level: staff

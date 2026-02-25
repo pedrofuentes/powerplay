@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig, loadTeamFile, getApiKey } from "../utils/config.js";
+import { loadConfig, getTeamStore, resolveProviderConfig } from "../utils/config.js";
 import {
   success,
   error,
@@ -9,8 +9,8 @@ import {
 import {
   Orchestrator,
   TaskStore,
-  type TeamConfig,
-} from "@copilot-leader/core";
+  createProvider,
+} from "@powerplay/core";
 
 // ── Approve command ─────────────────────────────────────────────────────────
 
@@ -20,12 +20,12 @@ export function createApproveCommand(): Command {
     .description("Approve a pending plan or task")
     .action(async (taskId?: string) => {
       try {
-        let apiKey: string;
+        let providerConfig;
         try {
-          apiKey = getApiKey();
+          providerConfig = resolveProviderConfig();
         } catch {
           error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: leader config set anthropic-key <key>",
+            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
           );
           return;
         }
@@ -33,20 +33,21 @@ export function createApproveCommand(): Command {
         const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
-          warn("No active team. Run: leader team use <name>");
+          warn("No active team. Run: powerplay team use <name>");
           return;
         }
 
-        const team = loadTeamFile(teamName);
+        const team = getTeamStore().findByName(teamName);
         if (!team) {
           error(`Team "${teamName}" not found.`);
           return;
         }
 
         const taskStore = new TaskStore();
+        const provider = createProvider(providerConfig);
         const orchestrator = new Orchestrator({
-          team: team as unknown as TeamConfig,
-          apiKey,
+          team,
+          provider,
           taskStore,
         });
 
@@ -72,12 +73,12 @@ export function createRejectCommand(): Command {
     .description("Reject a pending plan or task")
     .action(async (taskId?: string, opts?: { reason?: string }) => {
       try {
-        let apiKey: string;
+        let providerConfig;
         try {
-          apiKey = getApiKey();
+          providerConfig = resolveProviderConfig();
         } catch {
           error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: leader config set anthropic-key <key>",
+            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
           );
           return;
         }
@@ -85,11 +86,11 @@ export function createRejectCommand(): Command {
         const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
-          warn("No active team. Run: leader team use <name>");
+          warn("No active team. Run: powerplay team use <name>");
           return;
         }
 
-        const team = loadTeamFile(teamName);
+        const team = getTeamStore().findByName(teamName);
         if (!team) {
           error(`Team "${teamName}" not found.`);
           return;
@@ -98,9 +99,10 @@ export function createRejectCommand(): Command {
         const reason = opts?.reason ?? "Rejected by user";
 
         const taskStore = new TaskStore();
+        const provider = createProvider(providerConfig);
         const orchestrator = new Orchestrator({
-          team: team as unknown as TeamConfig,
-          apiKey,
+          team,
+          provider,
           taskStore,
         });
 

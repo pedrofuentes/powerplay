@@ -43,6 +43,31 @@ vi.mock("node:os", () => ({
   homedir: vi.fn(() => "/mock-home"),
 }));
 
+vi.mock("@powerplay/core", () => ({
+  SUPPORTED_MODELS: [
+    { id: "claude-sonnet", apiId: "claude-sonnet-4-6", description: "Default" },
+    { id: "claude-opus", apiId: "claude-opus-4-6", description: "Best" },
+    { id: "claude-haiku", apiId: "claude-haiku-4-5-20251001", description: "Fast" },
+  ],
+  createProvider: vi.fn(() => ({
+    name: "anthropic",
+    models: [
+      { id: "claude-sonnet", apiId: "claude-sonnet-4-6", description: "Default" },
+      { id: "claude-opus", apiId: "claude-opus-4-6", description: "Best" },
+      { id: "claude-haiku", apiId: "claude-haiku-4-5-20251001", description: "Fast" },
+    ],
+  })),
+  TeamStore: vi.fn(() => ({
+    save: vi.fn(),
+    get: vi.fn(),
+    list: vi.fn(() => []),
+    findByName: vi.fn(() => null),
+    delete: vi.fn(),
+    exists: vi.fn(),
+    clear: vi.fn(),
+  })),
+}));
+
 // Now import the module under test — it will use the mocked fs
 import {
   loadConfig,
@@ -50,13 +75,9 @@ import {
   getApiKey,
   getConfigDir,
   ensureConfigDir,
-  saveTeamFile,
-  loadTeamFile,
-  listTeamFiles,
-  loadAllTeamFiles,
-  deleteTeamFile,
+  getTeamStore,
+  resolveProviderConfig,
   type CliConfig,
-  type SerializedTeamConfig,
 } from "../../src/utils/config.js";
 
 // Helper to get normalized config dir
@@ -85,7 +106,7 @@ describe("config utilities", () => {
   describe("getConfigDir", () => {
     it("should return the config directory path", () => {
       const dir = getConfigDir();
-      expect(dir).toContain(".copilot-leader");
+      expect(dir).toContain(".powerplay");
       expect(dir).toContain("mock-home");
     });
   });
@@ -178,89 +199,228 @@ describe("config utilities", () => {
     });
   });
 
-  describe("team file storage", () => {
-    const sampleTeam: SerializedTeamConfig = {
-      id: "team-123",
-      name: "test-team",
-      description: "A test team",
-      leader: {
-        id: "agent-1",
-        name: "Lead Agent",
-        role: {
-          id: "leader",
-          title: "Team Leader",
-          domain: "management",
-        },
-      },
-      members: [
-        {
-          agent: {
-            id: "agent-2",
-            name: "Dev Agent",
-            role: {
-              id: "developer",
-              title: "Developer",
-              domain: "engineering",
-            },
-          },
-          status: "idle",
-        },
-      ],
-      createdAt: "2025-01-01T00:00:00.000Z",
-      updatedAt: "2025-01-01T00:00:00.000Z",
-    };
+  describe("resolveProviderConfig", () => {
+    const savedEnv: Record<string, string | undefined> = {};
 
-    it("should save a team file", () => {
-      saveTeamFile(sampleTeam);
-      const filePath = configDir() + "/teams/test-team.json";
-      expect(mockFs[filePath]).toBeDefined();
-      const parsed = JSON.parse(mockFs[filePath]);
-      expect(parsed.name).toBe("test-team");
+    beforeEach(() => {
+      savedEnv["POWERPLAY_PROVIDER"] = process.env["POWERPLAY_PROVIDER"];
+      savedEnv["CLOUDFLARE_ACCOUNT_ID"] = process.env["CLOUDFLARE_ACCOUNT_ID"];
+      savedEnv["CLOUDFLARE_GATEWAY_ID"] = process.env["CLOUDFLARE_GATEWAY_ID"];
+      savedEnv["CLOUDFLARE_API_TOKEN"] = process.env["CLOUDFLARE_API_TOKEN"];
+      savedEnv["GITHUB_TOKEN"] = process.env["GITHUB_TOKEN"];
+      delete process.env["POWERPLAY_PROVIDER"];
+      delete process.env["CLOUDFLARE_ACCOUNT_ID"];
+      delete process.env["CLOUDFLARE_GATEWAY_ID"];
+      delete process.env["CLOUDFLARE_API_TOKEN"];
+      delete process.env["GITHUB_TOKEN"];
     });
 
-    it("should load a saved team file", () => {
-      saveTeamFile(sampleTeam);
-      const loaded = loadTeamFile("test-team");
-      expect(loaded).toBeDefined();
-      expect(loaded?.id).toBe("team-123");
-      expect(loaded?.name).toBe("test-team");
-      expect(loaded?.description).toBe("A test team");
+    afterEach(() => {
+      for (const [key, val] of Object.entries(savedEnv)) {
+        if (val !== undefined) {
+          process.env[key] = val;
+        } else {
+          delete process.env[key];
+        }
+      }
     });
 
-    it("should return undefined for non-existent team", () => {
-      const loaded = loadTeamFile("non-existent");
-      expect(loaded).toBeUndefined();
+    it("should default to anthropic provider", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("anthropic");
+      expect(config.apiKey).toBe("sk-test");
     });
 
-    it("should list saved team files", () => {
-      saveTeamFile(sampleTeam);
-      saveTeamFile({ ...sampleTeam, id: "team-456", name: "other-team" });
-      const names = listTeamFiles();
-      expect(names).toContain("test-team");
-      expect(names).toContain("other-team");
+    it("should use provider from config file", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      saveConfig({ provider: "anthropic" });
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("anthropic");
     });
 
-    it("should load all team files", () => {
-      saveTeamFile(sampleTeam);
-      saveTeamFile({ ...sampleTeam, id: "team-456", name: "other-team" });
-      const teams = loadAllTeamFiles();
-      expect(teams.length).toBe(2);
-      const names = teams.map((t) => t.name);
-      expect(names).toContain("test-team");
-      expect(names).toContain("other-team");
+    it("should use POWERPLAY_PROVIDER env var", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      process.env["POWERPLAY_PROVIDER"] = "anthropic";
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("anthropic");
     });
 
-    it("should delete a team file", () => {
-      saveTeamFile(sampleTeam);
-      const deleted = deleteTeamFile("test-team");
-      expect(deleted).toBe(true);
-      const loaded = loadTeamFile("test-team");
-      expect(loaded).toBeUndefined();
+    it("should resolve cloudflare-gateway from env vars", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+      process.env["CLOUDFLARE_ACCOUNT_ID"] = "acc-123";
+      process.env["CLOUDFLARE_GATEWAY_ID"] = "gw-456";
+
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("cloudflare-gateway");
+      if (config.type === "cloudflare-gateway") {
+        expect(config.accountId).toBe("acc-123");
+        expect(config.gatewayId).toBe("gw-456");
+      }
     });
 
-    it("should return false when deleting non-existent team", () => {
-      const deleted = deleteTeamFile("non-existent");
-      expect(deleted).toBe(false);
+    it("should resolve cloudflare-gateway from config file", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      saveConfig({
+        provider: "cloudflare-gateway",
+        cloudflareAccountId: "acc-cfg",
+        cloudflareGatewayId: "gw-cfg",
+      });
+
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("cloudflare-gateway");
+      if (config.type === "cloudflare-gateway") {
+        expect(config.accountId).toBe("acc-cfg");
+        expect(config.gatewayId).toBe("gw-cfg");
+      }
+    });
+
+    it("should prefer env vars over config for cloudflare IDs", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+      process.env["CLOUDFLARE_ACCOUNT_ID"] = "acc-env";
+      process.env["CLOUDFLARE_GATEWAY_ID"] = "gw-env";
+      saveConfig({
+        cloudflareAccountId: "acc-cfg",
+        cloudflareGatewayId: "gw-cfg",
+      });
+
+      const config = resolveProviderConfig();
+      if (config.type === "cloudflare-gateway") {
+        expect(config.accountId).toBe("acc-env");
+        expect(config.gatewayId).toBe("gw-env");
+      }
+    });
+
+    it("should include cfApiToken from env var", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+      process.env["CLOUDFLARE_ACCOUNT_ID"] = "acc-123";
+      process.env["CLOUDFLARE_GATEWAY_ID"] = "gw-456";
+      process.env["CLOUDFLARE_API_TOKEN"] = "cf-token-xyz";
+
+      const config = resolveProviderConfig();
+      if (config.type === "cloudflare-gateway") {
+        expect(config.cfApiToken).toBe("cf-token-xyz");
+      }
+    });
+
+    it("should include cfApiToken from config file", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      saveConfig({
+        provider: "cloudflare-gateway",
+        cloudflareAccountId: "acc-123",
+        cloudflareGatewayId: "gw-456",
+        cloudflareApiToken: "cf-token-cfg",
+      });
+
+      const config = resolveProviderConfig();
+      if (config.type === "cloudflare-gateway") {
+        expect(config.cfApiToken).toBe("cf-token-cfg");
+      }
+    });
+
+    it("should omit cfApiToken when not configured", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+      process.env["CLOUDFLARE_ACCOUNT_ID"] = "acc-123";
+      process.env["CLOUDFLARE_GATEWAY_ID"] = "gw-456";
+
+      const config = resolveProviderConfig();
+      if (config.type === "cloudflare-gateway") {
+        expect(config.cfApiToken).toBeUndefined();
+      }
+    });
+
+    it("should work with unified billing (cfApiToken only, no API key)", () => {
+      delete process.env["ANTHROPIC_API_KEY"];
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+      process.env["CLOUDFLARE_ACCOUNT_ID"] = "acc-123";
+      process.env["CLOUDFLARE_GATEWAY_ID"] = "gw-456";
+      process.env["CLOUDFLARE_API_TOKEN"] = "cf-unified-token";
+
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("cloudflare-gateway");
+      if (config.type === "cloudflare-gateway") {
+        expect(config.apiKey).toBeUndefined();
+        expect(config.cfApiToken).toBe("cf-unified-token");
+      }
+    });
+
+    it("should throw when cloudflare-gateway has neither API key nor cfApiToken", () => {
+      delete process.env["ANTHROPIC_API_KEY"];
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+      process.env["CLOUDFLARE_ACCOUNT_ID"] = "acc-123";
+      process.env["CLOUDFLARE_GATEWAY_ID"] = "gw-456";
+
+      expect(() => resolveProviderConfig()).toThrow(
+        "Cloudflare AI Gateway requires either an Anthropic API key or a Cloudflare API token",
+      );
+    });
+
+    it("should throw when cloudflare-gateway is missing account ID", () => {
+      process.env["ANTHROPIC_API_KEY"] = "sk-test";
+      process.env["POWERPLAY_PROVIDER"] = "cloudflare-gateway";
+
+      expect(() => resolveProviderConfig()).toThrow(
+        "Cloudflare AI Gateway requires account ID and gateway ID",
+      );
+    });
+
+    it("should throw when no API key is available", () => {
+      delete process.env["ANTHROPIC_API_KEY"];
+      expect(() => resolveProviderConfig()).toThrow("No API key found");
+    });
+
+    it("should resolve github-models from env var", () => {
+      process.env["POWERPLAY_PROVIDER"] = "github-models";
+      process.env["GITHUB_TOKEN"] = "ghp-test-token";
+
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("github-models");
+      if (config.type === "github-models") {
+        expect(config.token).toBe("ghp-test-token");
+      }
+    });
+
+    it("should resolve github-models from config file", () => {
+      saveConfig({
+        provider: "github-models",
+        githubToken: "ghp-config-token",
+      });
+
+      const config = resolveProviderConfig();
+      expect(config.type).toBe("github-models");
+      if (config.type === "github-models") {
+        expect(config.token).toBe("ghp-config-token");
+      }
+    });
+
+    it("should prefer GITHUB_TOKEN env var over config for github-models", () => {
+      process.env["POWERPLAY_PROVIDER"] = "github-models";
+      process.env["GITHUB_TOKEN"] = "ghp-env-token";
+      saveConfig({ githubToken: "ghp-config-token" });
+
+      const config = resolveProviderConfig();
+      if (config.type === "github-models") {
+        expect(config.token).toBe("ghp-env-token");
+      }
+    });
+
+    it("should throw when github-models has no token", () => {
+      process.env["POWERPLAY_PROVIDER"] = "github-models";
+      delete process.env["GITHUB_TOKEN"];
+
+      expect(() => resolveProviderConfig()).toThrow(
+        "GitHub Models requires a GitHub Personal Access Token",
+      );
+    });
+  });
+
+  describe("team store", () => {
+    it("should export getTeamStore as a function", () => {
+      expect(typeof getTeamStore).toBe("function");
     });
   });
 });
@@ -318,7 +478,7 @@ describe("config command", () => {
     await cmd.parseAsync(["path"], { from: "user" });
     expect(consoleLogs.length).toBeGreaterThan(0);
     const allOutput = consoleLogs.join(" ");
-    expect(allOutput).toContain(".copilot-leader");
+    expect(allOutput).toContain(".powerplay");
   });
 
   it("should set and get a config value", async () => {
@@ -406,5 +566,41 @@ describe("config command", () => {
     await cmd.parseAsync(["get", "default-team"], { from: "user" });
     const allOutput = consoleLogs.join("\n");
     expect(allOutput).toContain("not set");
+  });
+
+  it("should set default-model with valid model name", async () => {
+    const { createConfigCommand } = await import(
+      "../../src/commands/config.js"
+    );
+
+    const cmd = createConfigCommand();
+    await cmd.parseAsync(["set", "default-model", "claude-haiku"], {
+      from: "user",
+    });
+    expect(consoleLogs.some((l) => l.includes("claude-haiku"))).toBe(true);
+    expect(consoleErrors.length).toBe(0);
+  });
+
+  it("should reject invalid model name for default-model", async () => {
+    const { createConfigCommand } = await import(
+      "../../src/commands/config.js"
+    );
+
+    const cmd = createConfigCommand();
+    await cmd.parseAsync(["set", "default-model", "gpt-4"], {
+      from: "user",
+    });
+    expect(consoleErrors.some((l) => l.includes("Invalid model"))).toBe(true);
+  });
+
+  it("should include default-model in config list", async () => {
+    const { createConfigCommand } = await import(
+      "../../src/commands/config.js"
+    );
+
+    const cmd = createConfigCommand();
+    await cmd.parseAsync(["list"], { from: "user" });
+    const allOutput = consoleLogs.join("\n");
+    expect(allOutput).toContain("default-model");
   });
 });

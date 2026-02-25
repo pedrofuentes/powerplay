@@ -33,7 +33,7 @@ describe("TeamBuilder", () => {
       const team = new TeamBuilder()
         .setName("Alpha Team")
         .setDescription("The alpha team")
-        .setLeader(leader)
+        .setManager(leader)
         .addMember(dev)
         .build();
 
@@ -41,7 +41,7 @@ describe("TeamBuilder", () => {
       expect(team.id.length).toBeGreaterThan(0);
       expect(team.name).toBe("Alpha Team");
       expect(team.description).toBe("The alpha team");
-      expect(team.leader.id).toBe("leader-1");
+      expect(team.manager.id).toBe("leader-1");
       expect(team.members).toHaveLength(1);
       expect(team.members[0].agent.id).toBe("dev-1");
       expect(team.members[0].status).toBe("idle");
@@ -55,7 +55,7 @@ describe("TeamBuilder", () => {
 
       expect(builder.setName("name")).toBe(builder);
       expect(builder.setDescription("desc")).toBe(builder);
-      expect(builder.setLeader(leader)).toBe(builder);
+      expect(builder.setManager(leader)).toBe(builder);
       expect(builder.addMember(makeAgent({ id: "m-1" }))).toBe(builder);
     });
 
@@ -66,7 +66,7 @@ describe("TeamBuilder", () => {
       const team = new TeamBuilder()
         .setName("Team")
         .setDescription("")
-        .setLeader(leader)
+        .setManager(leader)
         .addMember(dev, "active" as MemberStatus)
         .build();
 
@@ -74,13 +74,13 @@ describe("TeamBuilder", () => {
     });
   });
 
-  // ── Build without leader ────────────────────────────────────────────
+  // ── Build without manager ────────────────────────────────────────────
 
-  describe("build without leader", () => {
-    it("throws when building without a leader", () => {
-      const builder = new TeamBuilder().setName("No Leader Team").setDescription("desc");
+  describe("build without manager", () => {
+    it("throws when building without a manager", () => {
+      const builder = new TeamBuilder().setName("No Manager Team").setDescription("desc");
 
-      expect(() => builder.build()).toThrow("Team must have a leader");
+      expect(() => builder.build()).toThrow("Team must have a manager");
     });
   });
 
@@ -89,7 +89,7 @@ describe("TeamBuilder", () => {
   describe("build without name", () => {
     it("throws when building without a name", () => {
       const leader = makeAgent({ id: "leader-1" });
-      const builder = new TeamBuilder().setDescription("desc").setLeader(leader);
+      const builder = new TeamBuilder().setDescription("desc").setManager(leader);
 
       expect(() => builder.build()).toThrow("Team must have a name");
     });
@@ -106,7 +106,7 @@ describe("TeamBuilder", () => {
       const team = new TeamBuilder()
         .setName("Team")
         .setDescription("")
-        .setLeader(leader)
+        .setManager(leader)
         .addMember(m1)
         .addMember(m2)
         .removeMember("m-1")
@@ -127,7 +127,7 @@ describe("TeamBuilder", () => {
   // ── fromAgents static method ───────────────────────────────────────
 
   describe("fromAgents", () => {
-    it("creates a team from a leader and an array of agents", () => {
+    it("creates a team from a manager and an array of agents", () => {
       const leader = makeAgent({ id: "leader-1", name: "Leader" });
       const devs = [
         makeAgent({ id: "dev-1", name: "Dev 1" }),
@@ -138,7 +138,7 @@ describe("TeamBuilder", () => {
 
       expect(team.name).toBe("Quick Team");
       expect(team.description).toBe("Built quickly");
-      expect(team.leader.id).toBe("leader-1");
+      expect(team.manager.id).toBe("leader-1");
       expect(team.members).toHaveLength(2);
       expect(team.members[0].agent.id).toBe("dev-1");
       expect(team.members[1].agent.id).toBe("dev-2");
@@ -147,10 +147,10 @@ describe("TeamBuilder", () => {
     it("creates a team with no members via fromAgents", () => {
       const leader = makeAgent({ id: "leader-1" });
 
-      const team = TeamBuilder.fromAgents("Solo Team", "Solo leader", leader, []);
+      const team = TeamBuilder.fromAgents("Solo Team", "Solo manager", leader, []);
 
       expect(team.members).toHaveLength(0);
-      expect(team.leader.id).toBe("leader-1");
+      expect(team.manager.id).toBe("leader-1");
     });
   });
 
@@ -164,7 +164,7 @@ describe("TeamBuilder", () => {
       const builder = new TeamBuilder()
         .setName("Team")
         .setDescription("")
-        .setLeader(leader)
+        .setManager(leader)
         .addMember(agent);
 
       expect(() => builder.addMember(makeAgent({ id: "dup-1" }))).toThrow(
@@ -172,16 +172,16 @@ describe("TeamBuilder", () => {
       );
     });
 
-    it("throws when adding a member whose id matches the leader", () => {
+    it("throws when adding a member whose id matches the manager", () => {
       const leader = makeAgent({ id: "leader-1" });
 
       const builder = new TeamBuilder()
         .setName("Team")
         .setDescription("")
-        .setLeader(leader);
+        .setManager(leader);
 
       expect(() => builder.addMember(makeAgent({ id: "leader-1" }))).toThrow(
-        'Agent "leader-1" is already the team leader',
+        'Agent "leader-1" is already the team manager',
       );
     });
 
@@ -197,17 +197,17 @@ describe("TeamBuilder", () => {
 
   // ── Empty team (leader only) ──────────────────────────────────────
 
-  describe("empty team (leader only)", () => {
-    it("successfully builds a team with a leader and no members", () => {
-      const leader = makeAgent({ id: "leader-1", name: "Solo Leader" });
+  describe("empty team (manager only)", () => {
+    it("successfully builds a team with a manager and no members", () => {
+      const leader = makeAgent({ id: "leader-1", name: "Solo Manager" });
 
       const team = new TeamBuilder()
         .setName("Solo Team")
-        .setDescription("Just the leader")
-        .setLeader(leader)
+        .setDescription("Just the manager")
+        .setManager(leader)
         .build();
 
-      expect(team.leader.id).toBe("leader-1");
+      expect(team.manager.id).toBe("leader-1");
       expect(team.members).toHaveLength(0);
       expect(team.name).toBe("Solo Team");
     });

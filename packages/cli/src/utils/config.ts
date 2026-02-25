@@ -3,17 +3,15 @@ import {
   writeFileSync,
   mkdirSync,
   existsSync,
-  readdirSync,
-  unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { TeamStore, type ProviderConfig } from "@powerplay/core";
 
 // ── Paths ───────────────────────────────────────────────────────────────────
 
-const CONFIG_DIR = join(homedir(), ".copilot-leader");
+const CONFIG_DIR = join(homedir(), ".powerplay");
 const CONFIG_FILE = join(CONFIG_DIR, "config.json");
-const TEAMS_DIR = join(CONFIG_DIR, "teams");
 
 // ── CLI Config ──────────────────────────────────────────────────────────────
 
@@ -21,18 +19,14 @@ export interface CliConfig {
   anthropicKey?: string;
   defaultTeam?: string;
   activeTeamId?: string;
-}
-
-// ── Serialized team (JSON-safe, no Date objects) ────────────────────────────
-
-export interface SerializedTeamConfig {
-  id: string;
-  name: string;
-  description: string;
-  leader: Record<string, unknown>;
-  members: Array<Record<string, unknown>>;
-  createdAt: string;
-  updatedAt: string;
+  provider?: string;
+  defaultModel?: string;
+  cloudflareAccountId?: string;
+  cloudflareGatewayId?: string;
+  cloudflareApiToken?: string;
+  cfUpstream?: string;
+  cfUpstreamApiKey?: string;
+  githubToken?: string;
 }
 
 // ── Config directory ────────────────────────────────────────────────────────
@@ -75,60 +69,88 @@ export function getApiKey(): string {
   if (config.anthropicKey) return config.anthropicKey;
 
   throw new Error(
-    "No API key found. Set ANTHROPIC_API_KEY env var or run: leader config set anthropic-key <key>",
+    "No API key found. Set ANTHROPIC_API_KEY env var or run: powerplay config set anthropic-key <key>",
   );
 }
 
-// ── Team file storage ───────────────────────────────────────────────────────
+// ── Provider config resolution ─────────────────────────────────────────────
 
-function ensureTeamsDir(): void {
-  mkdirSync(TEAMS_DIR, { recursive: true });
-}
+export function resolveProviderConfig(): ProviderConfig {
+  const config = loadConfig();
 
-export function saveTeamFile(team: SerializedTeamConfig): void {
-  ensureTeamsDir();
-  const filePath = join(TEAMS_DIR, `${team.name}.json`);
-  writeFileSync(filePath, JSON.stringify(team, null, 2), "utf-8");
-}
+  const providerType =
+    process.env["POWERPLAY_PROVIDER"] ?? config.provider ?? "anthropic";
 
-export function loadTeamFile(name: string): SerializedTeamConfig | undefined {
-  ensureTeamsDir();
-  const filePath = join(TEAMS_DIR, `${name}.json`);
-  if (!existsSync(filePath)) return undefined;
-  try {
-    const content = readFileSync(filePath, "utf-8");
-    return JSON.parse(content) as SerializedTeamConfig;
-  } catch {
-    return undefined;
+  if (providerType === "github-models") {
+    const token = process.env["GITHUB_TOKEN"] ?? config.githubToken;
+    if (!token) {
+      throw new Error(
+        "GitHub Models requires a GitHub Personal Access Token. " +
+          "Set GITHUB_TOKEN env var or run: powerplay config set github-token <token>",
+      );
+    }
+    return { type: "github-models", token };
   }
-}
 
-export function listTeamFiles(): string[] {
-  ensureTeamsDir();
-  try {
-    const files = readdirSync(TEAMS_DIR);
-    return files
-      .filter((f) => f.endsWith(".json"))
-      .map((f) => f.replace(/\.json$/, ""));
-  } catch {
-    return [];
+  if (providerType === "cloudflare-gateway") {
+    const accountId =
+      process.env["CLOUDFLARE_ACCOUNT_ID"] ?? config.cloudflareAccountId;
+    const gatewayId =
+      process.env["CLOUDFLARE_GATEWAY_ID"] ?? config.cloudflareGatewayId;
+
+    if (!accountId || !gatewayId) {
+      throw new Error(
+        "Cloudflare AI Gateway requires account ID and gateway ID. " +
+          "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_GATEWAY_ID env vars or run:\n" +
+          "  powerplay config set cloudflare-account-id <id>\n" +
+          "  powerplay config set cloudflare-gateway-id <id>",
+      );
+    }
+
+    const cfApiToken =
+      process.env["CLOUDFLARE_API_TOKEN"] ?? config.cloudflareApiToken;
+    const cfUpstream = config.cfUpstream;
+    const cfUpstreamApiKey = config.cfUpstreamApiKey;
+
+    // For Anthropic upstream (default), try to get the Anthropic API key
+    // For other upstreams, the upstream API key is used instead
+    let apiKey: string | undefined;
+    if (!cfUpstream || cfUpstream === "anthropic") {
+      try {
+        apiKey = getApiKey();
+      } catch {
+        if (!cfApiToken) {
+          throw new Error(
+            "Cloudflare AI Gateway requires either an Anthropic API key or a Cloudflare API token for unified billing. " +
+              "Set ANTHROPIC_API_KEY env var or run:\n" +
+              "  powerplay config set anthropic-key <key>\n" +
+              "Or for unified billing, set CLOUDFLARE_API_TOKEN env var or run:\n" +
+              "  powerplay config set cloudflare-api-token <token>",
+          );
+        }
+      }
+    }
+
+    return {
+      type: "cloudflare-gateway",
+      apiKey,
+      accountId,
+      gatewayId,
+      cfApiToken,
+      cfUpstream,
+      cfUpstreamApiKey,
+    };
   }
+
+  const apiKey = getApiKey();
+  return { type: "anthropic", apiKey };
 }
 
-export function loadAllTeamFiles(): SerializedTeamConfig[] {
-  const names = listTeamFiles();
-  const teams: SerializedTeamConfig[] = [];
-  for (const name of names) {
-    const team = loadTeamFile(name);
-    if (team) teams.push(team);
-  }
-  return teams;
-}
+// ── Team store (shared with web via core TeamStore) ─────────────────────────
 
-export function deleteTeamFile(name: string): boolean {
-  ensureTeamsDir();
-  const filePath = join(TEAMS_DIR, `${name}.json`);
-  if (!existsSync(filePath)) return false;
-  unlinkSync(filePath);
-  return true;
+let _teamStore: TeamStore | null = null;
+
+export function getTeamStore(): TeamStore {
+  if (!_teamStore) _teamStore = new TeamStore();
+  return _teamStore;
 }

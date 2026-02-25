@@ -1,0 +1,10 @@
+name: "Design Team"
+description: "A creative design team for visual and brand projects. A creative director sets the vision while graphic designers bring it to life across all touchpoints."
+category: design
+roles:
+  - role: manager
+    count: 1
+  - role: creative-director
+    count: 1
+  - role: graphic-designer
+    count: 2

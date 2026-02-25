@@ -65,8 +65,8 @@ export class TeamManager {
     if (duplicate) {
       throw new Error(`Member with agent id "${agent.id}" already exists in team "${teamId}"`);
     }
-    if (team.leader.id === agent.id) {
-      throw new Error(`Agent "${agent.id}" is already the team leader`);
+    if (team.manager.id === agent.id) {
+      throw new Error(`Agent "${agent.id}" is already the team manager`);
     }
     const member = TeamMemberSchema.parse({ agent, status: "idle" });
     return this.updateTeam(teamId, {

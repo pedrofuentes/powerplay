@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getTeamStore, getTaskStore } from "@/lib/store";
 import { StatusBadge } from "../components/status-badge";
-import type { TaskStatus } from "@copilot-leader/core";
+import type { TaskStatus } from "@powerplay/core";
 
 // ── Shared inline styles ────────────────────────────────────────────────────
 
@@ -86,7 +86,7 @@ export default function DashboardPage(): React.JSX.Element {
               fontFamily: "monospace",
             }}
           >
-            npx copilot-leader team create
+            npx powerplay team create
           </code>
           <p style={{ color: "#94a3b8", fontSize: "0.8rem", marginTop: "1rem" }}>
             Or explore the{" "}
@@ -172,7 +172,7 @@ export default function DashboardPage(): React.JSX.Element {
       {/* Agent Status Grid */}
       <h3 style={sectionTitle}>Agent Status</h3>
       <div style={gridStyle}>
-        {/* Leader card */}
+        {/* Manager card */}
         <div style={{ ...cardStyle, borderTop: "3px solid #f59e0b" }}>
           <div
             style={{
@@ -196,10 +196,10 @@ export default function DashboardPage(): React.JSX.Element {
             <StatusBadge status="active" variant="member" />
           </div>
           <h4 style={{ margin: "0 0 0.25rem", color: "#0f172a" }}>
-            {team.leader.name}
+            {team.manager.name}
           </h4>
           <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b" }}>
-            {team.leader.role.title}
+            {team.manager.role.title}
           </p>
         </div>
 

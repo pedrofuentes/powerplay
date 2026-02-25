@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@copilot-leader/core"],
+  transpilePackages: ["@powerplay/core"],
 };
 
 export default nextConfig;

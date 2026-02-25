@@ -9,6 +9,7 @@ import {
   AgentSkillSchema,
   AgentModel,
   AgentDefinitionSchema,
+  RoleCategory,
   type AgentRole,
   type AgentDefinition,
 } from "../types.js";
@@ -34,12 +35,15 @@ const TeamPresetRoleSchema = z.object({
 const TeamPresetSchema = z.object({
   name: z.string().min(1),
   description: z.string().min(1),
+  category: RoleCategory.optional(),
   roles: z.array(TeamPresetRoleSchema).min(1),
 });
 
 export interface TeamPreset {
+  id?: string;
   name: string;
   description: string;
+  category?: RoleCategory;
   roles: Array<{ role: string; count: number }>;
 }
 
@@ -111,7 +115,7 @@ export function loadAllRoleTemplates(): AgentRole[] {
  */
 export function createAgentFromRole(
   role: AgentRole,
-  overrides?: { name?: string; model?: "claude-sonnet" | "claude-opus" },
+  overrides?: { name?: string; model?: string },
 ): AgentDefinition {
   const template = loadFullRoleTemplate(role.id);
 
@@ -122,6 +126,7 @@ export function createAgentFromRole(
       id: role.id,
       title: role.title,
       domain: role.domain,
+      category: role.category,
       responsibilities: role.responsibilities,
       systemPrompt: role.systemPrompt,
     },
@@ -153,5 +158,19 @@ export function loadTeamPreset(presetId: string): TeamPreset {
 export function loadAllTeamPresets(): TeamPreset[] {
   const teamsDir = join(getTemplatesDir(), "teams");
   const ids = listYamlFiles(teamsDir);
-  return ids.map((id) => loadTeamPreset(id));
+  return ids.map((id) => ({ ...loadTeamPreset(id), id }));
+}
+
+/**
+ * Load role templates filtered by category.
+ */
+export function loadRolesForCategory(category: RoleCategory): AgentRole[] {
+  return loadAllRoleTemplates().filter((r) => r.category === category);
+}
+
+/**
+ * Load team presets filtered by category.
+ */
+export function loadPresetsForCategory(category: RoleCategory): TeamPreset[] {
+  return loadAllTeamPresets().filter((p) => p.category === category);
 }

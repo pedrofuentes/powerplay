@@ -11,7 +11,7 @@ import {
 export class TeamBuilder {
   private name: string = "";
   private description: string = "";
-  private leader?: AgentDefinition;
+  private manager?: AgentDefinition;
   private members: TeamMember[] = [];
 
   setName(name: string): this {
@@ -24,8 +24,8 @@ export class TeamBuilder {
     return this;
   }
 
-  setLeader(agent: AgentDefinition): this {
-    this.leader = agent;
+  setManager(agent: AgentDefinition): this {
+    this.manager = agent;
     return this;
   }
 
@@ -34,8 +34,8 @@ export class TeamBuilder {
     if (duplicate) {
       throw new Error(`Member with agent id "${agent.id}" already exists in the team`);
     }
-    if (this.leader && this.leader.id === agent.id) {
-      throw new Error(`Agent "${agent.id}" is already the team leader`);
+    if (this.manager && this.manager.id === agent.id) {
+      throw new Error(`Agent "${agent.id}" is already the team manager`);
     }
     const member = TeamMemberSchema.parse({
       agent,
@@ -55,8 +55,8 @@ export class TeamBuilder {
   }
 
   build(): TeamConfig {
-    if (!this.leader) {
-      throw new Error("Team must have a leader");
+    if (!this.manager) {
+      throw new Error("Team must have a manager");
     }
     if (!this.name) {
       throw new Error("Team must have a name");
@@ -67,7 +67,7 @@ export class TeamBuilder {
       id: nanoid(),
       name: this.name,
       description: this.description,
-      leader: this.leader,
+      manager: this.manager,
       members: this.members,
       createdAt: now,
       updatedAt: now,
@@ -79,11 +79,11 @@ export class TeamBuilder {
   static fromAgents(
     name: string,
     description: string,
-    leader: AgentDefinition,
+    manager: AgentDefinition,
     members: AgentDefinition[],
   ): TeamConfig {
     const builder = new TeamBuilder();
-    builder.setName(name).setDescription(description).setLeader(leader);
+    builder.setName(name).setDescription(description).setManager(manager);
 
     for (const agent of members) {
       builder.addMember(agent);

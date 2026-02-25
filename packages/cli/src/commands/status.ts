@@ -1,8 +1,7 @@
 import { Command } from "commander";
 import {
   loadConfig,
-  loadTeamFile,
-  type SerializedTeamConfig,
+  getTeamStore,
 } from "../utils/config.js";
 import {
   header,
@@ -15,7 +14,7 @@ import {
   taskStatus as formatTaskStatus,
   progressBar,
 } from "../utils/output.js";
-import { TaskStore, type Task } from "@copilot-leader/core";
+import { TaskStore, type Task, type TeamConfig } from "@powerplay/core";
 
 // ── Status command ──────────────────────────────────────────────────────────
 
@@ -28,11 +27,11 @@ export function createStatusCommand(): Command {
         const teamName = config.defaultTeam;
 
         if (!teamName) {
-          warn("No active team. Run: leader team use <name>");
+          warn("No active team. Run: powerplay team use <name>");
           return;
         }
 
-        const team = loadTeamFile(teamName);
+        const team = getTeamStore().findByName(teamName);
         if (!team) {
           error(`Team "${teamName}" not found.`);
           return;
@@ -47,14 +46,13 @@ export function createStatusCommand(): Command {
 
 // ── Display helpers ─────────────────────────────────────────────────────────
 
-function displayStatus(team: SerializedTeamConfig): void {
+function displayStatus(team: TeamConfig): void {
   // Team overview
   header(`Team: ${team.name}`);
 
-  const leader = team.leader as Record<string, unknown>;
-  const memberCount = (team.members?.length ?? 0) + 1; // +1 for leader
+  const memberCount = team.members.length + 1; // +1 for manager
   info(`Agents: ${memberCount}`);
-  info(`Created: ${new Date(team.createdAt).toLocaleString()}`);
+  info(`Created: ${team.createdAt.toLocaleString()}`);
   console.log();
 
   // Agent table
@@ -62,25 +60,22 @@ function displayStatus(team: SerializedTeamConfig): void {
   const agentHeaders = ["Agent", "Role", "Status", "Current Task"];
   const agentRows: string[][] = [];
 
-  // Leader row
-  const leaderRole = leader["role"] as Record<string, unknown>;
+  // Manager row
   agentRows.push([
-    agentStatus(String(leader["name"] ?? "Leader"), "active"),
-    String(leaderRole?.["title"] ?? "Leader"),
+    agentStatus(team.manager.name, "active"),
+    team.manager.role.title,
     "active",
     "—",
   ]);
 
   // Member rows
-  for (const member of team.members ?? []) {
-    const agent = member["agent"] as Record<string, unknown>;
-    const role = agent?.["role"] as Record<string, unknown>;
-    const status = String(member["status"] ?? "idle");
-    const currentTask = (member["currentTask"] as string) ?? "—";
+  for (const member of team.members) {
+    const status = member.status;
+    const currentTask = member.currentTask ?? "—";
 
     agentRows.push([
-      agentStatus(String(agent?.["name"] ?? "Agent"), status, undefined),
-      String(role?.["title"] ?? "Unknown"),
+      agentStatus(member.agent.name, status, undefined),
+      member.agent.role.title,
       status,
       currentTask,
     ]);
@@ -100,7 +95,7 @@ function displayTaskStatus(): void {
   const tasks = taskStore.list();
 
   if (tasks.length === 0) {
-    dim("No active tasks. Run: leader plan <objective>");
+    dim("No active tasks. Run: powerplay plan <objective>");
     console.log();
     return;
   }

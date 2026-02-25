@@ -78,7 +78,7 @@ export default function TeamPage(): React.JSX.Element {
               fontFamily: "monospace",
             }}
           >
-            npx copilot-leader team create
+            npx powerplay team create
           </code>
         </div>
       </div>
@@ -92,7 +92,7 @@ export default function TeamPage(): React.JSX.Element {
       <h1 style={headingStyle}>{team.name}</h1>
       <p style={{ color: "#64748b", margin: "0 0 2rem" }}>{team.description}</p>
 
-      {/* Leader Card */}
+      {/* Manager Card */}
       <h3
         style={{
           fontSize: "1.1rem",
@@ -101,7 +101,7 @@ export default function TeamPage(): React.JSX.Element {
           margin: "0 0 1rem",
         }}
       >
-        Team Leader
+        Team Manager
       </h3>
       <div
         style={{
@@ -114,19 +114,19 @@ export default function TeamPage(): React.JSX.Element {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.5rem" }}>
               <h3 style={{ margin: 0, color: "#0f172a", fontSize: "1.1rem" }}>
-                {team.leader.name}
+                {team.manager.name}
               </h3>
               <StatusBadge status="active" variant="member" />
             </div>
             <p style={{ margin: "0 0 0.25rem", color: "#475569", fontSize: "0.9rem" }}>
-              {team.leader.role.title} &middot; {team.leader.role.domain}
+              {team.manager.role.title} &middot; {team.manager.role.domain}
             </p>
             <p style={{ margin: "0.5rem 0 0", color: "#64748b", fontSize: "0.8rem", lineHeight: 1.5 }}>
-              {team.leader.personality}
+              {team.manager.personality}
             </p>
           </div>
           <Link
-            href={`/agents/${team.leader.id}`}
+            href={`/agents/${team.manager.id}`}
             style={{
               ...linkStyle,
               fontSize: "0.8rem",
@@ -137,7 +137,7 @@ export default function TeamPage(): React.JSX.Element {
           </Link>
         </div>
         <div style={{ marginTop: "0.75rem", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-          {team.leader.skills.map((skill) => (
+          {team.manager.skills.map((skill) => (
             <span key={skill.name} style={skillBadgeStyle}>
               {skill.name}
               <StatusBadge status={skill.level} variant="skill" />

@@ -1,6 +1,7 @@
 id: architect
 title: "Senior Software Architect"
 domain: system-design
+category: engineering
 skills:
   - name: system-design
     level: principal

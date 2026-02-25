@@ -1,0 +1,152 @@
+#!/usr/bin/env node
+
+import { createWriteStream } from "node:fs";
+import {
+  Orchestrator,
+  TaskStore,
+  createProvider,
+  type TeamConfig,
+} from "@powerplay/core";
+import { loadConfig, getTeamStore, resolveProviderConfig } from "./utils/config.js";
+import { renderStream } from "./utils/stream-renderer.js";
+import { JobStore, type JobMetadata } from "./utils/jobs.js";
+
+// ── Worker entry point ──────────────────────────────────────────────────────
+
+async function main(): Promise<void> {
+  const jobId = process.env["POWERPLAY_JOB_ID"];
+  const command = process.env["POWERPLAY_JOB_COMMAND"];
+  const argsJson = process.env["POWERPLAY_JOB_ARGS"];
+  const logFile = process.env["POWERPLAY_JOB_LOG"];
+
+  if (!jobId || !command || !argsJson || !logFile) {
+    process.exit(1);
+  }
+
+  const args = JSON.parse(argsJson) as Record<string, unknown>;
+  const store = new JobStore();
+
+  // Open log file for streaming output
+  const logStream = createWriteStream(logFile, { flags: "a" });
+  const log = (msg: string) => logStream.write(msg + "\n");
+
+  try {
+    log(`[${new Date().toISOString()}] Starting job ${jobId}: ${command}`);
+    log(`Args: ${JSON.stringify(args)}`);
+    log("");
+
+    // Resolve provider and team
+    const providerConfig = resolveProviderConfig();
+    const teamName = (args.teamName as string) ?? loadConfig().defaultTeam;
+    if (!teamName) {
+      throw new Error("No team specified or configured");
+    }
+
+    const team = getTeamStore().findByName(teamName);
+    if (!team) {
+      throw new Error(`Team "${teamName}" not found`);
+    }
+
+    const provider = createProvider(providerConfig);
+    const taskStore = new TaskStore();
+    const orchestrator = new Orchestrator({
+      team,
+      provider,
+      taskStore,
+    });
+
+    // Execute the requested command
+    switch (command) {
+      case "plan": {
+        const objective = args.objective as string;
+        if (!objective) throw new Error("No objective specified for plan");
+        log(`Planning: ${objective}`);
+        log("");
+        await renderStream(orchestrator.streamPlan(objective), {
+          output: logStream,
+        });
+        const tasks = orchestrator.listAllTasks();
+        log("");
+        log(`Plan complete — ${tasks.length} task(s):`);
+        for (const task of tasks) {
+          log(`  - ${task.title} [${task.status}]`);
+        }
+        break;
+      }
+
+      case "run": {
+        const taskId = args.taskId as string | undefined;
+        if (taskId) {
+          log(`Running task: ${taskId}`);
+          log("");
+          await renderStream(orchestrator.streamRunTask(taskId), {
+            output: logStream,
+          });
+        } else {
+          log("Running all approved tasks...");
+          log("");
+          orchestrator.subscribe((event) => {
+            switch (event.type) {
+              case "task_started":
+                log(`[started] ${event.taskId}`);
+                break;
+              case "task_completed":
+                log(`[completed] ${event.taskId}`);
+                break;
+              case "task_failed":
+                log(`[failed] ${event.taskId}: ${event.error}`);
+                break;
+              case "execution_complete":
+                log("");
+                log(`Summary: ${event.summary}`);
+                break;
+            }
+          });
+          await orchestrator.execute();
+        }
+        break;
+      }
+
+      case "chat": {
+        const message = args.message as string;
+        if (!message) throw new Error("No message specified for chat");
+        log(`Chat message: ${message}`);
+        log("");
+        await renderStream(orchestrator.streamChatWithManager(message), {
+          output: logStream,
+        });
+        break;
+      }
+
+      default:
+        throw new Error(`Unknown command: ${command}`);
+    }
+
+    // Mark job as completed
+    log("");
+    log(`[${new Date().toISOString()}] Job ${jobId} completed.`);
+
+    const job = store.get(jobId);
+    if (job) {
+      job.status = "completed";
+      job.completedAt = new Date().toISOString();
+      store.save(job);
+    }
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    log("");
+    log(`[${new Date().toISOString()}] Job ${jobId} failed: ${errorMsg}`);
+
+    const job = store.get(jobId);
+    if (job) {
+      job.status = "failed";
+      job.completedAt = new Date().toISOString();
+      job.error = errorMsg;
+      store.save(job);
+    }
+  } finally {
+    logStream.end();
+  }
+}
+
+main().catch(() => process.exit(1));

@@ -35,7 +35,7 @@ function makeTeam(overrides: Partial<TeamConfig> = {}): TeamConfig {
     id: overrides.id ?? "team-1",
     name: overrides.name ?? "Test Team",
     description: overrides.description ?? "A test team",
-    leader: overrides.leader ?? makeAgent({ id: "leader-1", name: "Leader" }),
+    manager: overrides.manager ?? makeAgent({ id: "manager-1", name: "Manager" }),
     members: overrides.members ?? [
       {
         agent: makeAgent({ id: "member-1", name: "Member 1" }),
@@ -74,8 +74,8 @@ describe("TeamStore", () => {
     expect(loaded.id).toBe("team-1");
     expect(loaded.name).toBe("Alpha");
     expect(loaded.description).toBe(team.description);
-    expect(loaded.leader.id).toBe(team.leader.id);
-    expect(loaded.leader.name).toBe(team.leader.name);
+    expect(loaded.manager.id).toBe(team.manager.id);
+    expect(loaded.manager.name).toBe(team.manager.name);
     expect(loaded.members).toHaveLength(1);
     expect(loaded.members[0]!.agent.id).toBe("member-1");
     expect(loaded.members[0]!.status).toBe("idle");
@@ -185,7 +185,7 @@ describe("TeamStore", () => {
 
   it("should preserve deeply nested agent definitions", () => {
     const store = new TeamStore(tmpDir);
-    const leader = makeAgent({
+    const mgr = makeAgent({
       id: "lead",
       name: "Lead Agent",
       skills: [
@@ -200,7 +200,7 @@ describe("TeamStore", () => {
     });
     const team = makeTeam({
       id: "complex",
-      leader,
+      manager: mgr,
       members: [
         {
           agent: makeAgent({ id: "m1" }),
@@ -214,8 +214,8 @@ describe("TeamStore", () => {
     store.save(team);
     const loaded = store.get("complex")!;
 
-    expect(loaded.leader.skills).toHaveLength(2);
-    expect(loaded.leader.tools).toEqual(["read", "write", "bash", "search"]);
+    expect(loaded.manager.skills).toHaveLength(2);
+    expect(loaded.manager.tools).toEqual(["read", "write", "bash", "search"]);
     expect(loaded.members).toHaveLength(2);
     expect(loaded.members[0]!.status).toBe("active");
     expect(loaded.members[0]!.currentTask).toBe("task-1");

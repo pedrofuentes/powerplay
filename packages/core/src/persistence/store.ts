@@ -9,7 +9,7 @@ import {
 import { join } from "node:path";
 import { homedir } from "node:os";
 
-const DEFAULT_DATA_DIR = join(homedir(), ".copilot-leader", "data");
+const DEFAULT_DATA_DIR = join(homedir(), ".powerplay", "data");
 
 export class JsonStore<T extends { id: string }> {
   private dir: string;

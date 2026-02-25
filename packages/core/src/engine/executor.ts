@@ -1,6 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { nanoid } from "nanoid";
-import type { AgentDefinition, AgentModel } from "../agents/types.js";
+import type { AgentDefinition } from "../agents/types.js";
 import type {
   AgentExecutorOptions,
   AgentRunResult,
@@ -9,31 +8,74 @@ import type {
   StreamEvent,
   ToolDefinition,
 } from "./types.js";
+import type { AIProvider } from "./providers/types.js";
+import type { ModelInfo } from "./providers/types.js";
+import type { SessionStore } from "../persistence/sessions.js";
+import type { PersistedSession } from "../persistence/sessions.js";
+import { AnthropicProvider } from "./providers/anthropic.js";
+import { MemoryManager, SUMMARY_MARKER } from "./memory.js";
 
-// ── Model Mapping ───────────────────────────────────────────────────────────
+// ── Model Metadata (backward-compatible export) ────────────────────────────
 
-const MODEL_MAP: Record<AgentModel, string> = {
-  "claude-sonnet": "claude-sonnet-4-20250514",
-  "claude-opus": "claude-opus-4-20250514",
-};
+export type { ModelInfo };
+
+export const SUPPORTED_MODELS: ModelInfo[] = AnthropicProvider.MODEL_CATALOG;
 
 // ── AgentExecutor ───────────────────────────────────────────────────────────
 
 export class AgentExecutor {
-  private client: Anthropic;
+  private provider: AIProvider;
   private sessions: Map<string, AgentSession> = new Map();
-  private defaultModel: AgentModel;
+  private defaultModel: string;
   private maxTokens: number;
+  private memoryManager: MemoryManager;
+  private sessionStore?: SessionStore;
+  private teamId?: string;
 
   constructor(options: AgentExecutorOptions) {
-    this.client = new Anthropic({ apiKey: options.apiKey });
+    if (options.provider) {
+      this.provider = options.provider;
+    } else if (options.apiKey) {
+      this.provider = new AnthropicProvider({ apiKey: options.apiKey });
+    } else {
+      throw new Error(
+        "Either 'provider' or 'apiKey' must be specified in AgentExecutorOptions",
+      );
+    }
     this.defaultModel = options.defaultModel ?? "claude-sonnet";
     this.maxTokens = options.maxTokens ?? 4096;
+    this.memoryManager = new MemoryManager(options.memoryOptions);
+    this.sessionStore = options.sessionStore;
+    this.teamId = options.teamId;
   }
 
   // ── Session Management ──────────────────────────────────────────────────
 
   createSession(agent: AgentDefinition): AgentSession {
+    // Check for resumable persisted session
+    if (this.sessionStore && this.teamId) {
+      const persisted = this.findResumableSession(agent.id);
+      if (persisted) {
+        const session: AgentSession = {
+          id: persisted.id,
+          agentId: agent.id,
+          agentDefinition: agent,
+          history: persisted.messages,
+          createdAt: persisted.createdAt,
+          updatedAt: persisted.updatedAt,
+        };
+        this.sessions.set(session.id, session);
+
+        if (persisted.totalTokensEstimate) {
+          this.memoryManager.updateActualUsage(persisted.totalTokensEstimate);
+        }
+
+        // Mark as active
+        this.sessionStore.save({ ...persisted, status: "active" });
+        return session;
+      }
+    }
+
     const now = new Date();
     const session: AgentSession = {
       id: nanoid(),
@@ -65,6 +107,74 @@ export class AgentExecutor {
 
   endSession(sessionId: string): boolean {
     return this.sessions.delete(sessionId);
+  }
+
+  getMemoryManager(): MemoryManager {
+    return this.memoryManager;
+  }
+
+  // ── Session Persistence ────────────────────────────────────────────────
+
+  private findResumableSession(agentId: string): PersistedSession | null {
+    if (!this.sessionStore || !this.teamId) return null;
+    const sessions = this.sessionStore.listByAgent(agentId);
+    return (
+      sessions.find(
+        (s) =>
+          s.teamId === this.teamId &&
+          (s.status === "active" || s.status === "paused"),
+      ) ?? null
+    );
+  }
+
+  private persistSession(session: AgentSession): void {
+    if (!this.sessionStore || !this.teamId) return;
+    const persisted: PersistedSession = {
+      id: session.id,
+      agentId: session.agentId,
+      teamId: this.teamId,
+      messages: session.history,
+      summary: this.extractSummary(session.history),
+      totalTokensEstimate: this.memoryManager.getLastKnownInputTokens(),
+      status: "active",
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    };
+    this.sessionStore.save(persisted);
+  }
+
+  private extractSummary(
+    history: ConversationMessage[],
+  ): string | undefined {
+    if (
+      history.length > 0 &&
+      history[0].content.startsWith(SUMMARY_MARKER)
+    ) {
+      return history[0].content;
+    }
+    return undefined;
+  }
+
+  /**
+   * Marks all active sessions as "paused" in the store.
+   * Call on CLI shutdown to enable resume on next invocation.
+   */
+  pauseAllSessions(): void {
+    if (!this.sessionStore || !this.teamId) return;
+    for (const session of this.sessions.values()) {
+      const persisted: PersistedSession = {
+        id: session.id,
+        agentId: session.agentId,
+        teamId: this.teamId,
+        messages: session.history,
+        summary: this.extractSummary(session.history),
+        totalTokensEstimate: this.memoryManager.getLastKnownInputTokens(),
+        status: "paused",
+        createdAt: session.createdAt,
+        updatedAt: new Date(),
+      };
+      this.sessionStore.save(persisted);
+    }
   }
 
   // ── System Prompt ───────────────────────────────────────────────────────
@@ -100,12 +210,18 @@ export class AgentExecutor {
 
   // ── Model Mapping ─────────────────────────────────────────────────────
 
-  mapModelId(model: AgentModel): string {
-    const mapped = MODEL_MAP[model];
-    if (!mapped) {
-      throw new Error(`Unknown model: ${model}`);
-    }
-    return mapped;
+  mapModelId(model: string): string {
+    // Look up the friendly alias in the provider's model catalog
+    const found = this.provider.models.find((m) => m.id === model);
+    if (found) return found.apiId;
+
+    // Allow raw API model IDs to pass through (e.g. "claude-sonnet-4-20250514")
+    if (model.includes("-") && model.length > 15) return model;
+
+    throw new Error(
+      `Unknown model "${model}" for provider "${this.provider.name}". ` +
+        `Available: ${this.provider.models.map((m) => m.id).join(", ")}`,
+    );
   }
 
   // ── Run (non-streaming) ───────────────────────────────────────────────
@@ -125,60 +241,46 @@ export class AgentExecutor {
     const systemPrompt = this.buildSystemPrompt(agent);
     const model = this.mapModelId(agent.model ?? this.defaultModel);
 
+    // Memory compression: check and compress if needed
+    await this.memoryManager.maybeCompress(
+      session.history,
+      systemPrompt,
+      agent.model ?? this.defaultModel,
+      this.provider,
+      this.maxTokens,
+    );
+
     const messages = session.history.map((m) => ({
       role: m.role as "user" | "assistant",
       content: m.content,
     }));
 
-    // Build API params
-    const params: Anthropic.MessageCreateParams = {
+    const result = await this.provider.chat({
       model,
-      max_tokens: this.maxTokens,
+      maxTokens: this.maxTokens,
       system: systemPrompt,
       messages,
-    };
+      tools,
+    });
 
-    if (tools && tools.length > 0) {
-      params.tools = tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        input_schema: t.input_schema as Anthropic.Tool.InputSchema,
-      }));
-    }
-
-    const response = await this.client.messages.create(params);
-
-    // Extract text and tool calls from content blocks
-    let responseText = "";
-    const toolCalls: AgentRunResult["toolCalls"] = [];
-
-    for (const block of response.content) {
-      if (block.type === "text") {
-        responseText += block.text;
-      } else if (block.type === "tool_use") {
-        toolCalls.push({
-          id: block.id,
-          name: block.name,
-          input: block.input as Record<string, unknown>,
-        });
-      }
-    }
+    // Update hybrid token tracking
+    this.memoryManager.updateActualUsage(result.usage.inputTokens);
 
     // Add assistant response to history
-    if (responseText) {
-      session.history.push({ role: "assistant", content: responseText });
+    if (result.text) {
+      session.history.push({ role: "assistant", content: result.text });
       session.updatedAt = new Date();
     }
 
+    // Persist session
+    this.persistSession(session);
+
     return {
       sessionId,
-      response: responseText,
-      toolCalls,
-      stopReason: response.stop_reason ?? "end_turn",
-      usage: {
-        inputTokens: response.usage.input_tokens,
-        outputTokens: response.usage.output_tokens,
-      },
+      response: result.text,
+      toolCalls: result.toolCalls,
+      stopReason: result.stopReason,
+      usage: result.usage,
     };
   }
 
@@ -199,55 +301,36 @@ export class AgentExecutor {
     const systemPrompt = this.buildSystemPrompt(agent);
     const model = this.mapModelId(agent.model ?? this.defaultModel);
 
+    // Memory compression: check and compress if needed
+    await this.memoryManager.maybeCompress(
+      session.history,
+      systemPrompt,
+      agent.model ?? this.defaultModel,
+      this.provider,
+      this.maxTokens,
+    );
+
     const messages = session.history.map((m) => ({
       role: m.role as "user" | "assistant",
       content: m.content,
     }));
 
-    const params: Anthropic.MessageCreateParams = {
-      model,
-      max_tokens: this.maxTokens,
-      system: systemPrompt,
-      messages,
-      stream: true,
-    };
-
-    if (tools && tools.length > 0) {
-      params.tools = tools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        input_schema: t.input_schema as Anthropic.Tool.InputSchema,
-      }));
-    }
-
     let fullText = "";
 
     try {
-      const stream = this.client.messages.stream(params);
+      const eventStream = this.provider.stream({
+        model,
+        maxTokens: this.maxTokens,
+        system: systemPrompt,
+        messages,
+        tools,
+      });
 
-      for await (const event of stream) {
-        if (event.type === "message_start") {
-          yield { type: "message_start", messageId: event.message.id };
-        } else if (event.type === "content_block_start") {
-          yield { type: "content_block_start", index: event.index };
-          if (event.content_block.type === "tool_use") {
-            yield {
-              type: "tool_use",
-              id: event.content_block.id,
-              name: event.content_block.name,
-              input: {},
-            };
-          }
-        } else if (event.type === "content_block_delta") {
-          if (event.delta.type === "text_delta") {
-            fullText += event.delta.text;
-            yield { type: "text_delta", text: event.delta.text };
-          }
-        } else if (event.type === "content_block_stop") {
-          yield { type: "content_block_stop", index: event.index };
-        } else if (event.type === "message_stop") {
-          yield { type: "message_stop" };
+      for await (const event of eventStream) {
+        if (event.type === "text_delta") {
+          fullText += event.text;
         }
+        yield event;
       }
 
       // Add accumulated text to history
@@ -255,6 +338,9 @@ export class AgentExecutor {
         session.history.push({ role: "assistant", content: fullText });
         session.updatedAt = new Date();
       }
+
+      // Persist session
+      this.persistSession(session);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       yield { type: "error", error: message };

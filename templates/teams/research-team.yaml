@@ -1,0 +1,10 @@
+name: "Research Team"
+description: "A focused research team for analysis and investigation projects. A lead researcher guides the methodology while analysts handle data collection and analysis."
+category: research
+roles:
+  - role: manager
+    count: 1
+  - role: research-lead
+    count: 1
+  - role: analyst
+    count: 2

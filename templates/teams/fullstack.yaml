@@ -1,0 +1,20 @@
+name: "Full Stack Team"
+description: "A comprehensive product team combining engineering, design, and product management. Covers the full spectrum from architecture and code to UX design and product strategy."
+category: engineering
+roles:
+  - role: manager
+    count: 1
+  - role: product-manager
+    count: 1
+  - role: architect
+    count: 1
+  - role: developer
+    count: 2
+  - role: frontend
+    count: 1
+  - role: ux-designer
+    count: 1
+  - role: graphic-designer
+    count: 1
+  - role: tester
+    count: 1

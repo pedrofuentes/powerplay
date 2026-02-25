@@ -1,0 +1,61 @@
+import type { StreamEvent, ToolDefinition } from "../types.js";
+
+// ── Model metadata ─────────────────────────────────────────────────────────
+
+export interface ModelInfo {
+  id: string;
+  apiId: string;
+  description: string;
+  contextWindow: number;
+}
+
+// ── Provider-neutral chat request ───────────────────────────────────────────
+
+export interface ProviderChatParams {
+  model: string;
+  maxTokens: number;
+  system: string;
+  messages: Array<{ role: "user" | "assistant"; content: string }>;
+  tools?: ToolDefinition[];
+}
+
+// ── Provider-neutral chat result ────────────────────────────────────────────
+
+export interface ProviderChatResult {
+  id: string;
+  text: string;
+  toolCalls: Array<{
+    id: string;
+    name: string;
+    input: Record<string, unknown>;
+  }>;
+  stopReason: string;
+  usage: {
+    inputTokens: number;
+    outputTokens: number;
+  };
+}
+
+// ── AI Provider interface ───────────────────────────────────────────────────
+
+export interface AIProvider {
+  readonly name: string;
+  readonly models: ModelInfo[];
+  chat(params: ProviderChatParams): Promise<ProviderChatResult>;
+  stream(params: ProviderChatParams): AsyncGenerator<StreamEvent>;
+}
+
+// ── Provider configuration union ────────────────────────────────────────────
+
+export type ProviderConfig =
+  | { type: "anthropic"; apiKey: string }
+  | {
+      type: "cloudflare-gateway";
+      apiKey?: string;
+      accountId: string;
+      gatewayId: string;
+      cfApiToken?: string;
+      cfUpstream?: string;
+      cfUpstreamApiKey?: string;
+    }
+  | { type: "github-models"; token: string };

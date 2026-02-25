@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { TaskBoard } from "../../src/tasks/board.js";
 import { MessageBus } from "../../src/messages/bus.js";
-import { LeaderAgent } from "../../src/engine/leader.js";
+import { ManagerAgent } from "../../src/engine/manager.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
-import type { ExecutionContext, AgentRunResult } from "../../src/engine/types.js";
+import type { ExecutionContext, AgentRunResult, StreamEvent } from "../../src/engine/types.js";
 import type { AgentExecutor } from "../../src/engine/executor.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -19,7 +19,7 @@ function makeLeaderDef(
       title: "Team Leader",
       domain: "management",
       responsibilities: ["coordinate team", "decompose objectives"],
-      systemPrompt: "You are a team leader. Coordinate your team effectively.",
+      systemPrompt: "You are a team manager. Coordinate your team effectively.",
     },
     skills: [
       {
@@ -87,7 +87,7 @@ function createMockExecutor(): AgentExecutor {
     listSessions: vi.fn().mockReturnValue([]),
     endSession: vi.fn(),
     buildSystemPrompt: vi.fn().mockReturnValue("system prompt"),
-    mapModelId: vi.fn().mockReturnValue("claude-sonnet-4-20250514"),
+    mapModelId: vi.fn().mockReturnValue("claude-sonnet-4-6"),
     run: vi.fn().mockResolvedValue(makeRunResult()),
     stream: vi.fn(),
   } as unknown as AgentExecutor;
@@ -95,12 +95,12 @@ function createMockExecutor(): AgentExecutor {
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
-describe("LeaderAgent", () => {
+describe("ManagerAgent", () => {
   let taskBoard: TaskBoard;
   let messageBus: MessageBus;
   let context: ExecutionContext;
   let mockExecutor: AgentExecutor;
-  let leader: LeaderAgent;
+  let mgr: ManagerAgent;
 
   beforeEach(() => {
     taskBoard = new TaskBoard();
@@ -115,19 +115,19 @@ describe("LeaderAgent", () => {
       ],
     };
     mockExecutor = createMockExecutor();
-    leader = new LeaderAgent(makeLeaderDef(), context, mockExecutor);
+    mgr = new ManagerAgent(makeLeaderDef(), context, mockExecutor);
   });
 
-  // ── getLeaderTools ────────────────────────────────────────────────────
+  // ── getManagerTools ────────────────────────────────────────────────────
 
-  describe("getLeaderTools", () => {
-    it("returns all 6 leader tools", () => {
-      const tools = leader.getLeaderTools();
+  describe("getManagerTools", () => {
+    it("returns all 6 manager tools", () => {
+      const tools = mgr.getManagerTools();
       expect(tools).toHaveLength(6);
     });
 
     it("includes create_task tool", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       const createTask = tools.find((t) => t.name === "create_task");
       expect(createTask).toBeDefined();
       expect(createTask!.description).toContain("Create a new task");
@@ -136,7 +136,7 @@ describe("LeaderAgent", () => {
     });
 
     it("includes assign_task tool", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       const assignTask = tools.find((t) => t.name === "assign_task");
       expect(assignTask).toBeDefined();
       expect(assignTask!.input_schema.required).toContain("taskId");
@@ -144,13 +144,13 @@ describe("LeaderAgent", () => {
     });
 
     it("includes check_status tool", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       const checkStatus = tools.find((t) => t.name === "check_status");
       expect(checkStatus).toBeDefined();
     });
 
     it("includes send_message tool", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       const sendMessage = tools.find((t) => t.name === "send_message");
       expect(sendMessage).toBeDefined();
       expect(sendMessage!.input_schema.required).toContain("to");
@@ -158,7 +158,7 @@ describe("LeaderAgent", () => {
     });
 
     it("includes request_approval tool", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       const requestApproval = tools.find(
         (t) => t.name === "request_approval",
       );
@@ -168,7 +168,7 @@ describe("LeaderAgent", () => {
     });
 
     it("includes mark_complete tool", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       const markComplete = tools.find((t) => t.name === "mark_complete");
       expect(markComplete).toBeDefined();
       expect(markComplete!.input_schema.required).toContain("taskId");
@@ -176,7 +176,7 @@ describe("LeaderAgent", () => {
     });
 
     it("all tools have valid input_schema with type object", () => {
-      const tools = leader.getLeaderTools();
+      const tools = mgr.getManagerTools();
       for (const tool of tools) {
         expect(tool.input_schema.type).toBe("object");
         expect(tool.input_schema.properties).toBeDefined();
@@ -188,7 +188,7 @@ describe("LeaderAgent", () => {
 
   describe("handleToolCall", () => {
     it("create_task creates a task on the board", async () => {
-      const result = await leader.handleToolCall("create_task", {
+      const result = await mgr.handleToolCall("create_task", {
         title: "Build login page",
         description: "Create a login page with email/password",
         priority: "high",
@@ -209,7 +209,7 @@ describe("LeaderAgent", () => {
         createdBy: "leader-1",
       });
 
-      const result = await leader.handleToolCall("create_task", {
+      const result = await mgr.handleToolCall("create_task", {
         title: "Second",
         description: "Depends on first",
         dependencies: [first.id],
@@ -228,7 +228,7 @@ describe("LeaderAgent", () => {
         createdBy: "leader-1",
       });
 
-      const result = await leader.handleToolCall("assign_task", {
+      const result = await mgr.handleToolCall("assign_task", {
         taskId: task.id,
         agentId: "dev-1",
       });
@@ -243,7 +243,7 @@ describe("LeaderAgent", () => {
 
     it("assign_task throws for non-existent task", async () => {
       await expect(
-        leader.handleToolCall("assign_task", {
+        mgr.handleToolCall("assign_task", {
           taskId: "nonexistent",
           agentId: "dev-1",
         }),
@@ -257,7 +257,7 @@ describe("LeaderAgent", () => {
         createdBy: "leader-1",
       });
 
-      const result = await leader.handleToolCall("check_status", {
+      const result = await mgr.handleToolCall("check_status", {
         taskId: task.id,
       });
 
@@ -280,7 +280,7 @@ describe("LeaderAgent", () => {
         createdBy: "leader-1",
       });
 
-      const result = await leader.handleToolCall("check_status", {});
+      const result = await mgr.handleToolCall("check_status", {});
 
       const parsed = JSON.parse(result);
       expect(parsed.success).toBe(true);
@@ -288,7 +288,7 @@ describe("LeaderAgent", () => {
     });
 
     it("check_status returns error for non-existent task", async () => {
-      const result = await leader.handleToolCall("check_status", {
+      const result = await mgr.handleToolCall("check_status", {
         taskId: "no-such-task",
       });
 
@@ -298,7 +298,7 @@ describe("LeaderAgent", () => {
     });
 
     it("send_message publishes to message bus", async () => {
-      const result = await leader.handleToolCall("send_message", {
+      const result = await mgr.handleToolCall("send_message", {
         to: "dev-1",
         content: "Please start your task",
         type: "delegation",
@@ -311,7 +311,7 @@ describe("LeaderAgent", () => {
     });
 
     it("send_message defaults type to chat", async () => {
-      await leader.handleToolCall("send_message", {
+      await mgr.handleToolCall("send_message", {
         to: "dev-1",
         content: "Hello there",
       });
@@ -328,7 +328,7 @@ describe("LeaderAgent", () => {
         createdBy: "leader-1",
       });
 
-      const result = await leader.handleToolCall("request_approval", {
+      const result = await mgr.handleToolCall("request_approval", {
         summary: "Plan to build login system",
         taskIds: [task.id],
       });
@@ -351,7 +351,7 @@ describe("LeaderAgent", () => {
         status: "in_progress",
       });
 
-      const result = await leader.handleToolCall("mark_complete", {
+      const result = await mgr.handleToolCall("mark_complete", {
         taskId: task.id,
         result: "Successfully completed the work",
       });
@@ -373,7 +373,7 @@ describe("LeaderAgent", () => {
         status: "review",
       });
 
-      const result = await leader.handleToolCall("mark_complete", {
+      const result = await mgr.handleToolCall("mark_complete", {
         taskId: task.id,
         result: "Review passed",
       });
@@ -390,7 +390,7 @@ describe("LeaderAgent", () => {
         createdBy: "leader-1",
       });
 
-      const result = await leader.handleToolCall("mark_complete", {
+      const result = await mgr.handleToolCall("mark_complete", {
         taskId: task.id,
         result: "Cant complete this",
       });
@@ -401,7 +401,7 @@ describe("LeaderAgent", () => {
     });
 
     it("returns error for unknown tool", async () => {
-      const result = await leader.handleToolCall("unknown_tool", {});
+      const result = await mgr.handleToolCall("unknown_tool", {});
       const parsed = JSON.parse(result);
       expect(parsed.success).toBe(false);
       expect(parsed.error).toContain("Unknown tool");
@@ -411,9 +411,9 @@ describe("LeaderAgent", () => {
   // ── decompose ─────────────────────────────────────────────────────────
 
   describe("decompose", () => {
-    it("creates tasks from leader tool calls", async () => {
+    it("creates tasks from manager tool calls", async () => {
       const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
-      // First call: leader returns tool calls to create tasks
+      // First call: manager returns tool calls to create tasks
       mockRun.mockResolvedValueOnce(
         makeRunResult({
           toolCalls: [
@@ -438,7 +438,7 @@ describe("LeaderAgent", () => {
           ],
         }),
       );
-      // Second call: leader confirms done (no more tool calls)
+      // Second call: manager confirms done (no more tool calls)
       mockRun.mockResolvedValueOnce(
         makeRunResult({
           response: "I have created 2 tasks.",
@@ -448,7 +448,7 @@ describe("LeaderAgent", () => {
 
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      const tasks = await leader.decompose("Build a web application");
+      const tasks = await mgr.decompose("Build a web application");
 
       expect(tasks).toHaveLength(2);
       expect(tasks[0].title).toBe("Setup project");
@@ -461,13 +461,28 @@ describe("LeaderAgent", () => {
       mockRun.mockResolvedValueOnce(makeRunResult({ toolCalls: [] }));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      await leader.decompose("Build something");
+      await mgr.decompose("Build something");
 
       expect(mockRun).toHaveBeenCalledOnce();
       const callArgs = mockRun.mock.calls[0];
       expect(callArgs[0]).toBe("session-1"); // sessionId
       expect(callArgs[1]).toContain("Build something"); // prompt includes objective
-      expect(callArgs[2]).toHaveLength(6); // all leader tools
+      expect(callArgs[2]).toHaveLength(6); // all manager tools
+    });
+
+    it("includes team member context in the prompt", async () => {
+      const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
+      mockRun.mockResolvedValueOnce(makeRunResult({ toolCalls: [] }));
+      (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
+
+      await mgr.decompose("Build something");
+
+      const prompt = mockRun.mock.calls[0][1] as string;
+      expect(prompt).toContain("dev-1");
+      expect(prompt).toContain("Frontend Dev");
+      expect(prompt).toContain("dev-2");
+      expect(prompt).toContain("Backend Dev");
+      expect(prompt).toContain("typescript");
     });
 
     it("creates a session if none exists", async () => {
@@ -475,7 +490,7 @@ describe("LeaderAgent", () => {
       mockRun.mockResolvedValueOnce(makeRunResult({ toolCalls: [] }));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      await leader.decompose("Test");
+      await mgr.decompose("Test");
 
       expect(mockExecutor.createSession).toHaveBeenCalledOnce();
     });
@@ -494,7 +509,7 @@ describe("LeaderAgent", () => {
       );
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      const result = await leader.chat("How is the project going?");
+      const result = await mgr.chat("How is the project going?");
 
       expect(result).toBe("The project is going well.");
     });
@@ -521,7 +536,7 @@ describe("LeaderAgent", () => {
       );
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      const result = await leader.chat("Check task status");
+      const result = await mgr.chat("Check task status");
       expect(result).toBe("Here is the status.");
     });
   });
@@ -535,7 +550,7 @@ describe("LeaderAgent", () => {
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
       await expect(
-        leader.decompose("Build something"),
+        mgr.decompose("Build something"),
       ).rejects.toThrow("API error");
     });
 
@@ -544,9 +559,139 @@ describe("LeaderAgent", () => {
       mockRun.mockRejectedValueOnce(new Error("Network error"));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      await expect(leader.chat("Hello")).rejects.toThrow(
+      await expect(mgr.chat("Hello")).rejects.toThrow(
         "Network error",
       );
+    });
+  });
+
+  // ── streamChat ───────────────────────────────────────────────────────
+
+  describe("streamChat", () => {
+    it("yields text_delta and tool_use events from executor.stream", async () => {
+      const events: StreamEvent[] = [
+        { type: "message_start", messageId: "msg-1" },
+        { type: "text_delta", text: "Hello " },
+        { type: "text_delta", text: "world" },
+        { type: "message_stop" },
+      ];
+
+      const mockStream = vi.fn(async function* () {
+        for (const event of events) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      const collected: StreamEvent[] = [];
+      for await (const event of mgr.streamChat("Hello")) {
+        collected.push(event);
+      }
+
+      expect(collected).toHaveLength(4);
+      expect(collected[1]).toEqual({ type: "text_delta", text: "Hello " });
+      expect(collected[2]).toEqual({ type: "text_delta", text: "world" });
+    });
+
+    it("handles tool calls after stream completes", async () => {
+      const task = taskBoard.createTask({
+        title: "Existing task",
+        description: "Already exists",
+        createdBy: "leader-1",
+      });
+
+      const events: StreamEvent[] = [
+        { type: "text_delta", text: "Checking status..." },
+        {
+          type: "tool_use",
+          id: "tc-1",
+          name: "check_status",
+          input: { taskId: task.id },
+        },
+        { type: "message_stop" },
+      ];
+
+      const mockStream = vi.fn(async function* () {
+        for (const event of events) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      const collected: StreamEvent[] = [];
+      for await (const event of mgr.streamChat("Check status")) {
+        collected.push(event);
+      }
+
+      // Should have yielded the tool_use event inline
+      const toolEvent = collected.find((e) => e.type === "tool_use");
+      expect(toolEvent).toBeDefined();
+    });
+  });
+
+  // ── streamDecompose ──────────────────────────────────────────────────
+
+  describe("streamDecompose", () => {
+    it("yields events and creates tasks via tool calls", async () => {
+      const events1: StreamEvent[] = [
+        { type: "text_delta", text: "Creating tasks..." },
+        {
+          type: "tool_use",
+          id: "tc-1",
+          name: "create_task",
+          input: {
+            title: "Setup project",
+            description: "Initialize the project structure",
+            priority: "high",
+          },
+        },
+        { type: "message_stop" },
+      ];
+      const events2: StreamEvent[] = [
+        { type: "text_delta", text: "Done." },
+        { type: "message_stop" },
+      ];
+
+      let callCount = 0;
+      const mockStream = vi.fn(async function* () {
+        const evts = callCount === 0 ? events1 : events2;
+        callCount++;
+        for (const event of evts) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      const collected: StreamEvent[] = [];
+      for await (const event of mgr.streamDecompose("Build app")) {
+        collected.push(event);
+      }
+
+      // Should have yielded events from both rounds
+      expect(collected.length).toBeGreaterThanOrEqual(4);
+
+      // Task should be created on the board
+      expect(taskBoard.size).toBe(1);
+      const tasks = taskBoard.listTasks();
+      expect(tasks[0].title).toBe("Setup project");
+    });
+
+    it("includes team member context in the prompt", async () => {
+      const events: StreamEvent[] = [
+        { type: "text_delta", text: "Planning..." },
+        { type: "message_stop" },
+      ];
+
+      const mockStream = vi.fn(async function* () {
+        for (const event of events) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      const collected: StreamEvent[] = [];
+      for await (const event of mgr.streamDecompose("Build app")) {
+        collected.push(event);
+      }
+
+      const prompt = mockStream.mock.calls[0][1] as string;
+      expect(prompt).toContain("dev-1");
+      expect(prompt).toContain("Frontend Dev");
+      expect(prompt).toContain("dev-2");
+      expect(prompt).toContain("Backend Dev");
+      expect(prompt).toContain("typescript");
     });
   });
 });

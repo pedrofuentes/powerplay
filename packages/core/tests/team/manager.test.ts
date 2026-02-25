@@ -27,7 +27,7 @@ function makeTeamInput(overrides: Partial<CreateTeamInput> = {}): CreateTeamInpu
   return {
     name: "Test Team",
     description: "A test team",
-    leader: makeAgent({ id: "leader-1", name: "Leader" }),
+    manager: makeAgent({ id: "leader-1", name: "Leader" }),
     members: [
       {
         agent: makeAgent({ id: "dev-1", name: "Dev 1" }),
@@ -142,12 +142,12 @@ describe("TeamManager", () => {
       );
     });
 
-    it("throws when adding a member whose id matches the leader", () => {
+    it("throws when adding a member whose id matches the manager", () => {
       const team = manager.createTeam(makeTeamInput());
       const dupLeader = makeAgent({ id: "leader-1", name: "Dup Leader" });
 
       expect(() => manager.addMember(team.id, dupLeader)).toThrow(
-        'Agent "leader-1" is already the team leader',
+        'Agent "leader-1" is already the team manager',
       );
     });
 
@@ -298,7 +298,7 @@ describe("TeamManager", () => {
 
       expect(updated.name).toBe("Renamed Team");
       expect(updated.description).toBe(team.description);
-      expect(updated.leader).toEqual(team.leader);
+      expect(updated.manager).toEqual(team.manager);
       expect(updated.members).toEqual(team.members);
     });
 
@@ -308,7 +308,7 @@ describe("TeamManager", () => {
 
       expect(updated.description).toBe("New desc");
       expect(updated.name).toBe(team.name);
-      expect(updated.leader).toEqual(team.leader);
+      expect(updated.manager).toEqual(team.manager);
     });
 
     it("allows multiple teams with different names", () => {
