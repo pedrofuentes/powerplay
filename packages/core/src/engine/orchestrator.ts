@@ -53,8 +53,9 @@ export interface OrchestratorOptions {
 
 export class Orchestrator {
   private team: TeamConfig;
-  private executor: AgentExecutor;
-  private manager: ManagerAgent;
+  private _executor?: AgentExecutor;
+  private _manager?: ManagerAgent;
+  private _executorOptions?: AgentExecutorOptions;
   private taskBoard: TaskBoard;
   private messageBus: MessageBus;
   private context: ExecutionContext;
@@ -94,20 +95,23 @@ export class Orchestrator {
     this.taskBoard = new TaskBoard();
     this.messageBus = new MessageBus();
 
-    // Build executor options with session persistence and memory management
-    const executorOptions: AgentExecutorOptions = resolvedProvider
-      ? { provider: resolvedProvider }
-      : { apiKey: resolvedApiKey };
+    // Build executor options - only if provider or apiKey is provided
+    // This allows read-only operations (like getAgentStatuses) without a provider
+    if (resolvedProvider || resolvedApiKey) {
+      const executorOptions: AgentExecutorOptions = resolvedProvider
+        ? { provider: resolvedProvider }
+        : { apiKey: resolvedApiKey };
 
-    if (sessionStore) {
-      executorOptions.sessionStore = sessionStore;
-      executorOptions.teamId = team.id;
-    }
-    if (memoryOptions) {
-      executorOptions.memoryOptions = memoryOptions;
-    }
+      if (sessionStore) {
+        executorOptions.sessionStore = sessionStore;
+        executorOptions.teamId = team.id;
+      }
+      if (memoryOptions) {
+        executorOptions.memoryOptions = memoryOptions;
+      }
 
-    this.executor = new AgentExecutor(executorOptions);
+      this._executorOptions = executorOptions;
+    }
 
     this.context = {
       taskBoard: this.taskBoard,
@@ -116,12 +120,38 @@ export class Orchestrator {
       members: team.members.map((m) => m.agent),
     };
 
-    this.manager = new ManagerAgent(team.manager, this.context, this.executor);
-
     // If a task store is provided, load existing tasks into the board
     if (this.taskStore) {
       this.loadTasksFromStore();
     }
+  }
+
+  // ── Lazy Executor & Manager ──────────────────────────────────────────
+
+  /**
+   * Get the executor, creating it lazily if needed.
+   * Throws if no provider was configured.
+   */
+  private get executor(): AgentExecutor {
+    if (!this._executor) {
+      if (!this._executorOptions) {
+        throw new Error(
+          "No AI provider configured. Pass 'provider' or 'apiKey' to Orchestrator options for AI operations.",
+        );
+      }
+      this._executor = new AgentExecutor(this._executorOptions);
+    }
+    return this._executor;
+  }
+
+  /**
+   * Get the manager agent, creating it lazily if needed.
+   */
+  private get manager(): ManagerAgent {
+    if (!this._manager) {
+      this._manager = new ManagerAgent(this.team.manager, this.context, this.executor);
+    }
+    return this._manager;
   }
 
   // ── Security Helpers ─────────────────────────────────────────────────
