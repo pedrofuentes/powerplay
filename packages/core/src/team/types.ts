@@ -3,7 +3,15 @@ import { AgentDefinitionSchema } from "../agents/types.js";
 
 // ── Member Status ───────────────────────────────────────────────────────────
 
-export const MemberStatus = z.enum(["active", "idle", "busy", "offline"]);
+export const MemberStatus = z.enum([
+  "active",
+  "idle",
+  "busy",
+  "offline",
+  "waiting-on-user",
+  "waiting-on-agent",
+  "blocked",
+]);
 export type MemberStatus = z.infer<typeof MemberStatus>;
 
 // ── Team Member ─────────────────────────────────────────────────────────────
@@ -12,6 +20,7 @@ export const TeamMemberSchema = z.object({
   agent: AgentDefinitionSchema,
   status: MemberStatus.default("idle"),
   currentTask: z.string().optional(),
+  waitingOn: z.string().optional(), // agent id, "user", or reason for being blocked
 });
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 

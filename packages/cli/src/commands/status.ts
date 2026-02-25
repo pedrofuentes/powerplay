@@ -14,14 +14,17 @@ import {
   taskStatus as formatTaskStatus,
   progressBar,
 } from "../utils/output.js";
-import { TaskStore, type Task, type TeamConfig } from "@powerplay/core";
+import chalk from "chalk";
+import { TaskStore, Orchestrator, type Task, type TeamConfig } from "@powerplay/core";
 
 // ── Status command ──────────────────────────────────────────────────────────
 
 export function createStatusCommand(): Command {
   return new Command("status")
     .description("Show team and task status")
-    .action(async () => {
+    .option("-w, --watch", "Live dashboard mode (auto-refreshes)")
+    .option("-i, --interval <seconds>", "Refresh interval in seconds (default: 3)", "3")
+    .action(async (opts: { watch?: boolean; interval?: string }) => {
       try {
         const config = loadConfig();
         const teamName = config.defaultTeam;
@@ -37,11 +40,188 @@ export function createStatusCommand(): Command {
           return;
         }
 
-        displayStatus(team);
+        if (opts.watch) {
+          await runDashboard(team, teamName, parseInt(opts.interval ?? "3", 10));
+        } else {
+          displayStatus(team);
+        }
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       }
     });
+}
+
+// ── Live Dashboard ──────────────────────────────────────────────────────────
+
+async function runDashboard(team: TeamConfig, teamName: string, intervalSec: number): Promise<void> {
+  const interval = Math.max(1, intervalSec) * 1000;
+
+  // Handle Ctrl+C gracefully
+  const cleanup = () => {
+    process.stdout.write("\x1B[?25h"); // Show cursor
+    console.log(chalk.dim("\n\nDashboard stopped."));
+    process.exit(0);
+  };
+  process.on("SIGINT", cleanup);
+  process.on("SIGTERM", cleanup);
+
+  // Hide cursor for cleaner display
+  process.stdout.write("\x1B[?25h");
+
+  const render = () => {
+    // Clear screen and move cursor to top-left
+    process.stdout.write("\x1B[2J\x1B[H");
+
+    // Dashboard header
+    const now = new Date().toLocaleTimeString();
+    console.log(
+      chalk.bold.blue("╔══════════════════════════════════════════════════════════════╗"),
+    );
+    console.log(
+      chalk.bold.blue("║") +
+        chalk.bold.white("  ⚡ POWERPLAY DASHBOARD") +
+        " ".repeat(37) +
+        chalk.bold.blue("║"),
+    );
+    console.log(
+      chalk.bold.blue("║") +
+        chalk.dim(`  ${teamName} • ${now} • refreshing every ${intervalSec}s`) +
+        " ".repeat(Math.max(0, 61 - `  ${teamName} • ${now} • refreshing every ${intervalSec}s`.length)) +
+        chalk.bold.blue("║"),
+    );
+    console.log(
+      chalk.bold.blue("╚══════════════════════════════════════════════════════════════╝"),
+    );
+    console.log();
+
+    // Reload tasks fresh from disk each render
+    const taskStore = new TaskStore();
+    const tasks = taskStore.list();
+
+    // Task summary bar
+    const statusCounts: Record<string, number> = {};
+    for (const t of tasks) {
+      statusCounts[t.status] = (statusCounts[t.status] ?? 0) + 1;
+    }
+
+    const pending = statusCounts["pending"] ?? 0;
+    const planned = statusCounts["planned"] ?? 0;
+    const approved = statusCounts["approved"] ?? 0;
+    const inProgress = statusCounts["in_progress"] ?? 0;
+    const review = statusCounts["review"] ?? 0;
+    const completed = statusCounts["completed"] ?? 0;
+    const rejected = statusCounts["rejected"] ?? 0;
+    const total = tasks.length;
+
+    if (total > 0) {
+      console.log(
+        chalk.dim("○") + chalk.dim(` Pending: ${pending}`) + "  " +
+        chalk.blue("◐") + chalk.blue(` Planned: ${planned}`) + "  " +
+        chalk.cyan("●") + chalk.cyan(` Approved: ${approved}`) + "  " +
+        chalk.yellow("◉") + chalk.yellow(` In Progress: ${inProgress}`) + "  " +
+        chalk.magenta("◎") + chalk.magenta(` Review: ${review}`) + "  " +
+        chalk.green("✓") + chalk.green(` Done: ${completed}`) +
+        (rejected > 0 ? "  " + chalk.red("✗") + chalk.red(` Rejected: ${rejected}`) : ""),
+      );
+      console.log(chalk.dim(`  Progress: ${progressBar(completed, total, 40)}`));
+    } else {
+      dim("  No tasks yet. Run: powerplay plan <objective>");
+    }
+
+    // Agents section
+    displayDashboardAgents(team, tasks);
+    console.log();
+
+    // Tasks section
+    displayDashboardTasks(tasks);
+
+    // Footer
+    console.log();
+    dim("  Press Ctrl+C to exit");
+  };
+
+  // Initial render
+  render();
+
+  // Refresh loop
+  await new Promise<void>(() => {
+    setInterval(render, interval);
+  });
+}
+
+function displayDashboardAgents(team: TeamConfig, tasks: Task[]): void {
+  console.log();
+  header("Agents");
+
+  // Use Orchestrator to compute statuses from task state
+  const taskStore = new TaskStore();
+  const orchestrator = new Orchestrator({ team, taskStore });
+  const agentStatuses = orchestrator.getAgentStatuses();
+
+  const agentHeaders = ["Agent", "Role", "Status", "Details"];
+  const agentRows: string[][] = [];
+
+  // Manager row
+  const managerStatus = agentStatuses.get(team.manager.id);
+  agentRows.push([
+    agentStatus(team.manager.name, managerStatus?.status ?? "active"),
+    team.manager.role.title,
+    formatAgentStatusCell(managerStatus?.status ?? "active"),
+    managerStatus?.waitingOn ?? "—",
+  ]);
+
+  // Member rows
+  for (const member of team.members) {
+    const computed = agentStatuses.get(member.agent.id);
+    const status = computed?.status ?? member.status;
+    const details = computed?.waitingOn
+      ? computed.waitingOn
+      : computed?.currentTask
+        ? computed.currentTask.slice(0, 35)
+        : member.currentTask ?? "—";
+
+    agentRows.push([
+      agentStatus(member.agent.name, status),
+      member.agent.role.title,
+      formatAgentStatusCell(status),
+      details,
+    ]);
+  }
+
+  table(agentHeaders, agentRows);
+}
+
+function formatAgentStatusCell(status: string): string {
+  const map: Record<string, string> = {
+    idle: chalk.dim("idle"),
+    busy: chalk.yellow("busy"),
+    active: chalk.green("active"),
+    offline: chalk.red("offline"),
+    "waiting-on-user": chalk.magenta("⏳ waiting on you"),
+    "waiting-on-agent": chalk.cyan("⏳ waiting on agent"),
+    blocked: chalk.redBright("⛔ blocked"),
+  };
+  return map[status] ?? status;
+}
+
+function displayDashboardTasks(tasks: Task[]): void {
+  header("Tasks");
+
+  if (tasks.length === 0) {
+    dim("  No active tasks.");
+    return;
+  }
+
+  const taskHeaders = ["ID", "Task", "Status", "Assignee", "Priority"];
+  const taskRows = tasks.map((t: Task) => [
+    t.id.slice(0, 8),
+    t.title.length > 40 ? t.title.slice(0, 37) + "..." : t.title,
+    formatTaskStatus(t.status),
+    t.assignee ?? "unassigned",
+    t.priority ?? "medium",
+  ]);
+
+  table(taskHeaders, taskRows);
 }
 
 // ── Display helpers ─────────────────────────────────────────────────────────
@@ -55,29 +235,40 @@ function displayStatus(team: TeamConfig): void {
   info(`Created: ${team.createdAt.toLocaleString()}`);
   console.log();
 
+  // Compute agent statuses from task state
+  const taskStore = new TaskStore();
+  const orchestrator = new Orchestrator({ team, taskStore });
+  const agentStatuses = orchestrator.getAgentStatuses();
+
   // Agent table
   header("Agents");
-  const agentHeaders = ["Agent", "Role", "Status", "Current Task"];
+  const agentHeaders = ["Agent", "Role", "Status", "Details"];
   const agentRows: string[][] = [];
 
   // Manager row
+  const managerStatus = agentStatuses.get(team.manager.id);
   agentRows.push([
-    agentStatus(team.manager.name, "active"),
+    agentStatus(team.manager.name, managerStatus?.status ?? "active"),
     team.manager.role.title,
-    "active",
-    "—",
+    formatAgentStatusCell(managerStatus?.status ?? "active"),
+    managerStatus?.waitingOn ?? "—",
   ]);
 
   // Member rows
   for (const member of team.members) {
-    const status = member.status;
-    const currentTask = member.currentTask ?? "—";
+    const computed = agentStatuses.get(member.agent.id);
+    const status = computed?.status ?? member.status;
+    const details = computed?.waitingOn
+      ? computed.waitingOn
+      : computed?.currentTask
+        ? computed.currentTask.slice(0, 35)
+        : member.currentTask ?? "—";
 
     agentRows.push([
-      agentStatus(member.agent.name, status, undefined),
+      agentStatus(member.agent.name, status),
       member.agent.role.title,
-      status,
-      currentTask,
+      formatAgentStatusCell(status),
+      details,
     ]);
   }
 

@@ -3,31 +3,39 @@ import {
   writeFileSync,
   mkdirSync,
   existsSync,
+  statSync,
 } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { TeamStore, type ProviderConfig } from "@powerplay/core";
+import { z } from "zod";
 
 // ── Paths ───────────────────────────────────────────────────────────────────
 
 const CONFIG_DIR = join(homedir(), ".powerplay");
 const CONFIG_FILE = join(CONFIG_DIR, "config.json");
 
-// ── CLI Config ──────────────────────────────────────────────────────────────
+// ── CLI Config Schema ───────────────────────────────────────────────────────
 
-export interface CliConfig {
-  anthropicKey?: string;
-  defaultTeam?: string;
-  activeTeamId?: string;
-  provider?: string;
-  defaultModel?: string;
-  cloudflareAccountId?: string;
-  cloudflareGatewayId?: string;
-  cloudflareApiToken?: string;
-  cfUpstream?: string;
-  cfUpstreamApiKey?: string;
-  githubToken?: string;
-}
+/** @public */
+export const CliConfigSchema = z
+  .object({
+    anthropicKey: z.string().optional(),
+    defaultTeam: z.string().optional(),
+    activeTeamId: z.string().optional(),
+    provider: z.enum(["anthropic", "cloudflare-gateway", "github-models"]).optional(),
+    defaultModel: z.string().optional(),
+    cloudflareAccountId: z.string().optional(),
+    cloudflareGatewayId: z.string().optional(),
+    cloudflareApiToken: z.string().optional(),
+    cfUpstream: z.string().optional(),
+    cfUpstreamApiKey: z.string().optional(),
+    githubToken: z.string().optional(),
+    tokenBudget: z.number().int().positive().optional(),
+  })
+  .strict();
+
+export type CliConfig = z.infer<typeof CliConfigSchema>;
 
 // ── Config directory ────────────────────────────────────────────────────────
 
@@ -48,7 +56,21 @@ export function loadConfig(): CliConfig {
   }
   try {
     const content = readFileSync(CONFIG_FILE, "utf-8");
-    return JSON.parse(content) as CliConfig;
+    const raw = JSON.parse(content);
+    const result = CliConfigSchema.safeParse(raw);
+    if (!result.success) {
+      // Log validation issues but return gracefully with fallback
+      const issues = result.error.issues
+        .map((i) => `  ${i.path.join(".")}: ${i.message}`)
+        .join("\n");
+      console.warn(
+        `Warning: config.json has invalid fields (using defaults for those):\n${issues}`,
+      );
+      // Strip invalid fields by parsing with passthrough then picking known keys
+      const partial = CliConfigSchema.partial().safeParse(raw);
+      return partial.success ? partial.data : {};
+    }
+    return result.data;
   } catch {
     return {};
   }
@@ -153,4 +175,51 @@ let _teamStore: TeamStore | null = null;
 export function getTeamStore(): TeamStore {
   if (!_teamStore) _teamStore = new TeamStore();
   return _teamStore;
+}
+
+// ── Security checks ─────────────────────────────────────────────────────────
+
+/**
+ * Check config file permissions and warn if API keys may be exposed.
+ * Returns an array of warning messages (empty if everything is OK).
+ *
+ * @public
+ */
+export function checkConfigSecurity(): string[] {
+  const warnings: string[] = [];
+
+  if (!existsSync(CONFIG_FILE)) return warnings;
+
+  // On Unix-like systems, check file permissions
+  if (process.platform !== "win32") {
+    try {
+      const stats = statSync(CONFIG_FILE);
+      const mode = stats.mode & 0o777;
+      if (mode & 0o077) {
+        warnings.push(
+          `Config file ${CONFIG_FILE} is readable by other users (mode: ${mode.toString(8)}). ` +
+            `Run: chmod 600 ${CONFIG_FILE}`,
+        );
+      }
+    } catch {
+      // Can't check permissions — skip
+    }
+  }
+
+  // Check if config contains API keys
+  const config = loadConfig();
+  const hasKeys =
+    config.anthropicKey ||
+    config.cloudflareApiToken ||
+    config.cfUpstreamApiKey ||
+    config.githubToken;
+
+  if (hasKeys) {
+    warnings.push(
+      "API keys are stored in plain text in config.json. " +
+        "For production use, prefer environment variables (ANTHROPIC_API_KEY, GITHUB_TOKEN, etc).",
+    );
+  }
+
+  return warnings;
 }

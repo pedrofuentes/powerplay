@@ -463,7 +463,7 @@ describe("Orchestrator", () => {
     it("throws for non-existent agent", async () => {
       await expect(
         orchestrator.chatWithAgent("nonexistent", "Hello"),
-      ).rejects.toThrow('Agent "nonexistent" not found in team');
+      ).rejects.toThrow('Agent "nonexistent" not found');
     });
 
     it("reuses sessions for the same agent", async () => {
@@ -656,7 +656,7 @@ describe("Orchestrator", () => {
       orchestrator.approveTask(tasks[0].id);
 
       expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(
-        /cannot be approved/,
+        /Invalid transition/,
       );
     });
 
@@ -681,7 +681,7 @@ describe("Orchestrator", () => {
       board.complete(tasks[0].id, "done");
 
       expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(
-        /cannot be approved/,
+        /Invalid transition/,
       );
     });
 

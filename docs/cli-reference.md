@@ -1,0 +1,296 @@
+# CLI Reference
+
+Complete reference for all `powerplay` CLI commands.
+
+---
+
+## Global Options
+
+```
+powerplay --version    Show version number
+powerplay --help       Show help
+```
+
+---
+
+## `powerplay init`
+
+Interactive onboarding wizard. Configures your AI provider, selects a model, and creates a team.
+
+```bash
+powerplay init
+```
+
+The wizard walks through:
+1. Provider selection (Anthropic, Cloudflare AI Gateway, GitHub Models)
+2. API key / authentication configuration
+3. Model selection from the provider's catalog
+4. Team creation with domain-based preset selection
+
+---
+
+## `powerplay config`
+
+Manage CLI configuration stored in `~/.powerplay/config.json`.
+
+### `config set <key> <value>`
+
+```bash
+powerplay config set anthropic-key sk-ant-...
+powerplay config set provider cloudflare-gateway
+powerplay config set cloudflare-account-id <id>
+powerplay config set cloudflare-gateway-id <id>
+powerplay config set github-token ghp-...
+powerplay config set model claude-sonnet-4-20250514
+```
+
+### `config get <key>`
+
+```bash
+powerplay config get provider
+# anthropic
+```
+
+### `config list`
+
+```bash
+powerplay config list
+# Shows all configuration key-value pairs
+```
+
+### `config path`
+
+```bash
+powerplay config path
+# ~/.powerplay/config.json
+```
+
+---
+
+## `powerplay team`
+
+Manage teams of AI agents.
+
+### `team create`
+
+```bash
+powerplay team create --preset startup
+powerplay team create --preset enterprise
+powerplay team create --preset fullstack
+```
+
+Available presets:
+
+| Preset | Agents |
+|--------|--------|
+| `solo` | Manager + Developer |
+| `startup` | Manager + Architect + 2 Developers |
+| `enterprise` | Manager + Architect + 3 Developers + Tester + Reviewer + DevOps |
+| `fullstack` | Manager + PM + Architect + 2 Devs + Frontend + UX + Graphic Designer + Tester |
+| `research-team` | Research Lead + Analyst + Data Scientist |
+| `design-team` | Creative Director + UX Designer + Graphic Designer |
+| `content-team` | Content Strategist + Copywriter |
+| `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager |
+
+### `team list`
+
+```bash
+powerplay team list
+```
+
+### `team show <name>`
+
+```bash
+powerplay team show "My Team"
+```
+
+### `team use <name>`
+
+Set the active team for subsequent commands.
+
+```bash
+powerplay team use "My Team"
+```
+
+### `team delete <name>`
+
+```bash
+powerplay team delete "My Team"
+```
+
+---
+
+## `powerplay plan`
+
+Tell the manager agent to decompose an objective into tasks and assign them to team members.
+
+```bash
+powerplay plan "Build a REST API for user management"
+powerplay plan "Design a landing page with signup flow"
+```
+
+The manager agent:
+1. Analyzes the objective
+2. Creates tasks with titles, descriptions, and priorities
+3. Assigns each task to the appropriate specialist agent
+4. Sets task dependencies where applicable
+
+Tasks start in `pending` status after planning.
+
+### Options
+
+```
+--no-stream    Disable streaming (wait for full response)
+```
+
+---
+
+## `powerplay approve`
+
+Approve planned tasks so agents can execute them.
+
+```bash
+powerplay approve              # Approve all pending/planned tasks
+powerplay approve <taskId>     # Approve a specific task
+```
+
+Moves tasks from `pending`/`planned` → `approved`.
+
+---
+
+## `powerplay reject`
+
+Reject tasks with a reason.
+
+```bash
+powerplay reject <taskId> -r "Not in scope"
+powerplay reject -r "Needs redesign"    # Reject all
+```
+
+### Options
+
+```
+-r, --reason <reason>    Reason for rejection
+```
+
+---
+
+## `powerplay run`
+
+Execute approved tasks. The orchestrator coordinates agents, respects task dependencies, and handles the full lifecycle.
+
+```bash
+powerplay run              # Execute all approved tasks
+powerplay run <taskId>     # Execute a specific task
+```
+
+### Options
+
+```
+--no-stream    Disable streaming output
+--delegate     Run in background (returns immediately)
+```
+
+### Execution Flow
+
+1. Manager assigns tasks to agents
+2. Ready tasks (approved, dependencies met) start executing
+3. Each agent receives the task prompt and produces a result
+4. Completed tasks unlock dependent tasks
+5. Manager synthesizes a summary when all tasks finish
+
+---
+
+## `powerplay status`
+
+Show team and task dashboard.
+
+```bash
+powerplay status               # One-shot status display
+powerplay status --watch       # Live dashboard (auto-refreshes)
+powerplay status -w -i 5       # Live dashboard, 5-second refresh
+```
+
+### Options
+
+```
+-w, --watch                Live dashboard mode
+-i, --interval <seconds>   Refresh interval (default: 3)
+```
+
+### Status Display
+
+Shows:
+- **Team overview:** name, agent count, creation date
+- **Agent table:** name, role, computed status, details
+- **Task table:** ID, title, status, assignee, priority
+- **Progress bar:** completed tasks / total
+
+### Agent Statuses
+
+| Status | Indicator | Meaning |
+|--------|-----------|---------|
+| `idle` | dim | No active tasks |
+| `active` | green | Ready |
+| `busy` | yellow | Executing a task |
+| `⏳ waiting on you` | magenta | Needs your approval or review |
+| `⏳ waiting on agent` | cyan | Blocked by another agent's task |
+| `⛔ blocked` | red | Task failed |
+
+---
+
+## `powerplay chat`
+
+Interactive chat with agents.
+
+```bash
+powerplay chat               # Chat with the manager
+powerplay chat architect     # Chat with the architect
+powerplay chat developer     # Chat with a developer by role
+powerplay chat <agentId>     # Chat with a specific agent by ID
+```
+
+### Options
+
+```
+--no-stream    Disable streaming responses
+```
+
+---
+
+## `powerplay models`
+
+List available AI models for the currently configured provider.
+
+```bash
+powerplay models
+```
+
+---
+
+## `powerplay jobs`
+
+Manage background jobs (tasks delegated with `--delegate`).
+
+```bash
+powerplay jobs               # List background jobs
+powerplay jobs <jobId>       # Show job details/output
+```
+
+---
+
+## Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `ANTHROPIC_API_KEY` | Anthropic API key (alternative to `config set`) |
+| `GITHUB_TOKEN` | GitHub token for GitHub Models provider |
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success |
+| 1 | Error (missing config, team not found, execution failure) |

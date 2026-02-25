@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Build, Lint & Test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test with coverage
+        run: pnpm test:coverage
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: |
+            packages/core/coverage/
+            packages/cli/coverage/
+          retention-days: 30
+
+      - name: Check coverage thresholds
+        run: |
+          echo "Checking coverage thresholds..."
+          # Core package
+          CORE_COVERAGE=$(cat packages/core/coverage/coverage-summary.json 2>/dev/null | node -e "
+            const data = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            console.log(data.total.statements.pct);
+          " 2>/dev/null || echo "0")
+          echo "Core coverage: ${CORE_COVERAGE}%"
+          
+          # CLI package
+          CLI_COVERAGE=$(cat packages/cli/coverage/coverage-summary.json 2>/dev/null | node -e "
+            const data = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+            console.log(data.total.statements.pct);
+          " 2>/dev/null || echo "0")
+          echo "CLI coverage: ${CLI_COVERAGE}%"
+          
+          # Fail if below threshold
+          node -e "
+            const core = parseFloat('${CORE_COVERAGE}');
+            const cli = parseFloat('${CLI_COVERAGE}');
+            if (core < 70) { console.error('Core coverage ${CORE_COVERAGE}% is below 70% threshold'); process.exit(1); }
+            if (cli < 50) { console.error('CLI coverage ${CLI_COVERAGE}% is below 50% threshold'); process.exit(1); }
+            console.log('Coverage thresholds met.');
+          "

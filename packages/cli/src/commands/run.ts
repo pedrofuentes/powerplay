@@ -16,6 +16,7 @@ import {
   SessionStore,
   KnowledgeStore,
   createProvider,
+  TokenTracker,
   type OrchestratorEvent,
 } from "@powerplay/core";
 
@@ -27,7 +28,9 @@ export function createRunCommand(): Command {
     .description("Execute approved tasks")
     .option("--no-stream", "Disable streaming (wait for full response)")
     .option("--delegate", "Run in background and exit immediately")
-    .action(async (taskId: string | undefined, opts: { stream: boolean; delegate?: boolean }) => {
+    .option("--dry-run", "Preview what would execute without making AI calls")
+    .option("--budget <tokens>", "Maximum token budget for this run", parseInt)
+    .action(async (taskId: string | undefined, opts: { stream: boolean; delegate?: boolean; dryRun?: boolean; budget?: number }) => {
       try {
         // Resolve provider
         let providerConfig;
@@ -62,6 +65,51 @@ export function createRunCommand(): Command {
 
         header("Executing Tasks");
         info(`Team: ${team.name}`);
+
+        // Dry-run mode: show what would execute without calling AI
+        if (opts.dryRun) {
+          info("DRY RUN — no AI calls will be made\n");
+          const taskStore = new TaskStore();
+          const allTasks = taskStore.list();
+          const approved = allTasks.filter((t) => t.status === "approved");
+          const pending = allTasks.filter((t) => t.status === "pending" || t.status === "planned");
+
+          if (taskId) {
+            const task = allTasks.find((t) => t.id === taskId);
+            if (!task) {
+              error(`Task "${taskId}" not found.`);
+              return;
+            }
+            info(`Would execute: [${task.status}] ${task.title}`);
+            if (task.assignee) dim(`  Assignee: ${task.assignee}`);
+            if (task.description) dim(`  Description: ${task.description}`);
+          } else {
+            info(`Approved tasks ready to execute: ${approved.length}`);
+            for (const t of approved) {
+              info(`  • ${t.title} (${t.id})`);
+              if (t.assignee) dim(`    Assignee: ${t.assignee}`);
+            }
+            if (pending.length > 0) {
+              console.log();
+              warn(`${pending.length} tasks still pending approval.`);
+            }
+          }
+
+          if (opts.budget) {
+            dim(`\nToken budget: ${opts.budget.toLocaleString()} tokens`);
+          }
+
+          console.log();
+          success("Dry run complete — no changes made.");
+          return;
+        }
+
+        // Budget from flag or config
+        const tokenBudget = opts.budget ?? config.tokenBudget;
+        const tokenTracker = tokenBudget ? new TokenTracker(tokenBudget) : undefined;
+        if (tokenTracker) {
+          dim(`Token budget: ${tokenBudget!.toLocaleString()} tokens`);
+        }
 
         if (taskId) {
           info(`Running task: ${taskId}`);

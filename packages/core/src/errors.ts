@@ -1,0 +1,286 @@
+/**
+ * Typed error taxonomy for Powerplay.
+ *
+ * All errors extend {@link PowerplayError} so callers can catch the base class
+ * or a specific subclass. Each error includes a machine-readable `code` for
+ * programmatic handling and a human-readable `message` for display.
+ *
+ * @public
+ */
+
+/** Error codes for programmatic error handling. */
+export const ErrorCode = {
+  // Not-found errors
+  TASK_NOT_FOUND: "TASK_NOT_FOUND",
+  TEAM_NOT_FOUND: "TEAM_NOT_FOUND",
+  AGENT_NOT_FOUND: "AGENT_NOT_FOUND",
+  MEMBER_NOT_FOUND: "MEMBER_NOT_FOUND",
+  TEMPLATE_NOT_FOUND: "TEMPLATE_NOT_FOUND",
+
+  // Conflict / validation errors
+  DUPLICATE_MEMBER: "DUPLICATE_MEMBER",
+  INVALID_TRANSITION: "INVALID_TRANSITION",
+  VALIDATION_ERROR: "VALIDATION_ERROR",
+  INVALID_CONFIG: "INVALID_CONFIG",
+
+  // Team structure errors
+  MISSING_MANAGER: "MISSING_MANAGER",
+  MISSING_TEAM_NAME: "MISSING_TEAM_NAME",
+
+  // Provider / auth errors
+  PROVIDER_AUTH_ERROR: "PROVIDER_AUTH_ERROR",
+  PROVIDER_ERROR: "PROVIDER_ERROR",
+  PROVIDER_RATE_LIMIT: "PROVIDER_RATE_LIMIT",
+
+  // Budget / limit errors
+  BUDGET_EXCEEDED: "BUDGET_EXCEEDED",
+
+  // Migration errors
+  MIGRATION_ERROR: "MIGRATION_ERROR",
+} as const;
+
+export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
+
+/**
+ * Base error class for all Powerplay errors.
+ *
+ * @public
+ */
+export class PowerplayError extends Error {
+  readonly code: ErrorCode;
+
+  constructor(code: ErrorCode, message: string) {
+    super(message);
+    this.name = "PowerplayError";
+    this.code = code;
+  }
+}
+
+// ─── Not-Found Errors ─────────────────────────────────────────────────────────
+
+/** @public */
+export class TaskNotFoundError extends PowerplayError {
+  readonly taskId: string;
+
+  constructor(taskId: string) {
+    super(ErrorCode.TASK_NOT_FOUND, `Task "${taskId}" not found`);
+    this.name = "TaskNotFoundError";
+    this.taskId = taskId;
+  }
+}
+
+/** @public */
+export class TeamNotFoundError extends PowerplayError {
+  readonly teamId: string;
+
+  constructor(teamId: string) {
+    super(ErrorCode.TEAM_NOT_FOUND, `Team "${teamId}" not found`);
+    this.name = "TeamNotFoundError";
+    this.teamId = teamId;
+  }
+}
+
+/** @public */
+export class AgentNotFoundError extends PowerplayError {
+  readonly agentId: string;
+
+  constructor(agentId: string) {
+    super(ErrorCode.AGENT_NOT_FOUND, `Agent "${agentId}" not found`);
+    this.name = "AgentNotFoundError";
+    this.agentId = agentId;
+  }
+}
+
+/** @public */
+export class MemberNotFoundError extends PowerplayError {
+  readonly agentId: string;
+  readonly teamId?: string;
+
+  constructor(agentId: string, teamId?: string) {
+    const msg = teamId
+      ? `Member with agent id "${agentId}" not found in team "${teamId}"`
+      : `Member with agent id "${agentId}" not found`;
+    super(ErrorCode.MEMBER_NOT_FOUND, msg);
+    this.name = "MemberNotFoundError";
+    this.agentId = agentId;
+    this.teamId = teamId;
+  }
+}
+
+/** @public */
+export class TemplateNotFoundError extends PowerplayError {
+  readonly roleId: string;
+  readonly filePath?: string;
+
+  constructor(roleId: string, filePath?: string) {
+    const msg = filePath
+      ? `Role template "${roleId}" not found at ${filePath}`
+      : `Role template "${roleId}" not found`;
+    super(ErrorCode.TEMPLATE_NOT_FOUND, msg);
+    this.name = "TemplateNotFoundError";
+    this.roleId = roleId;
+    this.filePath = filePath;
+  }
+}
+
+// ─── Conflict / Validation Errors ─────────────────────────────────────────────
+
+/** @public */
+export class DuplicateMemberError extends PowerplayError {
+  readonly agentId: string;
+  readonly teamId?: string;
+  readonly reason: "exists" | "is-manager";
+
+  constructor(
+    agentId: string,
+    reason: "exists" | "is-manager",
+    teamId?: string,
+  ) {
+    const msg =
+      reason === "is-manager"
+        ? `Agent "${agentId}" is already the team manager`
+        : teamId
+          ? `Member with agent id "${agentId}" already exists in team "${teamId}"`
+          : `Member with agent id "${agentId}" already exists in the team`;
+    super(ErrorCode.DUPLICATE_MEMBER, msg);
+    this.name = "DuplicateMemberError";
+    this.agentId = agentId;
+    this.reason = reason;
+    this.teamId = teamId;
+  }
+}
+
+/** @public */
+export class InvalidTransitionError extends PowerplayError {
+  readonly from: string;
+  readonly to: string;
+
+  constructor(from: string, to: string) {
+    super(
+      ErrorCode.INVALID_TRANSITION,
+      `Invalid transition from "${from}" to "${to}"`,
+    );
+    this.name = "InvalidTransitionError";
+    this.from = from;
+    this.to = to;
+  }
+}
+
+/** @public */
+export class ValidationError extends PowerplayError {
+  readonly field?: string;
+
+  constructor(message: string, field?: string) {
+    super(ErrorCode.VALIDATION_ERROR, message);
+    this.name = "ValidationError";
+    this.field = field;
+  }
+}
+
+/** @public */
+export class InvalidConfigError extends PowerplayError {
+  readonly details?: string;
+
+  constructor(message: string, details?: string) {
+    super(ErrorCode.INVALID_CONFIG, message);
+    this.name = "InvalidConfigError";
+    this.details = details;
+  }
+}
+
+// ─── Team Structure Errors ────────────────────────────────────────────────────
+
+/** @public */
+export class MissingManagerError extends PowerplayError {
+  constructor() {
+    super(ErrorCode.MISSING_MANAGER, "Team must have a manager");
+    this.name = "MissingManagerError";
+  }
+}
+
+/** @public */
+export class MissingTeamNameError extends PowerplayError {
+  constructor() {
+    super(ErrorCode.MISSING_TEAM_NAME, "Team must have a name");
+    this.name = "MissingTeamNameError";
+  }
+}
+
+// ─── Provider Errors ──────────────────────────────────────────────────────────
+
+/** @public */
+export class ProviderAuthError extends PowerplayError {
+  readonly provider: string;
+
+  constructor(provider: string, message?: string) {
+    super(
+      ErrorCode.PROVIDER_AUTH_ERROR,
+      message ?? `Authentication failed for provider "${provider}"`,
+    );
+    this.name = "ProviderAuthError";
+    this.provider = provider;
+  }
+}
+
+/** @public */
+export class ProviderError extends PowerplayError {
+  readonly provider: string;
+
+  constructor(provider: string, message: string) {
+    super(ErrorCode.PROVIDER_ERROR, message);
+    this.name = "ProviderError";
+    this.provider = provider;
+  }
+}
+
+/** @public */
+export class ProviderRateLimitError extends PowerplayError {
+  readonly provider: string;
+  readonly retryAfterMs?: number;
+
+  constructor(provider: string, retryAfterMs?: number) {
+    super(
+      ErrorCode.PROVIDER_RATE_LIMIT,
+      `Rate limit exceeded for provider "${provider}"${retryAfterMs ? ` — retry after ${retryAfterMs}ms` : ""}`,
+    );
+    this.name = "ProviderRateLimitError";
+    this.provider = provider;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+// ─── Budget / Limit Errors ────────────────────────────────────────────────────
+
+/** @public */
+export class BudgetExceededError extends PowerplayError {
+  readonly budgetTokens: number;
+  readonly usedTokens: number;
+
+  constructor(budgetTokens: number, usedTokens: number) {
+    super(
+      ErrorCode.BUDGET_EXCEEDED,
+      `Token budget exceeded: used ${usedTokens} of ${budgetTokens} tokens`,
+    );
+    this.name = "BudgetExceededError";
+    this.budgetTokens = budgetTokens;
+    this.usedTokens = usedTokens;
+  }
+}
+
+// ─── Migration Errors ─────────────────────────────────────────────────────────
+
+/** @public */
+export class MigrationError extends PowerplayError {
+  readonly fromVersion: number;
+  readonly toVersion: number;
+
+  constructor(fromVersion: number, toVersion: number, detail?: string) {
+    super(
+      ErrorCode.MIGRATION_ERROR,
+      `Failed to migrate data from version ${fromVersion} to ${toVersion}${detail ? `: ${detail}` : ""}`,
+    );
+    this.name = "MigrationError";
+    this.fromVersion = fromVersion;
+    this.toVersion = toVersion;
+  }
+}

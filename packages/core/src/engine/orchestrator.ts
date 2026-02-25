@@ -16,6 +16,7 @@ import { ManagerAgent } from "./manager.js";
 import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
+import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError } from "../errors.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -29,7 +30,8 @@ export type OrchestratorEvent =
   | { type: "task_completed"; taskId: string; result: AgentRunResult }
   | { type: "task_failed"; taskId: string; error: string }
   | { type: "execution_complete"; summary: string }
-  | { type: "message"; from: string; to: string; content: string };
+  | { type: "message"; from: string; to: string; content: string }
+  | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string };
 
 // ── Orchestrator Options ────────────────────────────────────────────────────
 
@@ -230,10 +232,21 @@ export class Orchestrator {
   // ── Plan Approval / Rejection ─────────────────────────────────────────
 
   async approvePlan(): Promise<void> {
-    for (const task of this.plannedTasks) {
+    // Use plannedTasks if available (same session as plan()),
+    // otherwise fall back to all pending/planned tasks on the board (loaded from persistence)
+    const tasksToApprove = this.plannedTasks.length > 0
+      ? this.plannedTasks
+      : this.taskBoard.listTasks().filter(
+          (t) => t.status === "pending" || t.status === "planned",
+        );
+
+    for (const task of tasksToApprove) {
       const current = this.taskBoard.getTask(task.id);
       if (current && current.status === "pending") {
         this.taskBoard.submitPlan(task.id, current.description);
+        this.taskBoard.approve(task.id);
+        this.persistTask(task.id);
+      } else if (current && current.status === "planned") {
         this.taskBoard.approve(task.id);
         this.persistTask(task.id);
       }
@@ -242,9 +255,16 @@ export class Orchestrator {
   }
 
   async rejectPlan(reason: string): Promise<void> {
-    for (const task of this.plannedTasks) {
+    // Use plannedTasks if available, otherwise fall back to pending/planned tasks from persistence
+    const tasksToReject = this.plannedTasks.length > 0
+      ? this.plannedTasks
+      : this.taskBoard.listTasks().filter(
+          (t) => t.status === "pending" || t.status === "planned",
+        );
+
+    for (const task of tasksToReject) {
       const current = this.taskBoard.getTask(task.id);
-      if (current && current.status === "pending") {
+      if (current && (current.status === "pending" || current.status === "planned")) {
         this.taskBoard.reject(task.id, reason);
         this.persistTask(task.id);
       }
@@ -258,7 +278,7 @@ export class Orchestrator {
   approveTask(taskId: string): Task {
     const task = this.taskBoard.getTask(taskId);
     if (!task) {
-      throw new Error(`Task "${taskId}" not found`);
+      throw new TaskNotFoundError(taskId);
     }
     // If pending, move through planned → approved
     if (task.status === "pending") {
@@ -267,9 +287,7 @@ export class Orchestrator {
     } else if (task.status === "planned") {
       this.taskBoard.approve(taskId);
     } else {
-      throw new Error(
-        `Task "${taskId}" is in status "${task.status}" and cannot be approved`,
-      );
+      throw new InvalidTransitionError(task.status, "approved");
     }
     this.persistTask(taskId);
     const updated = this.taskBoard.getTaskOrThrow(taskId);
@@ -280,7 +298,7 @@ export class Orchestrator {
   rejectTask(taskId: string, reason: string): Task {
     const task = this.taskBoard.getTask(taskId);
     if (!task) {
-      throw new Error(`Task "${taskId}" not found`);
+      throw new TaskNotFoundError(taskId);
     }
     this.taskBoard.reject(taskId, reason);
     this.persistTask(taskId);
@@ -302,6 +320,9 @@ export class Orchestrator {
       }
     }
 
+    // Mark agents with tasks blocked by dependencies as waiting-on-agent
+    this.updateAgentStatuses();
+
     // Run all approved tasks respecting dependencies
     let readyTasks = this.taskBoard.getReadyTasks();
 
@@ -309,6 +330,9 @@ export class Orchestrator {
       // Execute all ready tasks (could be parallelized in the future)
       const results: Promise<void>[] = readyTasks.map(async (task) => {
         try {
+          // Set agent to busy
+          this.setAgentStatus(task.assignee, "busy", task.id);
+
           this.emit({ type: "task_started", taskId: task.id });
           this.taskBoard.transition(task.id, "in_progress");
           this.persistTask(task.id);
@@ -321,6 +345,9 @@ export class Orchestrator {
             result.response || "Task completed",
           );
           this.persistTask(task.id);
+
+          // Set agent back to idle
+          this.setAgentStatus(task.assignee, "idle");
 
           // Extract knowledge from completed task
           this.extractKnowledge(task, result.response || "");
@@ -335,6 +362,10 @@ export class Orchestrator {
             err instanceof Error ? err.message : String(err);
           this.taskBoard.reject(task.id, errorMsg);
           this.persistTask(task.id);
+
+          // Set agent to blocked on failure
+          this.setAgentStatus(task.assignee, "blocked", errorMsg);
+
           this.emit({
             type: "task_failed",
             taskId: task.id,
@@ -345,9 +376,15 @@ export class Orchestrator {
 
       await Promise.all(results);
 
+      // Update statuses for agents waiting on dependencies
+      this.updateAgentStatuses();
+
       // Check for newly ready tasks
       readyTasks = this.taskBoard.getReadyTasks();
     }
+
+    // Mark agents with pending/planned tasks as waiting-on-user (needs approval)
+    this.updateAgentStatuses();
 
     // Synthesize results
     const completedTasks = this.taskBoard.listTasks({
@@ -357,6 +394,162 @@ export class Orchestrator {
 
     this.emit({ type: "execution_complete", summary });
     return summary;
+  }
+
+  // ── Agent Status Helpers ──────────────────────────────────────────────
+
+  private setAgentStatus(agentId: string | undefined, status: string, waitingOn?: string): void {
+    if (!agentId) return;
+    this.emit({ type: "agent_status_changed", agentId, status, waitingOn });
+  }
+
+  /**
+   * Compute and emit agent statuses based on current task board state.
+   * - waiting-on-user: agent has tasks in pending/planned state (needs user approval)
+   * - waiting-on-agent: agent has approved tasks blocked by unfinished dependencies
+   * - blocked: agent has a failed/rejected task
+   * - busy: agent has an in_progress task
+   * - idle: no actionable tasks
+   */
+  private updateAgentStatuses(): void {
+    const allTasks = this.taskBoard.listTasks();
+    const agentIds = new Set<string>();
+
+    // Collect all agent IDs
+    for (const member of this.team.members) {
+      agentIds.add(member.agent.id);
+    }
+
+    for (const agentId of agentIds) {
+      const agentTasks = allTasks.filter((t) => t.assignee === agentId);
+      if (agentTasks.length === 0) {
+        this.setAgentStatus(agentId, "idle");
+        continue;
+      }
+
+      // Check for in-progress tasks (busy)
+      const inProgress = agentTasks.find((t) => t.status === "in_progress");
+      if (inProgress) {
+        this.setAgentStatus(agentId, "busy", inProgress.id);
+        continue;
+      }
+
+      // Check for tasks blocked by unfinished dependencies (waiting-on-agent)
+      const blockedByDep = agentTasks.find((t) => {
+        if (t.status !== "approved") return false;
+        if (t.dependencies.length === 0) return false;
+        return t.dependencies.some((depId) => {
+          const dep = this.taskBoard.getTask(depId);
+          return dep && dep.status !== "completed";
+        });
+      });
+      if (blockedByDep) {
+        // Find which agent they're waiting on
+        const blockingDepId = blockedByDep.dependencies.find((depId) => {
+          const dep = this.taskBoard.getTask(depId);
+          return dep && dep.status !== "completed";
+        });
+        const blockingTask = blockingDepId ? this.taskBoard.getTask(blockingDepId) : undefined;
+        const waitingOnAgent = blockingTask?.assignee ?? "unknown";
+        this.setAgentStatus(agentId, "waiting-on-agent", waitingOnAgent);
+        continue;
+      }
+
+      // Check for tasks needing user approval (waiting-on-user)
+      const needsApproval = agentTasks.find(
+        (t) => t.status === "pending" || t.status === "planned",
+      );
+      if (needsApproval) {
+        this.setAgentStatus(agentId, "waiting-on-user", "approval needed");
+        continue;
+      }
+
+      // Check for tasks in review (waiting-on-user for review)
+      const inReview = agentTasks.find((t) => t.status === "review");
+      if (inReview) {
+        this.setAgentStatus(agentId, "waiting-on-user", "review needed");
+        continue;
+      }
+
+      // Default to idle
+      this.setAgentStatus(agentId, "idle");
+    }
+  }
+
+  /**
+   * Get computed agent statuses based on current task state.
+   * Useful for dashboards and status displays.
+   */
+  getAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }> {
+    const statuses = new Map<string, { status: string; waitingOn?: string; currentTask?: string }>();
+    const allTasks = this.taskBoard.listTasks();
+
+    // Manager status
+    statuses.set(this.team.manager.id, { status: "active" });
+
+    for (const member of this.team.members) {
+      const agentId = member.agent.id;
+      const agentTasks = allTasks.filter((t) => t.assignee === agentId);
+
+      if (agentTasks.length === 0) {
+        statuses.set(agentId, { status: "idle" });
+        continue;
+      }
+
+      const inProgress = agentTasks.find((t) => t.status === "in_progress");
+      if (inProgress) {
+        statuses.set(agentId, { status: "busy", currentTask: inProgress.title });
+        continue;
+      }
+
+      const blockedByDep = agentTasks.find((t) => {
+        if (t.status !== "approved") return false;
+        if (t.dependencies.length === 0) return false;
+        return t.dependencies.some((depId) => {
+          const dep = this.taskBoard.getTask(depId);
+          return dep && dep.status !== "completed";
+        });
+      });
+      if (blockedByDep) {
+        const blockingDepId = blockedByDep.dependencies.find((depId) => {
+          const dep = this.taskBoard.getTask(depId);
+          return dep && dep.status !== "completed";
+        });
+        const blockingTask = blockingDepId ? this.taskBoard.getTask(blockingDepId) : undefined;
+        statuses.set(agentId, {
+          status: "waiting-on-agent",
+          waitingOn: blockingTask?.assignee ?? "unknown",
+          currentTask: blockedByDep.title,
+        });
+        continue;
+      }
+
+      const needsApproval = agentTasks.find(
+        (t) => t.status === "pending" || t.status === "planned",
+      );
+      if (needsApproval) {
+        statuses.set(agentId, {
+          status: "waiting-on-user",
+          waitingOn: "approval needed",
+          currentTask: needsApproval.title,
+        });
+        continue;
+      }
+
+      const inReview = agentTasks.find((t) => t.status === "review");
+      if (inReview) {
+        statuses.set(agentId, {
+          status: "waiting-on-user",
+          waitingOn: "review needed",
+          currentTask: inReview.title,
+        });
+        continue;
+      }
+
+      statuses.set(agentId, { status: "idle" });
+    }
+
+    return statuses;
   }
 
   // ── Run Single Task ───────────────────────────────────────────────────
@@ -443,7 +636,7 @@ Provide a detailed result of your work.`;
       (m) => m.agent.id === agentId,
     );
     if (!member) {
-      throw new Error(`Agent "${agentId}" not found in team`);
+      throw new AgentNotFoundError(agentId);
     }
 
     let sessionId = this.agentSessions.get(agentId);
@@ -465,7 +658,7 @@ Provide a detailed result of your work.`;
       (m) => m.agent.id === agentId,
     );
     if (!member) {
-      throw new Error(`Agent "${agentId}" not found in team`);
+      throw new AgentNotFoundError(agentId);
     }
 
     let sessionId = this.agentSessions.get(agentId);

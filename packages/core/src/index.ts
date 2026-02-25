@@ -3,6 +3,18 @@
 
 export const VERSION = "0.1.0";
 
+export * from "./errors.js";
+
+export {
+  Logger,
+  logger,
+  consoleSink,
+  LogLevel,
+  type LogLevelName,
+  type LogEntry,
+  type LogSink,
+} from "./logger.js";
+
 export * from "./agents/types.js";
 export { AgentRegistry } from "./agents/registry.js";
 
@@ -28,6 +40,15 @@ export {
 } from "./agents/templates/loader.js";
 
 export { JsonStore } from "./persistence/store.js";
+export {
+  createMigrationRegistry,
+  registerMigration,
+  migrateData,
+  needsMigration,
+  stampVersion,
+  type MigrationFn,
+  type MigrationRegistry,
+} from "./persistence/migration.js";
 export { TeamStore } from "./persistence/teams.js";
 export { TaskStore } from "./persistence/tasks.js";
 export { SessionStore } from "./persistence/sessions.js";
@@ -46,6 +67,20 @@ export { ManagerAgent } from "./engine/manager.js";
 export { Orchestrator, type OrchestratorEvent, type OrchestratorOptions } from "./engine/orchestrator.js";
 export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";
 export { MemoryManager, SUMMARY_MARKER } from "./engine/memory.js";
+export {
+  TokenTracker,
+  type TokenUsage,
+  type UsageSummary,
+} from "./engine/token-tracker.js";
+
+export {
+  PluginRegistry,
+  type PowerplayPlugin,
+  type PluginMeta,
+  type PluginContext,
+  type ProviderFactory,
+  type ToolHandler,
+} from "./plugins.js";
 
 export type {
   AIProvider,

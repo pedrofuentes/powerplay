@@ -69,10 +69,24 @@ export function agentStatus(
     busy: chalk.yellow,
     active: chalk.green,
     offline: chalk.red,
+    "waiting-on-user": chalk.magenta,
+    "waiting-on-agent": chalk.cyan,
+    blocked: chalk.redBright,
+  };
+
+  const statusLabels: Record<string, string> = {
+    idle: "idle",
+    busy: "busy",
+    active: "active",
+    offline: "offline",
+    "waiting-on-user": "⏳ waiting on you",
+    "waiting-on-agent": "⏳ waiting on agent",
+    blocked: "⛔ blocked",
   };
 
   const colorFn = statusColors[status] ?? chalk.white;
-  const statusStr = colorFn(`[${status}]`);
+  const label = statusLabels[status] ?? status;
+  const statusStr = colorFn(`[${label}]`);
   const taskStr = task ? chalk.dim(` → ${task}`) : "";
   return `${name} ${statusStr}${taskStr}`;
 }
