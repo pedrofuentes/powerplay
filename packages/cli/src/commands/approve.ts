@@ -1,18 +1,17 @@
 import { Command } from "commander";
-import { loadConfig, getTeamStore, resolveProviderConfig } from "../utils/config.js";
+import { loadConfig, getTeamStore } from "../utils/config.js";
 import {
   success,
   error,
   warn,
-  info,
 } from "../utils/output.js";
 import {
   Orchestrator,
   TaskStore,
-  createProvider,
 } from "@powerplay/core";
 
 // ── Approve command ─────────────────────────────────────────────────────────
+// Note: approve/reject don't need an AI provider - they're just task state changes
 
 export function createApproveCommand(): Command {
   return new Command("approve")
@@ -20,16 +19,6 @@ export function createApproveCommand(): Command {
     .description("Approve a pending plan or task")
     .action(async (taskId?: string) => {
       try {
-        let providerConfig;
-        try {
-          providerConfig = resolveProviderConfig();
-        } catch {
-          error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
-          );
-          return;
-        }
-
         const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
@@ -44,10 +33,8 @@ export function createApproveCommand(): Command {
         }
 
         const taskStore = new TaskStore();
-        const provider = createProvider(providerConfig);
         const orchestrator = new Orchestrator({
           team,
-          provider,
           taskStore,
         });
 
@@ -73,16 +60,6 @@ export function createRejectCommand(): Command {
     .description("Reject a pending plan or task")
     .action(async (taskId?: string, opts?: { reason?: string }) => {
       try {
-        let providerConfig;
-        try {
-          providerConfig = resolveProviderConfig();
-        } catch {
-          error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
-          );
-          return;
-        }
-
         const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
@@ -99,10 +76,8 @@ export function createRejectCommand(): Command {
         const reason = opts?.reason ?? "Rejected by user";
 
         const taskStore = new TaskStore();
-        const provider = createProvider(providerConfig);
         const orchestrator = new Orchestrator({
           team,
-          provider,
           taskStore,
         });
 

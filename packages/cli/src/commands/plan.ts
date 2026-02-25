@@ -77,6 +77,7 @@ export function createPlanCommand(): Command {
         const orchestrator = new Orchestrator({
           team,
           provider,
+          defaultModel: config.defaultModel,
           taskStore,
           sessionStore,
           knowledgeStore,

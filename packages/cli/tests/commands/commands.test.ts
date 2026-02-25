@@ -460,16 +460,7 @@ describe("CLI commands", () => {
       expect(mockOrchestrator.rejectTask).toHaveBeenCalledWith("task-123", "Not needed");
     });
 
-    it("shows error when no API key", async () => {
-      vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
-        throw new Error("No API key");
-      });
-
-      const cmd = createRejectCommand();
-      await cmd.parseAsync(["node", "test"]);
-
-      expect(captured.error.some((e) => e.includes("API key"))).toBe(true);
-    });
+    // Note: approve/reject commands don't require API key since they're just state changes
   });
 
   // ── status ─────────────────────────────────────────────────────────────
@@ -585,6 +576,8 @@ describe("CLI commands", () => {
     });
 
     it("shows error when no API key", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
       vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
         throw new Error("No API key");
       });
