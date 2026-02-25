@@ -279,6 +279,62 @@ powerplay jobs <jobId>       # Show job details/output
 
 ---
 
+## `powerplay update`
+
+Check for updates and upgrade to the latest version.
+
+```bash
+powerplay update                # Update to latest in current channel
+powerplay update --check        # Check for updates without installing
+powerplay update --channel beta # Update to a specific channel
+```
+
+### Options
+
+```
+-c, --check              Check for updates without installing
+-C, --channel <channel>  Update to a specific channel (stable, beta, edge)
+```
+
+### Release Channels
+
+| Channel | npm Tag | Stability |
+|---------|---------|-----------|
+| `stable` | `@latest` | Production-ready releases |
+| `beta` | `@beta` | Release candidates |
+| `edge` | `@next` | Nightly development builds |
+
+### `update channel`
+
+Get or set the default release channel.
+
+```bash
+powerplay update channel         # Show current channel
+powerplay update channel edge    # Set channel to edge
+```
+
+When you set a channel, subsequent `powerplay update` commands will update within that channel.
+
+### Example Workflow
+
+```bash
+# Check what's available
+powerplay update --check
+# Currently on v1.0.0, v1.1.0 available on stable channel
+
+# Update to latest stable
+powerplay update
+
+# Try beta features
+powerplay update channel beta
+powerplay update
+
+# Go back to stable
+powerplay update --channel stable
+```
+
+---
+
 ## Environment Variables
 
 | Variable | Description |

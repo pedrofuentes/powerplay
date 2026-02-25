@@ -1,0 +1,113 @@
+name: Nightly Edge Release
+
+on:
+  schedule:
+    # Run at 2 AM UTC every day
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  nightly:
+    name: Publish Edge Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check for changes since last release
+        id: changes
+        run: |
+          # Get the latest edge tag
+          LATEST_TAG=$(git tag -l "*-edge.*" --sort=-v:refname | head -n1)
+          if [ -z "$LATEST_TAG" ]; then
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+          else
+            COMMITS=$(git rev-list ${LATEST_TAG}..HEAD --count)
+            if [ "$COMMITS" -gt "0" ]; then
+              echo "has_changes=true" >> $GITHUB_OUTPUT
+            else
+              echo "has_changes=false" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Skip if no changes
+        if: steps.changes.outputs.has_changes == 'false'
+        run: echo "No changes since last release, skipping."
+
+      - name: Install pnpm
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        if: steps.changes.outputs.has_changes == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        if: steps.changes.outputs.has_changes == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        if: steps.changes.outputs.has_changes == 'true'
+        run: pnpm build
+
+      - name: Test
+        if: steps.changes.outputs.has_changes == 'true'
+        run: pnpm test
+
+      - name: Generate edge version
+        if: steps.changes.outputs.has_changes == 'true'
+        id: version
+        run: |
+          BASE_VERSION=$(node -p "require('./packages/cli/package.json').version")
+          # Strip any existing pre-release suffix
+          BASE_VERSION=$(echo $BASE_VERSION | sed 's/-.*$//')
+          TIMESTAMP=$(date +%Y%m%d)
+          VERSION="${BASE_VERSION}-edge.${TIMESTAMP}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Update package versions
+        if: steps.changes.outputs.has_changes == 'true'
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          for pkg in packages/core packages/cli packages/web; do
+            node -e "
+              const fs = require('fs');
+              const pkg = JSON.parse(fs.readFileSync('$pkg/package.json'));
+              pkg.version = '$VERSION';
+              fs.writeFileSync('$pkg/package.json', JSON.stringify(pkg, null, 2) + '\n');
+            "
+          done
+
+      - name: Publish @powerplay/core
+        if: steps.changes.outputs.has_changes == 'true'
+        working-directory: packages/core
+        run: pnpm publish --access public --tag next --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @powerplay/cli
+        if: steps.changes.outputs.has_changes == 'true'
+        working-directory: packages/cli
+        run: pnpm publish --access public --tag next --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Summary
+        if: steps.changes.outputs.has_changes == 'true'
+        run: |
+          echo "## Nightly Edge Release" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version:** ${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **npm tag:** next" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Install with: \`npm install -g @powerplay/cli@next\`" >> $GITHUB_STEP_SUMMARY

@@ -16,6 +16,8 @@ const VALID_KEYS: Record<string, string> = {
   "cloudflare-gateway-id": "cloudflareGatewayId",
   "cloudflare-api-token": "cloudflareApiToken",
   "github-token": "githubToken",
+  "release-channel": "releaseChannel",
+  "token-budget": "tokenBudget",
 };
 
 const SENSITIVE_KEYS = new Set(["anthropic-key", "cloudflare-api-token", "github-token"]);
