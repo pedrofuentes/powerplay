@@ -86,6 +86,7 @@ const mockOrchestrator = {
   streamChatWithAgent: vi.fn(async function* () {}),
   subscribe: vi.fn(),
   listAllTasks: vi.fn(() => []),
+  getAgentStatuses: vi.fn(() => new Map()),
 };
 
 const mockTaskStoreInstance = {

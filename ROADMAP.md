@@ -48,9 +48,24 @@
 - Memory-aware workflow integration
 
 ### Infrastructure
-- Test coverage expanded from 653 to 877 tests
+- Test coverage expanded from 653 to 924 tests
 - Background job system with worker process
 - `TESTING.md` documentation
+- CI pipeline with GitHub Actions (build, lint, test, coverage)
+- Conventional commits with commitlint + husky
+- `CONTRIBUTING.md` guide
+- `CHANGELOG.md` (Keep a Changelog format)
+- Typed error taxonomy (`PowerplayError` base class + specific error types)
+- Zod-based config schema validation
+- Data migration system for JSON store versioning
+- Coverage reporting with thresholds (core: 70%, CLI: 50%)
+- Structured logging (Logger class with levels, sinks, child loggers)
+- Token usage tracking (`TokenTracker`) with budget enforcement
+- `--dry-run` flag for `powerplay run`
+- `--budget` flag for per-run token limits
+- Plugin architecture interfaces (`PowerplayPlugin`, `PluginRegistry`)
+- API stability markers (`@public`, `@internal` JSDoc tags)
+- Security warnings for API key file permissions
 
 ## Planned
 
@@ -91,10 +106,11 @@
 - [ ] SQLite backend option for better query performance
 - [ ] Team/task versioning and rollback
 - [ ] Export to markdown reports
-- [ ] Usage analytics and token tracking per agent/task
+- [x] Usage analytics and token tracking per agent/task
+- [x] Data migration system for store versioning
 
 ### Developer Experience
-- [ ] Plugin system for custom providers and tools
+- [x] Plugin system for custom providers and tools
 - [ ] Configuration file (powerplay.yaml) per project
 - [ ] Git integration (auto-commit agent outputs, PR creation)
 - [ ] VS Code extension

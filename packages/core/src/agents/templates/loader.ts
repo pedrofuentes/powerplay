@@ -55,6 +55,8 @@ function getTemplatesDir(): string {
   return join(__dirname, "..", "..", "..", "..", "..", "templates");
 }
 
+import { TemplateNotFoundError } from "../../errors.js";
+
 // ── Internal helpers ────────────────────────────────────────────────────────
 
 function loadFullRoleTemplate(roleId: string): RoleTemplate {
@@ -63,7 +65,7 @@ function loadFullRoleTemplate(roleId: string): RoleTemplate {
   try {
     content = readFileSync(filePath, "utf-8");
   } catch {
-    throw new Error(`Role template "${roleId}" not found at ${filePath}`);
+    throw new TemplateNotFoundError(roleId, filePath);
   }
   const parsed = YAML.parse(content);
   return RoleTemplateSchema.parse(parsed);
@@ -93,7 +95,7 @@ export function loadRoleTemplate(roleId: string): AgentRole {
   try {
     content = readFileSync(filePath, "utf-8");
   } catch {
-    throw new Error(`Role template "${roleId}" not found at ${filePath}`);
+    throw new TemplateNotFoundError(roleId, filePath);
   }
   const parsed = YAML.parse(content);
   return AgentRoleSchema.parse(parsed);

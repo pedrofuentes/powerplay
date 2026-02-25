@@ -34,11 +34,31 @@ pnpm install
 pnpm build
 ```
 
+## How It Works
+
+You act as VP/director — the manager agent runs the team for you. Here's the chain of command:
+
+| Role | Who | Responsibility |
+|------|-----|----------------|
+| **VP/Director** | You | Review plans, approve/reject tasks, chat with any agent |
+| **Manager agent** | AI | Coordinates the team, decomposes objectives into tasks, assigns work |
+| **Specialist agents** | AI (architect, developer, tester, etc.) | Execute assigned tasks |
+| **Orchestrator** | Core engine | Handles multi-agent coordination and the message bus for inter-agent communication |
+
+Tasks flow through a lifecycle managed by the orchestrator:
+
+```
+pending → planned → approved → in_progress → review → completed
+                 ↘ rejected
+```
+
+You intervene at the **approve/reject** gate. Everything else is handled by the agents.
+
 ## Quick Start
 
-### 1. Configure your provider
+### 1. Set up your provider & team
 
-The easiest way is the interactive wizard:
+The fastest way is the interactive wizard — it configures your AI provider, picks a model, and builds a team in one step:
 
 ```bash
 powerplay init
@@ -61,60 +81,72 @@ powerplay config set provider github-models
 powerplay config set github-token <ghp-...>
 ```
 
-### 2. Create a team
+Then create and activate a team:
 
 ```bash
-powerplay team create --preset startup
+powerplay team create --preset startup   # Manager + Architect + 2 Developers
 powerplay team use "My Team"
 ```
 
-Or use AI-assisted onboarding:
+### 2. Tell the manager to plan the project
 
-```bash
-powerplay init
-```
-
-### 3. Plan work
+Give the manager a high-level objective and it will decompose it into tasks, assign each task to the right specialist agent, and set priorities:
 
 ```bash
 powerplay plan "Build a REST API for user management"
 ```
 
-The manager agent decomposes the objective into tasks and assigns them to team members.
+### 3. Review & approve the plan
 
-### 4. Review and approve
-
-```bash
-powerplay approve          # Approve all planned tasks
-powerplay approve <id>     # Approve a specific task
-powerplay reject <id> -r "Not in scope"
-```
-
-### 5. Execute
+Check what the manager planned, then approve or reject:
 
 ```bash
-powerplay run              # Execute all approved tasks
-powerplay run <id>         # Execute a specific task
+powerplay status                    # See all tasks and their states
+powerplay approve                   # Approve all planned tasks
+powerplay approve <id>              # Approve a specific task
+powerplay reject <id> -r "Needs more detail on auth"
 ```
 
-### 6. Monitor
+### 4. Execute — let agents work
+
+Once tasks are approved, kick off execution. The orchestrator coordinates the agents, routes messages between them, and moves tasks through the lifecycle:
 
 ```bash
-powerplay status           # Terminal dashboard
+powerplay run                       # Execute all approved tasks
+powerplay run <id>                  # Execute a specific task
 ```
 
-Or open the web dashboard:
+### 5. Monitor progress
+
+```bash
+powerplay status                    # Terminal dashboard with task states
+```
+
+Or use the web dashboard for a visual kanban board:
 
 ```bash
 pnpm --filter @powerplay/web dev
 # Open http://localhost:3000
 ```
 
-### 7. Chat with agents
+### 6. Chat with agents
+
+Talk to the manager to ask questions, adjust priorities, or get a status update. You can also chat directly with any specialist:
 
 ```bash
-powerplay chat             # Chat with the manager
-powerplay chat architect   # Chat with a specific agent
+powerplay chat                      # Chat with the manager
+powerplay chat architect            # Chat with the architect
+powerplay chat developer            # Chat with a developer
+```
+
+### TL;DR — the 5 commands
+
+```bash
+powerplay init                      # 1. Configure provider + create team
+powerplay plan "Your objective"     # 2. Manager decomposes into tasks
+powerplay approve                   # 3. You approve the plan
+powerplay run                       # 4. Agents execute
+powerplay status                    # 5. Monitor progress
 ```
 
 ## CLI Command Reference
@@ -191,15 +223,6 @@ Built-in role templates in `templates/roles/`, organized by category:
 | Content | `content-team` | Content Strategist + Copywriter |
 | Marketing | `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager |
 
-### Task Lifecycle
-
-```
-pending → planned → approved → in_progress → review → completed
-                 ↘ rejected
-```
-
-Tasks follow a state machine with enforced valid transitions. The manager agent manages the workflow, and you approve/reject at decision points.
-
 ## Data Storage
 
 All data is stored as JSON files under `~/.powerplay/`:
@@ -251,6 +274,20 @@ pnpm format
 @powerplay/cli     ← Depends on core
 @powerplay/web     ← Depends on core
 ```
+
+## Documentation
+
+Full documentation is available in the [`docs/`](docs/) directory:
+
+- [Configuration Guide](docs/configuration.md) — Provider setup, authentication, model selection
+- [CLI Reference](docs/cli-reference.md) — All commands, options, and usage examples
+- [API Reference](docs/api-reference.md) — `@powerplay/core` public API
+- [Architecture](docs/architecture.md) — Internal architecture and module map
+- [AGENT.md](AGENT.md) — Guidelines for AI coding agents working on this project
+- [TESTING.md](TESTING.md) — Manual testing guide
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Contributor guide
+- [CHANGELOG.md](CHANGELOG.md) — Release history
+- [ROADMAP.md](ROADMAP.md) — Project roadmap
 
 ## License
 

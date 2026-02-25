@@ -7,6 +7,12 @@ import {
   type TeamConfig,
   type TeamMember,
 } from "./types.js";
+import {
+  DuplicateMemberError,
+  MemberNotFoundError,
+  MissingManagerError,
+  MissingTeamNameError,
+} from "../errors.js";
 
 export class TeamBuilder {
   private name: string = "";
@@ -32,10 +38,10 @@ export class TeamBuilder {
   addMember(agent: AgentDefinition, status?: MemberStatus): this {
     const duplicate = this.members.find((m) => m.agent.id === agent.id);
     if (duplicate) {
-      throw new Error(`Member with agent id "${agent.id}" already exists in the team`);
+      throw new DuplicateMemberError(agent.id, "exists");
     }
     if (this.manager && this.manager.id === agent.id) {
-      throw new Error(`Agent "${agent.id}" is already the team manager`);
+      throw new DuplicateMemberError(agent.id, "is-manager");
     }
     const member = TeamMemberSchema.parse({
       agent,
@@ -48,7 +54,7 @@ export class TeamBuilder {
   removeMember(agentId: string): this {
     const idx = this.members.findIndex((m) => m.agent.id === agentId);
     if (idx === -1) {
-      throw new Error(`Member with agent id "${agentId}" not found`);
+      throw new MemberNotFoundError(agentId);
     }
     this.members.splice(idx, 1);
     return this;
@@ -56,10 +62,10 @@ export class TeamBuilder {
 
   build(): TeamConfig {
     if (!this.manager) {
-      throw new Error("Team must have a manager");
+      throw new MissingManagerError();
     }
     if (!this.name) {
-      throw new Error("Team must have a name");
+      throw new MissingTeamNameError();
     }
 
     const now = new Date();

@@ -7,6 +7,7 @@ import {
   TaskSchema,
   CreateTaskInputSchema,
 } from "./types.js";
+import { TaskNotFoundError, InvalidTransitionError } from "../errors.js";
 
 // ── Valid state transitions ──────────────────────────────────────────────────
 
@@ -58,7 +59,7 @@ export class TaskBoard {
 
   getTaskOrThrow(id: string): Task {
     const task = this.tasks.get(id);
-    if (!task) throw new Error(`Task "${id}" not found`);
+    if (!task) throw new TaskNotFoundError(id);
     return task;
   }
 
@@ -287,9 +288,7 @@ export class TaskBoard {
   private validateTransition(from: TaskStatus, to: TaskStatus): void {
     const allowed = VALID_TRANSITIONS[from];
     if (!allowed.includes(to)) {
-      throw new Error(
-        `Invalid transition from "${from}" to "${to}"`,
-      );
+      throw new InvalidTransitionError(from, to);
     }
   }
 }

@@ -7,6 +7,11 @@ import {
   type MemberStatus,
   type TeamConfig,
 } from "./types.js";
+import {
+  TeamNotFoundError,
+  DuplicateMemberError,
+  MemberNotFoundError,
+} from "../errors.js";
 
 export class TeamManager {
   private teams: Map<string, TeamConfig> = new Map();
@@ -30,7 +35,7 @@ export class TeamManager {
   getTeamOrThrow(id: string): TeamConfig {
     const team = this.teams.get(id);
     if (!team) {
-      throw new Error(`Team "${id}" not found`);
+      throw new TeamNotFoundError(id);
     }
     return team;
   }
@@ -63,10 +68,10 @@ export class TeamManager {
     const team = this.getTeamOrThrow(teamId);
     const duplicate = team.members.find((m) => m.agent.id === agent.id);
     if (duplicate) {
-      throw new Error(`Member with agent id "${agent.id}" already exists in team "${teamId}"`);
+      throw new DuplicateMemberError(agent.id, "exists", teamId);
     }
     if (team.manager.id === agent.id) {
-      throw new Error(`Agent "${agent.id}" is already the team manager`);
+      throw new DuplicateMemberError(agent.id, "is-manager", teamId);
     }
     const member = TeamMemberSchema.parse({ agent, status: "idle" });
     return this.updateTeam(teamId, {
@@ -78,7 +83,7 @@ export class TeamManager {
     const team = this.getTeamOrThrow(teamId);
     const idx = team.members.findIndex((m) => m.agent.id === agentId);
     if (idx === -1) {
-      throw new Error(`Member with agent id "${agentId}" not found in team "${teamId}"`);
+      throw new MemberNotFoundError(agentId, teamId);
     }
     const members = [...team.members];
     members.splice(idx, 1);
@@ -89,7 +94,7 @@ export class TeamManager {
     const team = this.getTeamOrThrow(teamId);
     const idx = team.members.findIndex((m) => m.agent.id === agentId);
     if (idx === -1) {
-      throw new Error(`Member with agent id "${agentId}" not found in team "${teamId}"`);
+      throw new MemberNotFoundError(agentId, teamId);
     }
     const members = team.members.map((m) =>
       m.agent.id === agentId ? { ...m, status } : m,
@@ -101,7 +106,7 @@ export class TeamManager {
     const team = this.getTeamOrThrow(teamId);
     const idx = team.members.findIndex((m) => m.agent.id === agentId);
     if (idx === -1) {
-      throw new Error(`Member with agent id "${agentId}" not found in team "${teamId}"`);
+      throw new MemberNotFoundError(agentId, teamId);
     }
     const members = team.members.map((m) =>
       m.agent.id === agentId ? { ...m, currentTask: taskId } : m,
@@ -111,7 +116,7 @@ export class TeamManager {
 
   disbandTeam(id: string): boolean {
     if (!this.teams.has(id)) {
-      throw new Error(`Team "${id}" not found`);
+      throw new TeamNotFoundError(id);
     }
     return this.teams.delete(id);
   }
