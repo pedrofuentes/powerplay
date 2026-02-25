@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { TeamStore, type ProviderConfig } from "@powerplay/core";
+import { TeamStore, type ProviderConfig, type SecurityPolicy } from "@powerplay/core";
 import { z } from "zod";
 
 // ── Paths ───────────────────────────────────────────────────────────────────
@@ -33,10 +33,14 @@ export const CliConfigSchema = z
     githubToken: z.string().optional(),
     tokenBudget: z.number().int().positive().optional(),
     releaseChannel: z.enum(["stable", "beta", "edge"]).optional(),
+    // Security policy stored as pass-through (validated by core)
+    security: z.any().optional(),
   })
   .strict();
 
-export type CliConfig = z.infer<typeof CliConfigSchema>;
+export type CliConfig = z.infer<typeof CliConfigSchema> & {
+  security?: SecurityPolicy;
+};
 
 // ── Config directory ────────────────────────────────────────────────────────
 

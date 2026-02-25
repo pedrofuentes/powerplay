@@ -1,0 +1,266 @@
+# Security Architecture
+
+Powerplay implements defense-in-depth security to ensure AI agents operate safely within defined boundaries.
+
+## Threat Model
+
+### Risks Addressed
+
+| Threat | Impact | Mitigation |
+|--------|--------|------------|
+| **Arbitrary command execution** | System compromise | Command allowlist/denylist with user approval |
+| **File system access** | Data exfiltration, corruption | Working directory sandbox |
+| **Path traversal** | Access to sensitive files | Path validation, sandbox enforcement |
+| **Credential exposure** | API key theft | Environment isolation, audit logging |
+| **Resource exhaustion** | DoS, cost overruns | Token budgets, rate limiting |
+| **Malicious tool injection** | Arbitrary code execution | Tool validation, sandbox mode |
+
+## Security Layers
+
+### 1. Command Execution Guardrails
+
+Agents may need to execute shell commands. The security policy controls what's allowed:
+
+```typescript
+interface CommandPolicy {
+  /** 
+   * Mode: 'strict' requires explicit allowlist, 
+   * 'permissive' allows all except denylist,
+   * 'interactive' prompts for unknown commands
+   */
+  mode: 'strict' | 'permissive' | 'interactive';
+  
+  /** Commands that are always allowed (in strict mode) */
+  allowlist: string[];
+  
+  /** Commands that are always blocked */
+  denylist: string[];
+  
+  /** Commands that require user approval each time */
+  requireApproval: string[];
+  
+  /** Commands permanently approved by the user */
+  permanentlyApproved: string[];
+}
+```
+
+#### Default Denylist
+
+These commands are blocked by default as they pose significant risk:
+
+**Destructive Operations:**
+- `rm -rf /`, `rm -rf ~`, `rm -rf *` (recursive delete of root/home/all)
+- `format`, `mkfs`, `fdisk` (disk formatting)
+- `dd` (raw disk access)
+
+**Privilege Escalation:**
+- `sudo`, `su`, `runas` (running as different user)
+- `chmod 777`, `chmod -R 777` (world-writable permissions)
+- `chown`, `chgrp` (ownership changes)
+
+**Network/Remote Access:**
+- `curl | sh`, `wget | sh` (remote code execution)
+- `nc`, `netcat`, `ncat` (network backdoors)
+- `ssh`, `scp` (remote access)
+- `ftp`, `sftp` (file transfer)
+
+**System Modification:**
+- `shutdown`, `reboot`, `halt`, `poweroff`
+- `kill -9`, `killall`, `pkill`
+- Environment variable exports with sensitive names
+
+**Git Dangerous Operations:**
+- `git push --force`
+- `git reset --hard` on non-working-directory repos
+- `git clean -fdx` (deletes untracked files)
+
+### 2. File System Sandbox
+
+Agents are restricted to operate within a defined sandbox:
+
+```typescript
+interface FileSystemPolicy {
+  /** Root directory for agent operations (defaults to cwd) */
+  workingDirectory: string;
+  
+  /** Whether to allow operations above workingDirectory */
+  allowParentAccess: boolean;  // default: false
+  
+  /** Paths that are always blocked (absolute or relative patterns) */
+  blockedPaths: string[];
+  
+  /** File patterns that are read-only */
+  readOnlyPatterns: string[];
+  
+  /** Maximum file size agents can create (bytes) */
+  maxFileSize: number;
+}
+```
+
+#### Default Blocked Paths
+
+- `~/.ssh/`, `~/.gnupg/` (credentials)
+- `~/.aws/`, `~/.azure/`, `~/.gcloud/` (cloud credentials)
+- `~/.config/`, `~/.local/` (user config)
+- `/etc/`, `/var/`, `/usr/` (system directories)
+- `.env`, `.env.*` files (environment secrets)
+- `*.pem`, `*.key`, `*.pfx` (certificates/keys)
+
+### 3. Permission Escalation System
+
+When an agent needs to perform a restricted action:
+
+1. **Check policy** - Is this explicitly allowed/denied?
+2. **If unknown in interactive mode** - Prompt user:
+   ```
+   ⚠️  Agent "developer" wants to execute: npm install lodash
+   
+   [a] Allow once
+   [p] Allow permanently (add to allowlist)
+   [d] Deny once  
+   [b] Block permanently (add to denylist)
+   [?] Show full command details
+   ```
+3. **Log decision** - Record what was allowed/denied for audit
+
+### 4. Tool Validation
+
+Plugins and tools are validated before execution:
+
+```typescript
+interface ToolPolicy {
+  /** Whether to allow loading external plugins */
+  allowExternalPlugins: boolean;
+  
+  /** Trusted plugin sources (npm scopes, git repos) */
+  trustedSources: string[];
+  
+  /** Whether tools can access network */
+  allowNetworkAccess: boolean;
+  
+  /** Whether tools can spawn subprocesses */
+  allowSubprocesses: boolean;
+}
+```
+
+### 5. Audit Logging
+
+All security-relevant events are logged:
+
+```typescript
+interface AuditEntry {
+  timestamp: Date;
+  agentId: string;
+  action: 'command_exec' | 'file_read' | 'file_write' | 'file_delete' | 
+          'tool_call' | 'permission_request' | 'permission_denied';
+  target: string;  // command, path, or tool name
+  allowed: boolean;
+  approvedBy?: 'policy' | 'user' | 'permanent';
+  details?: Record<string, unknown>;
+}
+```
+
+Logs are stored in `~/.powerplay/audit.log` (JSON Lines format).
+
+## Configuration
+
+Security is configured in `~/.powerplay/config.json`:
+
+```json
+{
+  "security": {
+    "commandPolicy": {
+      "mode": "interactive",
+      "denylist": ["rm -rf", "sudo", "format"],
+      "allowlist": ["npm", "pnpm", "yarn", "node", "git status", "git diff"],
+      "requireApproval": ["git commit", "git push"],
+      "permanentlyApproved": []
+    },
+    "fileSystemPolicy": {
+      "allowParentAccess": false,
+      "blockedPaths": [".env", "*.key", ".ssh/"],
+      "readOnlyPatterns": ["package-lock.json", "pnpm-lock.yaml"],
+      "maxFileSize": 10485760
+    },
+    "toolPolicy": {
+      "allowExternalPlugins": false,
+      "trustedSources": ["@powerplay/*"],
+      "allowNetworkAccess": true,
+      "allowSubprocesses": false
+    },
+    "auditLog": {
+      "enabled": true,
+      "retentionDays": 30,
+      "logPath": "~/.powerplay/audit.log"
+    }
+  }
+}
+```
+
+## CLI Commands
+
+### View Security Status
+
+```bash
+powerplay security status
+```
+
+Shows current security configuration, recent audit events, and any warnings.
+
+### Manage Permissions
+
+```bash
+# List all permissions
+powerplay security permissions
+
+# Add to allowlist
+powerplay security allow "npm install"
+
+# Add to denylist  
+powerplay security deny "rm -rf"
+
+# Remove a rule
+powerplay security remove "npm install"
+
+# Reset to defaults
+powerplay security reset
+```
+
+### View Audit Log
+
+```bash
+# Recent events
+powerplay security audit
+
+# Filter by agent
+powerplay security audit --agent developer
+
+# Filter by action
+powerplay security audit --action command_exec
+
+# Export for analysis
+powerplay security audit --format json > audit.json
+```
+
+## Best Practices
+
+1. **Start with `interactive` mode** - Learn what your agents need before locking down
+2. **Review audit logs regularly** - Catch unexpected behavior early
+3. **Use separate configs for dev/prod** - More permissive in development
+4. **Keep denylist minimal but strong** - Focus on truly dangerous commands
+5. **Allowlist specific commands** - `git commit -m` not just `git`
+6. **Sandbox per-project** - Different projects may need different permissions
+
+## Escape Hatches
+
+For advanced users who need to bypass security:
+
+```bash
+# Run a single command with elevated permissions (requires explicit flag)
+powerplay run --unsafe --allow-all
+
+# Temporarily disable sandbox (shows warning)
+POWERPLAY_UNSAFE=1 powerplay run
+```
+
+These are logged with elevated severity and should only be used when necessary.

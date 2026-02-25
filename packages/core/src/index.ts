@@ -108,3 +108,6 @@ export {
   type GitHubModelsProviderOptions,
 } from "./engine/providers/github-models.js";
 export { createProvider } from "./engine/providers/factory.js";
+
+// Security module
+export * from "./security/index.js";
