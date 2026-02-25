@@ -17,6 +17,7 @@ import {
   ProviderError,
   ProviderRateLimitError,
   BudgetExceededError,
+  ModelTokenLimitError,
   MigrationError,
 } from "../src/errors.js";
 
@@ -38,6 +39,7 @@ describe("Error taxonomy", () => {
       new ProviderError("anthropic", "timeout"),
       new ProviderRateLimitError("anthropic"),
       new BudgetExceededError(1000, 1500),
+      new ModelTokenLimitError("gpt-4o-mini", "github-models"),
       new MigrationError(1, 2),
     ];
 
@@ -148,6 +150,33 @@ describe("Error taxonomy", () => {
       expect(err.usedTokens).toBe(1500);
       expect(err.message).toContain("1500");
       expect(err.message).toContain("1000");
+    });
+  });
+
+  describe("ModelTokenLimitError", () => {
+    it("has correct properties", () => {
+      const err = new ModelTokenLimitError("gpt-4o-mini", "github-models");
+      expect(err.code).toBe(ErrorCode.MODEL_TOKEN_LIMIT);
+      expect(err.model).toBe("gpt-4o-mini");
+      expect(err.provider).toBe("github-models");
+      expect(err.message).toContain("gpt-4o-mini");
+    });
+
+    it("includes max tokens when provided", () => {
+      const err = new ModelTokenLimitError("gpt-4o-mini", "github-models", {
+        maxTokens: 8000,
+      });
+      expect(err.maxTokens).toBe(8000);
+      expect(err.message).toContain("8,000");
+    });
+
+    it("includes suggestions when provided", () => {
+      const err = new ModelTokenLimitError("gpt-4o-mini", "github-models", {
+        suggestions: ["gpt-4o", "llama-3.3-70b"],
+      });
+      expect(err.suggestions).toEqual(["gpt-4o", "llama-3.3-70b"]);
+      expect(err.message).toContain("gpt-4o");
+      expect(err.message).toContain("llama-3.3-70b");
     });
   });
 
