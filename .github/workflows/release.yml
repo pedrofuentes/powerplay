@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel"
+        required: true
+        default: "edge"
+        type: choice
+        options:
+          - stable
+          - beta
+          - edge
+
+jobs:
+  release:
+    name: Build & Publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test
+        run: pnpm test
+
+      - name: Determine release channel
+        id: channel
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "channel=${{ inputs.channel }}" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.ref_name }}" == *"-beta"* ]]; then
+            echo "channel=beta" >> $GITHUB_OUTPUT
+          elif [[ "${{ github.ref_name }}" == *"-edge"* ]] || [[ "${{ github.ref_name }}" == *"-alpha"* ]]; then
+            echo "channel=edge" >> $GITHUB_OUTPUT
+          else
+            echo "channel=stable" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Determine npm tag
+        id: tag
+        run: |
+          CHANNEL="${{ steps.channel.outputs.channel }}"
+          if [ "$CHANNEL" = "stable" ]; then
+            echo "npm_tag=latest" >> $GITHUB_OUTPUT
+          elif [ "$CHANNEL" = "beta" ]; then
+            echo "npm_tag=beta" >> $GITHUB_OUTPUT
+          else
+            echo "npm_tag=next" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # For manual dispatch, use version from package.json with timestamp for edge
+            VERSION=$(node -p "require('./packages/cli/package.json').version")
+            if [ "${{ steps.channel.outputs.channel }}" = "edge" ]; then
+              TIMESTAMP=$(date +%Y%m%d%H%M%S)
+              VERSION="${VERSION}-edge.${TIMESTAMP}"
+            fi
+          else
+            VERSION="${{ github.ref_name }}"
+            VERSION="${VERSION#v}"
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Update package versions
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          # Update all package.json files
+          for pkg in packages/core packages/cli packages/web; do
+            node -e "
+              const fs = require('fs');
+              const pkg = JSON.parse(fs.readFileSync('$pkg/package.json'));
+              pkg.version = '$VERSION';
+              fs.writeFileSync('$pkg/package.json', JSON.stringify(pkg, null, 2) + '\n');
+            "
+          done
+          # Update root package.json
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json'));
+            pkg.version = '$VERSION';
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          "
+
+      - name: Publish @powerplay/core
+        working-directory: packages/core
+        run: pnpm publish --access public --tag ${{ steps.tag.outputs.npm_tag }} --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @powerplay/cli
+        working-directory: packages/cli
+        run: pnpm publish --access public --tag ${{ steps.tag.outputs.npm_tag }} --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v1
+        with:
+          generate_release_notes: true
+          prerelease: ${{ steps.channel.outputs.channel != 'stable' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summary
+        run: |
+          echo "## Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Version:** ${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Channel:** ${{ steps.channel.outputs.channel }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **npm tag:** ${{ steps.tag.outputs.npm_tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Install with:" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "npm install -g @powerplay/cli@${{ steps.tag.outputs.npm_tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY

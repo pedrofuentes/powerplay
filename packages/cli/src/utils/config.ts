@@ -32,6 +32,7 @@ export const CliConfigSchema = z
     cfUpstreamApiKey: z.string().optional(),
     githubToken: z.string().optional(),
     tokenBudget: z.number().int().positive().optional(),
+    releaseChannel: z.enum(["stable", "beta", "edge"]).optional(),
   })
   .strict();
 
