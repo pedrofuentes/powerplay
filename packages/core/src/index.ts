@@ -107,6 +107,11 @@ export {
   GitHubModelsProvider,
   type GitHubModelsProviderOptions,
 } from "./engine/providers/github-models.js";
+export {
+  CopilotProvider,
+  type CopilotProviderOptions,
+  type DeviceFlowResult,
+} from "./engine/providers/copilot.js";
 export { createProvider } from "./engine/providers/factory.js";
 
 // Security module
