@@ -23,7 +23,7 @@ export const CliConfigSchema = z
     anthropicKey: z.string().optional(),
     defaultTeam: z.string().optional(),
     activeTeamId: z.string().optional(),
-    provider: z.enum(["anthropic", "cloudflare-gateway", "github-models"]).optional(),
+    provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot"]).optional(),
     defaultModel: z.string().optional(),
     cloudflareAccountId: z.string().optional(),
     cloudflareGatewayId: z.string().optional(),
@@ -31,6 +31,7 @@ export const CliConfigSchema = z
     cfUpstream: z.string().optional(),
     cfUpstreamApiKey: z.string().optional(),
     githubToken: z.string().optional(),
+    copilotAccessToken: z.string().optional(),
     tokenBudget: z.number().int().positive().optional(),
     releaseChannel: z.enum(["stable", "beta", "edge"]).optional(),
     // Security policy stored as pass-through (validated by core)
@@ -117,6 +118,17 @@ export function resolveProviderConfig(): ProviderConfig {
       );
     }
     return { type: "github-models", token };
+  }
+
+  if (providerType === "copilot") {
+    const accessToken = config.copilotAccessToken;
+    if (!accessToken) {
+      throw new Error(
+        "GitHub Copilot requires authentication. " +
+          "Run: powerplay init copilot",
+      );
+    }
+    return { type: "copilot", accessToken };
   }
 
   if (providerType === "cloudflare-gateway") {
