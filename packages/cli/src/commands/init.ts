@@ -4,6 +4,11 @@ import {
   saveConfig,
   resolveProviderConfig,
   getTeamStore,
+  loadProjectConfig,
+  saveProjectConfig,
+  hasProjectConfig,
+  getProjectConfigPath,
+  type ProjectConfig,
 } from "../utils/config.js";
 import {
   header,
@@ -400,6 +405,103 @@ export function createInitCommand(): Command {
         dim("Or run: powerplay init model");
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
+      }
+    });
+
+  // ── init project subcommand ───────────────────────────────────────────────
+  cmd.command("project")
+    .description("Initialize project-local configuration (.powerplay.json)")
+    .action(async () => {
+      const rl = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      });
+
+      try {
+        header("Project Initialization");
+        console.log();
+        
+        // Check if project config already exists
+        if (hasProjectConfig()) {
+          const existing = loadProjectConfig();
+          info(`Existing .powerplay.json found with team: ${existing?.team}`);
+          const overwrite = await rl.question("Overwrite? (y/N): ");
+          if (overwrite.toLowerCase() !== "y") {
+            dim("Keeping existing configuration.");
+            return;
+          }
+        }
+
+        // List available teams
+        const teamStore = getTeamStore();
+        const teams = teamStore.list();
+        
+        if (teams.length === 0) {
+          warn("No teams found. Run: powerplay init team");
+          return;
+        }
+
+        info("Available teams:");
+        teams.forEach((t, i) => {
+          dim(`  ${i + 1}. ${t.name}`);
+        });
+        console.log();
+
+        // Select team
+        const teamChoice = await rl.question(`Select team (1-${teams.length}): `);
+        const teamIndex = parseInt(teamChoice, 10) - 1;
+        if (isNaN(teamIndex) || teamIndex < 0 || teamIndex >= teams.length) {
+          error("Invalid selection.");
+          return;
+        }
+        const selectedTeam = teams[teamIndex];
+
+        // Optional: override provider
+        const globalConfig = loadConfig();
+        let projectProvider: ProjectConfig["provider"];
+        
+        const overrideProvider = await rl.question(
+          `Override provider? (current: ${globalConfig.provider ?? "anthropic"}) (y/N): `
+        );
+        if (overrideProvider.toLowerCase() === "y") {
+          const providers = ["anthropic", "cloudflare-gateway", "github-models", "copilot"];
+          info("Available providers:");
+          providers.forEach((p, i) => dim(`  ${i + 1}. ${p}`));
+          const providerChoice = await rl.question("Select provider: ");
+          const providerIndex = parseInt(providerChoice, 10) - 1;
+          if (providerIndex >= 0 && providerIndex < providers.length) {
+            projectProvider = providers[providerIndex] as ProjectConfig["provider"];
+          }
+        }
+
+        // Optional: override model
+        let projectModel: string | undefined;
+        const overrideModel = await rl.question(
+          `Override model? (current: ${globalConfig.defaultModel ?? "default"}) (y/N): `
+        );
+        if (overrideModel.toLowerCase() === "y") {
+          projectModel = (await rl.question("Model ID: ")).trim() || undefined;
+        }
+
+        // Create project config
+        const projectConfig: ProjectConfig = {
+          team: selectedTeam.name,
+          ...(projectProvider && { provider: projectProvider }),
+          ...(projectModel && { defaultModel: projectModel }),
+        };
+
+        saveProjectConfig(projectConfig);
+        console.log();
+        success(`Created ${getProjectConfigPath()}`);
+        dim(`Team: ${selectedTeam.name}`);
+        if (projectProvider) dim(`Provider: ${projectProvider}`);
+        if (projectModel) dim(`Model: ${projectModel}`);
+        console.log();
+        dim("Run: powerplay plan \"<your objective>\"");
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      } finally {
+        rl.close();
       }
     });
 

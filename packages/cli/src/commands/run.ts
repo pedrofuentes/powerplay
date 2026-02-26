@@ -1,5 +1,7 @@
+import { existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { Command } from "commander";
-import { loadConfig, getTeamStore, resolveProviderConfig } from "../utils/config.js";
+import { loadEffectiveConfig, getTeamStore, resolveProviderConfig, hasProjectConfig } from "../utils/config.js";
 import {
   header,
   success,
@@ -35,10 +37,14 @@ export function createRunCommand(): Command {
     .action(async (taskId: string | undefined, opts: { stream: boolean; delegate?: boolean; dryRun?: boolean; budget?: number }) => {
       try {
         // Load active team first (check team before provider for better UX)
-        const config = loadConfig();
+        const config = loadEffectiveConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
-          warn("No active team. Run: powerplay team use <name>");
+          if (hasProjectConfig()) {
+            error("Project .powerplay.json is missing 'team' field.");
+          } else {
+            warn("No team configured. Run: powerplay init project");
+          }
           return;
         }
 
@@ -51,7 +57,7 @@ export function createRunCommand(): Command {
         // Resolve provider
         let providerConfig;
         try {
-          providerConfig = resolveProviderConfig();
+          providerConfig = resolveProviderConfig(config);
         } catch {
           error(
             "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
@@ -66,6 +72,9 @@ export function createRunCommand(): Command {
         }
 
         header("Executing Tasks");
+        if (config.teamSource === "project") {
+          dim(`Using team "${team.name}" from .powerplay.json`);
+        }
         info(`Team: ${team.name}`);
 
         // Dry-run mode: show what would execute without calling AI
@@ -129,12 +138,23 @@ export function createRunCommand(): Command {
         // Create security manager from config
         const defaultPolicy = getDefaultSecurityPolicy();
         const securityPolicy = config.security ?? defaultPolicy;
-        // Ensure working directory is set to current working directory
+        // Ensure working directory is set — use sandbox in dev mode
+        let workingDirectory = process.cwd();
+        if (config.devMode) {
+          const sandboxPath = config.sandboxPath
+            ? resolve(config.sandboxPath)
+            : resolve(process.cwd(), "sandbox");
+          if (!existsSync(sandboxPath)) {
+            mkdirSync(sandboxPath, { recursive: true });
+          }
+          workingDirectory = sandboxPath;
+          dim(`Dev mode: file operations sandboxed to ${workingDirectory}`);
+        }
         const policyWithCwd = {
           ...securityPolicy,
           fileSystemPolicy: {
             ...securityPolicy.fileSystemPolicy,
-            workingDirectory: process.cwd(),
+            workingDirectory,
           },
         };
         const securityManager = new SecurityManager({ policy: policyWithCwd });
