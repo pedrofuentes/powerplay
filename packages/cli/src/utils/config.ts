@@ -904,13 +904,15 @@ function matchesProtectedPattern(filePath: string, pattern: string): boolean {
   const fileName = basename(filePath);
   const normalizedPath = normalize(filePath);
   
-  // Simple glob matching
-  // Convert glob pattern to regex
+  // Convert glob pattern to regex.
+  // IMPORTANT: Escape dots and convert path separators BEFORE expanding
+  // glob wildcards to avoid corrupting the generated regex.
   const regexPattern = pattern
+    .replace(/\./g, "\\.")              // escape dots first
+    .replace(/\//g, "[\\\\/]")          // cross-platform path separators
     .replace(/\*\*/g, "<<<GLOBSTAR>>>")
     .replace(/\*/g, "[^/\\\\]*")
     .replace(/<<<GLOBSTAR>>>/g, ".*")
-    .replace(/\./g, "\\.")
     .replace(/\?/g, ".");
   
   const regex = new RegExp(`(^|[\\\\/])${regexPattern}$`, "i");
