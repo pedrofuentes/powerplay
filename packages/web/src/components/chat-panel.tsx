@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ChangeEvent } from "react";
+import { useState, useEffect, type FormEvent, type ChangeEvent } from "react";
 
 interface ChatMessage {
   role: "user" | "agent";
@@ -8,6 +8,7 @@ interface ChatMessage {
 }
 
 interface ChatPanelProps {
+  agentId: string;
   agentName: string;
 }
 
@@ -107,9 +108,32 @@ function agentBubbleStyle(): React.CSSProperties {
   };
 }
 
-export function ChatPanel({ agentName }: ChatPanelProps): React.JSX.Element {
+export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Element {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [hasHistory, setHasHistory] = useState(false);
+
+  // Load chat history on mount
+  useEffect(() => {
+    async function loadHistory(): Promise<void> {
+      try {
+        const res = await fetch(`/api/agents/${agentId}/chat`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.messages && data.messages.length > 0) {
+            setMessages(data.messages);
+            setHasHistory(true);
+          }
+        }
+      } catch {
+        // Failed to load history - continue without it
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadHistory();
+  }, [agentId]);
 
   function handleSubmit(e: FormEvent): void {
     e.preventDefault();
@@ -127,8 +151,13 @@ export function ChatPanel({ agentName }: ChatPanelProps): React.JSX.Element {
 
   return (
     <div style={containerStyle}>
-      <div style={headerStyle}>Chat with {agentName}</div>
-      {messages.length === 0 ? (
+      <div style={headerStyle}>
+        Chat with {agentName}
+        {hasHistory && <span style={{ fontWeight: 400, color: "#64748b", marginLeft: 8 }}>(continued)</span>}
+      </div>
+      {loading ? (
+        <div style={emptyStyle}>Loading conversation...</div>
+      ) : messages.length === 0 ? (
         <div style={emptyStyle}>
           Send a message to start a conversation with {agentName}.
           <br />
