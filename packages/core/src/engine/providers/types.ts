@@ -47,8 +47,9 @@ export interface AIProvider {
   /**
    * Fetch available models from the provider API.
    * Optional - some providers require API calls to get actual availability.
+   * @param forceRefresh - If true, bypasses cache and fetches fresh data
    */
-  fetchAvailableModels?(): Promise<ModelInfo[]>;
+  fetchAvailableModels?(forceRefresh?: boolean): Promise<ModelInfo[]>;
   
   /**
    * Validate that a model ID works with this provider.
