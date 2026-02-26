@@ -172,3 +172,153 @@ powerplay config get defaultTeam
 ```
 
 Each team has its own task board and agent sessions. Switching teams switches the entire context.
+
+---
+
+## Per-Project Configuration
+
+Each project can have its own `.powerplay.json` file that specifies which team to use and optionally overrides global settings:
+
+```json
+{
+  "team": "frontend-team",
+  "provider": "github-models",
+  "defaultModel": "claude-sonnet-4-20250514"
+}
+```
+
+Create one interactively:
+
+```bash
+powerplay init project
+```
+
+### Configuration Hierarchy
+
+1. **Project `.powerplay.json`** — team (required), optional provider/model overrides
+2. **Global `~/.powerplay/config.json`** — API keys, default provider, default model
+
+### How Teams and Projects Relate
+
+- **Teams are global.** They're stored in `~/.powerplay/data/teams/` and created once.
+- **Projects reference teams by name.** The `.powerplay.json` file's `team` field is a team name.
+- You create teams once and **reuse them across projects**.
+
+When you run `powerplay plan` or `powerplay run`, the CLI automatically detects `.powerplay.json` in the current directory and uses the team specified there.
+
+### Available Project Config Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `team` | string (required) | Team name to use for this project |
+| `provider` | string | Override global provider |
+| `defaultModel` | string | Override global model |
+| `sandboxPath` | string | Custom sandbox directory |
+| `devMode` | boolean | Enable dev mode for this project |
+
+---
+
+## Credential Storage
+
+API keys and tokens can be stored securely in the system keychain instead of plaintext in `config.json`.
+
+### Supported Keystores
+
+| Platform | Keystore |
+|----------|----------|
+| Windows | Credential Manager |
+| macOS | Keychain |
+| Linux | Secret Service (libsecret) |
+
+### Migration
+
+Move existing plaintext credentials to the keychain:
+
+```bash
+powerplay credentials migrate
+```
+
+### Credential Priority
+
+When resolving credentials, powerplay checks in order:
+
+1. **Environment variable** (e.g., `ANTHROPIC_API_KEY`) — highest priority
+2. **System keychain** — secure storage
+3. **Config file** — plaintext fallback
+
+### Managing Credentials
+
+```bash
+# Check where credentials are stored
+powerplay credentials status
+
+# Store a credential in keychain
+powerplay credentials set anthropic-key
+
+# List stored credentials
+powerplay credentials list
+```
+
+See `docs/cli-reference.md` for the full credentials command reference.
+
+---
+
+## Directory Trust
+
+Before agents can operate in a directory, it must be explicitly trusted. This prevents accidental file modifications in untrusted locations.
+
+### Trust Modes
+
+| Mode | Access |
+|------|--------|
+| `full` (default) | Read, write, and delete |
+| `read-only` | Read only, no modifications |
+
+### Automatic Trust
+
+Some directories are automatically trusted:
+
+- System temp directories (`$TEMP`, `/tmp`)
+- Directories with a `.powerplay.json` config file
+- Sandbox directories (when dev mode is enabled)
+
+### Managing Trust
+
+```bash
+powerplay security trust                # Trust cwd (full)
+powerplay security trust --read-only    # Read-only trust
+powerplay security trust --expires 24   # Expires in 24 hours
+powerplay security untrust /path        # Remove trust
+powerplay security list-trusted         # List trusted dirs
+```
+
+Trust is hierarchical — subdirectories inherit trust from their parent. See `docs/security.md` for full details.
+
+---
+
+## Dev Mode
+
+When developing powerplay itself, enable dev mode to isolate agent file operations to a `sandbox/` directory:
+
+```bash
+# Enable dev mode
+powerplay config set dev-mode true
+
+# Optionally set a custom sandbox path
+powerplay config set sandbox-path ./my-sandbox
+
+# Check current settings
+powerplay config list
+```
+
+When dev mode is enabled:
+
+- All agent file operations are restricted to the sandbox directory
+- The sandbox directory is auto-created if it doesn't exist
+- A warning is shown when running tasks indicating sandbox mode is active
+
+To disable:
+
+```bash
+powerplay config set dev-mode false
+```

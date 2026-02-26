@@ -47,8 +47,30 @@
 - Knowledge persistence layer
 - Memory-aware workflow integration
 
+### Phase 7: Directory Trust & Security Enhancements
+- Directory trust system with prompt-based workflow (y/a/n)
+- Trust modes: `full` (read/write/delete) and `read-only`
+- Time-limited trust with `--expires <hours>` option
+- Automatic trust cleanup for expired entries
+- Protected file patterns (`.env`, `*.pem`, SSH keys, cloud credentials)
+- Override mechanism for protected files (`unprotect`/`protect`)
+- Automatic trust for system temp directories (`$TEMP`, `/tmp`)
+- Automatic trust for directories with `.powerplay.json` config
+- Git-tracked file protection toggle
+- Per-project configuration via `.powerplay.json`
+- `init project` command for project-level config
+- Security commands: `trust`, `untrust`, `list-trusted`, `protected-files`, `unprotect`, `protect`, `git-protect`
+
+### Phase 8: Secure Credential Storage
+- System keychain integration via `keytar` (Windows Credential Manager, macOS Keychain, Linux libsecret)
+- `credentials` command: `status`, `set`, `get`, `delete`, `list`, `migrate`
+- Async credential resolution with priority: environment > keychain > config file
+- Migration utility to move plaintext credentials from config.json to keychain
+- Security warnings when credentials stored in plaintext
+- Graceful fallback when keychain unavailable
+
 ### Infrastructure
-- Test coverage expanded from 653 to 924 tests
+- Test coverage expanded from 653 to 1187 tests
 - Background job system with worker process
 - `TESTING.md` documentation
 - CI pipeline with GitHub Actions (build, lint, test, coverage)
@@ -114,3 +136,10 @@
 - [ ] Configuration file (powerplay.yaml) per project
 - [ ] Git integration (auto-commit agent outputs, PR creation)
 - [ ] VS Code extension
+
+### Security Enhancements
+- [ ] Project boundary detection (auto-detect project root via package.json, .git, Cargo.toml, etc.)
+- [ ] Suggest trusting entire project when running from subdirectory
+- [ ] Trust inheritance visualization in `security status`
+- [ ] Integrate protected file checks into file system validator
+- [ ] Integrate git-tracked protection into file operations
