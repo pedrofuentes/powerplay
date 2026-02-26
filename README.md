@@ -401,6 +401,25 @@ pnpm lint
 pnpm format
 ```
 
+### Debugging
+
+```bash
+# Enable verbose/debug logging on any command
+powerplay status --verbose
+
+# Or via environment variable
+POWERPLAY_LOG_LEVEL=DEBUG powerplay status
+
+# Dry-run mode — preview task execution without AI calls
+powerplay run --dry-run
+```
+
+**VS Code:** Open the project and use the built-in debug configurations (`.vscode/launch.json`):
+- **Debug CLI Command** — step-debug any CLI command with breakpoints
+- **Debug Current Test File** — open a `*.test.ts` file and press F5
+- **Debug Core/CLI Tests** — run an entire test suite with debugger attached
+- **Debug Web (Next.js)** — debug the web dashboard server-side
+
 ### Dev Mode (Sandbox Isolation)
 
 When developing Powerplay itself, enable dev mode to isolate agent file operations to a `sandbox/` directory:

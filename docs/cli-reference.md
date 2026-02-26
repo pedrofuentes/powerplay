@@ -9,7 +9,10 @@ Complete reference for all `powerplay` CLI commands.
 ```
 powerplay --version    Show version number
 powerplay --help       Show help
+powerplay -v           Enable verbose/debug logging
 ```
+
+The `--verbose` / `-v` flag can be added to any command to enable debug-level logging output. Equivalent to setting `POWERPLAY_LOG_LEVEL=DEBUG`.
 
 ---
 

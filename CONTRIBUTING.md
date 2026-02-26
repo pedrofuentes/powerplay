@@ -114,6 +114,14 @@ Commitlint is enforced via a Git hook — non-conforming commits will be rejecte
 - Mock all external dependencies (AI providers, file system)
 - No real API calls in tests
 - Aim for meaningful coverage, not 100% line coverage
+- Shared test helpers are in `packages/core/tests/helpers/` and `packages/cli/tests/helpers/` — use `makeAgent()`, `makeTask()`, `makeMockProvider()`, etc. instead of writing inline mocks
+
+### Debugging
+
+- Add `--verbose` (or `-v`) to any CLI command for debug-level logging
+- Set `POWERPLAY_LOG_LEVEL=DEBUG` environment variable for persistent debug output
+- Use `powerplay run --dry-run` to preview task execution without AI calls
+- VS Code debug configurations are in `.vscode/launch.json` — press F5 to debug CLI commands or test files
 
 ### Code Style
 
