@@ -38,6 +38,9 @@ vi.mock("../../src/utils/config.js", () => ({
   getTeamStore: vi.fn(() => mockTeamStore),
   getApiKey: vi.fn(() => "test-api-key"),
   resolveProviderConfig: vi.fn(() => ({ type: "anthropic", apiKey: "test-api-key" })),
+  isDirectoryTrusted: vi.fn(() => true),
+  trustDirectory: vi.fn(() => true),
+  wouldTrustHomeDirectory: vi.fn(() => false),
 }));
 
 // ── Mock output utilities (capture calls without printing) ──────────────────

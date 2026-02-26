@@ -106,6 +106,97 @@ interface FileSystemPolicy {
 - `.env`, `.env.*` files (environment secrets)
 - `*.pem`, `*.key`, `*.pfx` (certificates/keys)
 
+#### Directory Trust
+
+Before agents can operate in a directory, it must be explicitly trusted. This adds an extra layer of confirmation to prevent accidental file modifications.
+
+**Trust prompt** (shown on first `powerplay run` in a directory):
+```
+⚠️  Directory not trusted: /home/user/projects/my-app
+Agents will have read/write access to files in this directory.
+
+Trust this directory? [y]es / [a]lways / [n]o:
+```
+
+- `y` (yes) — Trust for this session only
+- `a` (always) — Permanently add to `~/.powerplay/config.json`
+- `n` (no) — Abort the command
+
+**Managing trust:**
+```bash
+powerplay security trust              # Trust current directory (full access)
+powerplay security trust --read-only  # Trust with read-only access
+powerplay security trust --expires 24 # Trust expires in 24 hours
+powerplay security untrust /path      # Remove trust
+powerplay security list-trusted       # List all trusted dirs
+powerplay security list-trusted --all # Include expired entries
+powerplay security list-trusted --cleanup  # Remove expired entries
+```
+
+**Trust modes:**
+- `full` (default) — Read, write, and delete access
+- `read-only` — Read access only, no modifications
+
+**Automatic trust:**
+The following directories are implicitly trusted:
+- **System temp directories** — `$TEMP`, `$TMPDIR`, `/tmp` (full access)
+- **Directories with `.powerplay.json`** — Project configs indicate trusted workspace (full access)
+- **Sandbox directories** — When dev mode is enabled
+
+**Trust storage** — `~/.powerplay/config.json`:
+```json
+{
+  "trustedDirectories": [
+    { "path": "/home/user/projects/my-app", "mode": "full" },
+    { "path": "/home/user/projects/read-only-app", "mode": "read-only" },
+    { "path": "/tmp/experiment", "mode": "full", "expiresAt": "2024-12-31T23:59:59Z" }
+  ]
+}
+```
+
+**Important:** Never trust your home directory. Agents would have access to all personal files.
+
+#### Protected Files
+
+Certain sensitive files are protected even within trusted directories. Agents cannot read or modify these files unless explicitly unprotected.
+
+**Default protected patterns:**
+- `.env`, `.env.*` — Environment secrets
+- `*.pem`, `*.key`, `*.p12`, `*.pfx` — Certificates/keys
+- `id_rsa*`, `id_ed25519*`, `id_ecdsa*` — SSH keys
+- `*.gpg`, `*.asc` — GPG keys
+- `.npmrc`, `.pypirc`, `.netrc`, `.git-credentials` — Credential files
+- `**/credentials.json`, `**/service-account*.json` — Cloud credentials
+- `**/.aws/credentials`, `**/.kube/config` — Cloud configs
+
+**Managing protected files:**
+```bash
+powerplay security protected-files     # List all patterns
+powerplay security unprotect file.env  # Allow agent access
+powerplay security protect file.env    # Re-protect a file
+```
+
+**Config override** — `~/.powerplay/config.json`:
+```json
+{
+  "unprotectedFiles": [
+    "/path/to/explicitly/allowed.env"
+  ]
+}
+```
+
+#### Git-Tracked File Protection
+
+Enable extra protection for files within git repositories:
+
+```bash
+powerplay security git-protect --on   # Enable protection
+powerplay security git-protect --off  # Disable protection
+powerplay security git-protect        # Show current status
+```
+
+When enabled, agents are more cautious about modifying tracked files and may request additional confirmation.
+
 ### 3. Permission Escalation System
 
 When an agent needs to perform a restricted action:
