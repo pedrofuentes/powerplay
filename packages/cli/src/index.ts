@@ -26,7 +26,13 @@ program
   .description(
     "Manage a team of AI agents — delegate, plan, and collaborate from your terminal",
   )
-  .version(VERSION);
+  .version(VERSION)
+  .option("-v, --verbose", "enable debug logging")
+  .hook("preAction", (thisCommand) => {
+    if (thisCommand.opts()["verbose"]) {
+      process.env["POWERPLAY_LOG_LEVEL"] = "DEBUG";
+    }
+  });
 
 program.addCommand(createConfigCommand());
 program.addCommand(createTeamCommand());

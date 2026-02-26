@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 1213+ tests)
+pnpm test             # Run all tests (must pass — 1221+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -77,6 +77,32 @@ powerplay/
 
 - **Task lifecycle:** `pending → planned → approved → in_progress → review → completed` (`rejected` as side state)
 - **Agent statuses:** `idle`, `active`, `busy`, `waiting-on-user`, `waiting-on-agent`, `blocked`, `offline`
+
+## Debugging
+
+```bash
+# Enable debug logging (verbose output)
+powerplay status --verbose            # Per-command
+POWERPLAY_LOG_LEVEL=DEBUG powerplay status  # Via environment
+
+# Dry-run mode — preview execution without AI calls
+powerplay run --dry-run
+
+# Dev mode — isolate agent file operations to sandbox/
+powerplay config set dev-mode true
+powerplay config set sandbox-path ./sandbox
+```
+
+**VS Code:** Debug configurations are in `.vscode/launch.json`:
+- "Debug CLI Command" / "Debug CLI Command (Custom)" — F5 to step-debug any CLI command
+- "Debug Current Test File" — open a test file and F5
+- "Debug Core Tests" / "Debug CLI Tests" — run full test suite with debugger
+- "Debug Web (Next.js)" — debug the web dashboard server-side
+
+**Shared test helpers** are in `packages/core/tests/helpers/` and `packages/cli/tests/helpers/`:
+- `makeAgent()`, `makeTask()`, `makeTeam()`, `makeMember()` — test data factories
+- `makeMockProvider()`, `mockAnthropicResponse()` — AI provider mocks
+- `mockConfig()`, `mockTeamStore()` — CLI mock utilities
 
 ## Common Pitfalls
 
