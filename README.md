@@ -17,13 +17,13 @@ powerplay/
 └── pnpm-workspace.yaml
 ```
 
-**Tech stack:** TypeScript, pnpm workspaces, Turborepo, multi-provider AI engine (Anthropic, Cloudflare AI Gateway, GitHub Models), Commander.js, Next.js 15 (App Router), JSON file persistence, Vitest.
+**Tech stack:** TypeScript, pnpm workspaces, Turborepo, multi-provider AI engine (Anthropic, Cloudflare AI Gateway, GitHub Models, GitHub Copilot), Commander.js, Next.js 15 (App Router), JSON file persistence, Vitest.
 
 ## Prerequisites
 
 - Node.js >= 22.0.0
 - pnpm >= 9.0.0
-- An API key for one of the supported providers (Anthropic, Cloudflare AI Gateway, GitHub Models)
+- An API key for one of the supported providers (Anthropic, Cloudflare AI Gateway, GitHub Models, or a GitHub Copilot subscription)
 
 ## Installation
 
@@ -79,6 +79,9 @@ powerplay config set cloudflare-gateway-id <id>
 # Option C: GitHub Models
 powerplay config set provider github-models
 powerplay config set github-token <ghp-...>
+
+# Option D: GitHub Copilot (premium models via your subscription)
+powerplay init copilot
 ```
 
 Then create and activate a team:
@@ -154,6 +157,9 @@ powerplay status                    # 5. Monitor progress
 | Command | Description |
 |---------|-------------|
 | `powerplay init` | AI-assisted team onboarding wizard |
+| `powerplay init model` | Configure or change the default AI model |
+| `powerplay init team` | Create or reconfigure your AI agent team |
+| `powerplay init copilot` | Authenticate with GitHub Copilot (premium models) |
 | `powerplay config set <key> <value>` | Set configuration value |
 | `powerplay config get <key>` | Get configuration value |
 | `powerplay config list` | List all configuration |

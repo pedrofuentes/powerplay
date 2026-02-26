@@ -69,6 +69,7 @@ core/src/
 │       ├── anthropic.ts     # Anthropic native API
 │       ├── openai-compatible.ts  # Base class for OpenAI-format APIs
 │       ├── github-models.ts # GitHub Models provider
+│       ├── copilot.ts       # GitHub Copilot provider (device code OAuth)
 │       └── cloudflare.ts    # Cloudflare AI Gateway (delegates to upstream)
 ├── persistence/     # Data storage
 │   ├── store.ts     # JsonStore — generic JSON file persistence
@@ -157,9 +158,12 @@ All providers implement the `AIProvider` interface:
 
 ```typescript
 interface AIProvider {
+  readonly name: string;
+  readonly models: ModelInfo[];
   chat(params: ProviderChatParams): Promise<ProviderChatResult>;
-  streamChat?(params: ProviderChatParams): AsyncGenerator<StreamEvent>;
-  listModels(): ModelInfo[];
+  stream(params: ProviderChatParams): AsyncGenerator<StreamEvent>;
+  fetchAvailableModels?(): Promise<ModelInfo[]>;
+  validateModel?(modelId: string): Promise<{ valid: boolean; error?: string }>;
 }
 ```
 
@@ -170,6 +174,7 @@ The provider factory (`createProvider()`) routes based on `ProviderConfig.type`:
 | `anthropic` | `AnthropicProvider` | Anthropic Messages API (native) |
 | `cloudflare-gateway` | `CloudflareGatewayProvider` | Routes through Cloudflare AI Gateway to any upstream |
 | `github-models` | `GitHubModelsProvider` | GitHub Models marketplace |
+| `copilot` | `CopilotProvider` | GitHub Copilot subscription (device code OAuth, premium models) |
 
 Cloudflare Gateway supports 7 upstream providers: Anthropic, OpenAI, Groq, Mistral, DeepSeek, xAI (Grok), Google AI Studio.
 

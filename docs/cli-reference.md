@@ -22,10 +22,43 @@ powerplay init
 ```
 
 The wizard walks through:
-1. Provider selection (Anthropic, Cloudflare AI Gateway, GitHub Models)
+1. Provider selection (Anthropic, Cloudflare AI Gateway, GitHub Models, GitHub Copilot)
 2. API key / authentication configuration
 3. Model selection from the provider's catalog
 4. Team creation with domain-based preset selection
+
+### `init model`
+
+Configure or change the default AI model. Optionally change provider first.
+
+```bash
+powerplay init model
+```
+
+Shows current provider, offers to change it, then lists available models for selection.
+
+### `init team`
+
+Create or reconfigure your AI agent team.
+
+```bash
+powerplay init team
+```
+
+### `init copilot`
+
+Authenticate with GitHub Copilot for premium model access.
+
+```bash
+powerplay init copilot
+```
+
+Starts a device code authentication flow:
+1. Displays a verification code
+2. Opens GitHub authorization URL
+3. Polls for authorization completion
+4. Fetches and displays your available models
+5. Saves authentication token
 
 ---
 

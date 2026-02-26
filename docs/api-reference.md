@@ -349,23 +349,28 @@ class MemoryManager {
 
 ```typescript
 interface AIProvider {
+  readonly name: string;
+  readonly models: ModelInfo[];
   chat(params: ProviderChatParams): Promise<ProviderChatResult>;
-  streamChat?(params: ProviderChatParams): AsyncGenerator<StreamEvent>;
-  listModels(): ModelInfo[];
+  stream(params: ProviderChatParams): AsyncGenerator<StreamEvent>;
+  fetchAvailableModels?(): Promise<ModelInfo[]>;
+  validateModel?(modelId: string): Promise<{ valid: boolean; error?: string }>;
 }
 
 interface ProviderChatParams {
   model: string;
   messages: Array<{ role: string; content: string }>;
-  systemPrompt?: string;
-  maxTokens?: number;
-  temperature?: number;
+  system: string;
+  maxTokens: number;
+  tools?: ToolDefinition[];
 }
 
 interface ProviderChatResult {
-  content: string;
-  model: string;
-  usage?: { inputTokens: number; outputTokens: number };
+  id: string;
+  text: string;
+  toolCalls: Array<{ id: string; name: string; input: Record<string, unknown> }>;
+  stopReason: string;
+  usage: { inputTokens: number; outputTokens: number };
 }
 ```
 
@@ -375,9 +380,10 @@ interface ProviderChatResult {
 function createProvider(config: ProviderConfig): AIProvider;
 
 type ProviderConfig =
-  | { type: "anthropic"; apiKey: string; model?: string }
+  | { type: "anthropic"; apiKey: string }
   | { type: "cloudflare-gateway"; accountId: string; gatewayId: string; upstream?: string; ... }
-  | { type: "github-models"; token: string; model?: string };
+  | { type: "github-models"; token: string }
+  | { type: "copilot"; accessToken: string; sessionToken?: string };
 ```
 
 ---
