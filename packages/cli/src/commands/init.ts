@@ -55,7 +55,18 @@ async function setupModel(rl: ReturnType<typeof createInterface>): Promise<boole
   try {
     const providerConfig = resolveProviderConfig();
     const provider = createProvider(providerConfig);
-    const models = provider.models;
+    
+    // Fetch available models from API if supported (e.g., Copilot)
+    let models = provider.models;
+    if (provider.fetchAvailableModels) {
+      try {
+        info("Fetching available models from your subscription...");
+        models = await provider.fetchAvailableModels();
+      } catch (err) {
+        warn(`Could not fetch models: ${err instanceof Error ? err.message : String(err)}`);
+        warn("Showing default model catalog instead.");
+      }
+    }
 
     if (models.length === 0) {
       warn("No models available for this provider.");
@@ -364,10 +375,26 @@ export function createInitCommand(): Command {
         console.log();
         success("GitHub Copilot authenticated successfully!");
         console.log();
-        info("Available premium models:");
-        for (const model of CopilotProvider.MODEL_CATALOG) {
-          dim(`  • ${model.id} — ${model.description}`);
+        
+        // Fetch and display available models from the API
+        info("Fetching available models from your subscription...");
+        try {
+          const provider = new CopilotProvider({ accessToken });
+          const availableModels = await provider.fetchAvailableModels();
+          
+          console.log();
+          info(`Available models (${availableModels.length}):`);
+          for (const model of availableModels) {
+            dim(`  • ${model.id} — ${model.description}`);
+          }
+        } catch (err) {
+          warn(`Could not fetch models: ${err instanceof Error ? err.message : String(err)}`);
+          info("Default model catalog:");
+          for (const model of CopilotProvider.MODEL_CATALOG) {
+            dim(`  • ${model.id} — ${model.description}`);
+          }
         }
+        
         console.log();
         dim("Set your default model: powerplay config set default-model <model>");
         dim("Or run: powerplay init model");
