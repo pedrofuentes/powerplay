@@ -26,6 +26,17 @@ const ENDPOINTS = {
   chat: "https://api.githubcopilot.com",
 } as const;
 
+/**
+ * Required headers for Copilot API requests.
+ */
+const COPILOT_HEADERS = {
+  "User-Agent": "Powerplay/1.0",
+  "Editor-Version": "Powerplay/1.0",
+  "Editor-Plugin-Version": "powerplay/1.0.0",
+  "Copilot-Integration-Id": "powerplay",
+  "Openai-Intent": "conversation-panel",
+} as const;
+
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export interface CopilotProviderOptions {
@@ -154,6 +165,7 @@ export class CopilotProvider implements AIProvider {
     this.client = new OpenAI({
       baseURL: ENDPOINTS.chat,
       apiKey: "placeholder", // Will be replaced with session token
+      defaultHeaders: COPILOT_HEADERS,
     });
   }
 
@@ -169,9 +181,7 @@ export class CopilotProvider implements AIProvider {
       headers: {
         "Accept": "application/json",
         "Content-Type": "application/json",
-        "User-Agent": "Powerplay/1.0",
-        "Editor-Version": "Powerplay/1.0",
-        "Editor-Plugin-Version": "powerplay/1.0.0",
+        ...COPILOT_HEADERS,
       },
       body: JSON.stringify({
         client_id: COPILOT_CLIENT_ID,
@@ -200,7 +210,7 @@ export class CopilotProvider implements AIProvider {
             headers: {
               "Accept": "application/json",
               "Content-Type": "application/json",
-              "User-Agent": "Powerplay/1.0",
+              ...COPILOT_HEADERS,
             },
             body: JSON.stringify({
               client_id: COPILOT_CLIENT_ID,
@@ -247,9 +257,7 @@ export class CopilotProvider implements AIProvider {
       headers: {
         "Authorization": `token ${this.accessToken}`,
         "Accept": "application/json",
-        "User-Agent": "Powerplay/1.0",
-        "Editor-Version": "Powerplay/1.0",
-        "Editor-Plugin-Version": "powerplay/1.0.0",
+        ...COPILOT_HEADERS,
       },
     });
 
@@ -291,6 +299,7 @@ export class CopilotProvider implements AIProvider {
     this.client = new OpenAI({
       baseURL: ENDPOINTS.chat,
       apiKey: this.sessionToken!,
+      defaultHeaders: COPILOT_HEADERS,
     });
   }
 
