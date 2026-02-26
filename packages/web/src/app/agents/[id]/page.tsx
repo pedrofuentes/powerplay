@@ -210,7 +210,7 @@ export default async function AgentDetailPage({ params }: PageProps): Promise<Re
 
         {/* Chat Panel */}
         <div>
-          <ChatPanel agentName={agent.name} />
+          <ChatPanel agentId={id} agentName={agent.name} />
         </div>
       </div>
     </div>
