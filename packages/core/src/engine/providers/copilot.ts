@@ -1,4 +1,7 @@
 import OpenAI from "openai";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type {
   AIProvider,
   ModelInfo,
@@ -15,6 +18,11 @@ import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
  * This is a public client ID for device code flow.
  */
 const COPILOT_CLIENT_ID = "Iv1.b507a08c87ecfe98";
+
+/**
+ * Cache TTL for available models (24 hours).
+ */
+const MODELS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Copilot API endpoints
@@ -161,9 +169,25 @@ export class CopilotProvider implements AIProvider {
 
   /**
    * Fetch available models from the Copilot API.
-   * This queries your actual subscription to see what models you have access to.
+   * Uses disk cache (24-hour TTL) to avoid repeated API calls.
+   * @param forceRefresh - If true, bypasses cache and fetches from API
    */
-  async fetchAvailableModels(): Promise<ModelInfo[]> {
+  async fetchAvailableModels(forceRefresh = false): Promise<ModelInfo[]> {
+    // Check memory cache first
+    if (this.availableModels && !forceRefresh) {
+      return this.availableModels;
+    }
+
+    // Check disk cache
+    if (!forceRefresh) {
+      const cached = this.readModelsCache();
+      if (cached) {
+        this.availableModels = cached;
+        return cached;
+      }
+    }
+
+    // Fetch from API
     await this.ensureToken();
 
     const response = await fetch(ENDPOINTS.models, {
@@ -212,7 +236,57 @@ export class CopilotProvider implements AIProvider {
       };
     });
 
+    // Write to disk cache
+    this.writeModelsCache(this.availableModels);
+
     return this.availableModels;
+  }
+
+  // ── Models Cache ───────────────────────────────────────────────────────────
+
+  private getModelsCachePath(): string {
+    return join(homedir(), ".powerplay", "cache", "copilot-models.json");
+  }
+
+  private readModelsCache(): ModelInfo[] | null {
+    try {
+      const cachePath = this.getModelsCachePath();
+      if (!existsSync(cachePath)) {
+        return null;
+      }
+
+      const data = JSON.parse(readFileSync(cachePath, "utf-8")) as {
+        models: ModelInfo[];
+        fetchedAt: number;
+      };
+
+      // Check if cache is expired
+      if (Date.now() - data.fetchedAt > MODELS_CACHE_TTL_MS) {
+        return null;
+      }
+
+      return data.models;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeModelsCache(models: ModelInfo[]): void {
+    try {
+      const cachePath = this.getModelsCachePath();
+      const cacheDir = join(homedir(), ".powerplay", "cache");
+      
+      if (!existsSync(cacheDir)) {
+        mkdirSync(cacheDir, { recursive: true });
+      }
+
+      writeFileSync(cachePath, JSON.stringify({
+        models,
+        fetchedAt: Date.now(),
+      }, null, 2));
+    } catch {
+      // Ignore cache write errors
+    }
   }
 
   constructor(options: CopilotProviderOptions = {}) {
