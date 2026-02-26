@@ -24,6 +24,7 @@ const ENDPOINTS = {
   accessToken: "https://github.com/login/oauth/access_token",
   copilotToken: "https://api.github.com/copilot_internal/v2/token",
   chat: "https://api.githubcopilot.com",
+  models: "https://api.githubcopilot.com/models",
 } as const;
 
 /**
@@ -151,8 +152,67 @@ export class CopilotProvider implements AIProvider {
     },
   ];
 
+  private availableModels: ModelInfo[] | undefined;
+
   get models(): ModelInfo[] {
-    return CopilotProvider.MODEL_CATALOG;
+    // Return fetched models if available, otherwise return static catalog
+    return this.availableModels ?? CopilotProvider.MODEL_CATALOG;
+  }
+
+  /**
+   * Fetch available models from the Copilot API.
+   * This queries your actual subscription to see what models you have access to.
+   */
+  async fetchAvailableModels(): Promise<ModelInfo[]> {
+    await this.ensureToken();
+
+    const response = await fetch(ENDPOINTS.models, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${this.sessionToken}`,
+        "Accept": "application/json",
+        ...COPILOT_HEADERS,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch models: ${response.status} ${response.statusText}`);
+    }
+
+    interface ApiModel {
+      id: string;
+      name?: string;
+      version?: string;
+      capabilities?: {
+        limits?: {
+          max_prompt_tokens?: number;
+        };
+      };
+    }
+
+    interface ModelsResponse {
+      data?: ApiModel[];
+      models?: ApiModel[];
+    }
+
+    const data = await response.json() as ModelsResponse;
+    const apiModels = data.data ?? data.models ?? [];
+
+    this.availableModels = apiModels.map((m: ApiModel) => {
+      // Try to find matching catalog entry for description
+      const catalogMatch = CopilotProvider.MODEL_CATALOG.find(
+        (c) => c.apiId === m.id || c.id === m.id
+      );
+
+      return {
+        id: m.id,
+        apiId: m.id,
+        description: catalogMatch?.description ?? m.name ?? m.id,
+        contextWindow: m.capabilities?.limits?.max_prompt_tokens ?? catalogMatch?.contextWindow ?? 128_000,
+      };
+    });
+
+    return this.availableModels;
   }
 
   constructor(options: CopilotProviderOptions = {}) {
