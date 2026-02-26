@@ -1,10 +1,10 @@
 import { Command } from "commander";
-import { loadConfig, getTeamStore } from "../utils/config.js";
+import { loadConfig } from "../utils/config.js";
 import {
   success,
   error,
-  warn,
 } from "../utils/output.js";
+import { resolveActiveTeam } from "../utils/resolve.js";
 import {
   Orchestrator,
   TaskStore,
@@ -20,17 +20,8 @@ export function createApproveCommand(): Command {
     .action(async (taskId?: string) => {
       try {
         const config = loadConfig();
-        const teamName = config.defaultTeam;
-        if (!teamName) {
-          warn("No active team. Run: powerplay team use <name>");
-          return;
-        }
-
-        const team = getTeamStore().findByName(teamName);
-        if (!team) {
-          error(`Team "${teamName}" not found.`);
-          return;
-        }
+        const team = resolveActiveTeam(config);
+        if (!team) return;
 
         const taskStore = new TaskStore();
         const orchestrator = new Orchestrator({
@@ -61,17 +52,8 @@ export function createRejectCommand(): Command {
     .action(async (taskId?: string, opts?: { reason?: string }) => {
       try {
         const config = loadConfig();
-        const teamName = config.defaultTeam;
-        if (!teamName) {
-          warn("No active team. Run: powerplay team use <name>");
-          return;
-        }
-
-        const team = getTeamStore().findByName(teamName);
-        if (!team) {
-          error(`Team "${teamName}" not found.`);
-          return;
-        }
+        const team = resolveActiveTeam(config);
+        if (!team) return;
 
         const reason = opts?.reason ?? "Rejected by user";
 

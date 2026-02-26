@@ -128,6 +128,7 @@ export default function ApprovalsPage(): React.JSX.Element {
                   <input
                     type="text"
                     name="reason"
+                    aria-label="Rejection reason"
                     placeholder="Rejection reason (optional)"
                     className="py-2 px-3 border border-slate-300 rounded-lg text-[0.8rem] w-60 outline-none"
                   />

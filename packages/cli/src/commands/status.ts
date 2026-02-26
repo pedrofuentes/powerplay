@@ -1,13 +1,12 @@
 import { Command } from "commander";
 import {
   loadConfig,
-  getTeamStore,
 } from "../utils/config.js";
+import { resolveActiveTeam } from "../utils/resolve.js";
 import {
   header,
   error,
   info,
-  warn,
   dim,
   table,
   agentStatus,
@@ -27,21 +26,11 @@ export function createStatusCommand(): Command {
     .action(async (opts: { watch?: boolean; interval?: string }) => {
       try {
         const config = loadConfig();
-        const teamName = config.defaultTeam;
-
-        if (!teamName) {
-          warn("No active team. Run: powerplay team use <name>");
-          return;
-        }
-
-        const team = getTeamStore().findByName(teamName);
-        if (!team) {
-          error(`Team "${teamName}" not found.`);
-          return;
-        }
+        const team = resolveActiveTeam(config);
+        if (!team) return;
 
         if (opts.watch) {
-          await runDashboard(team, teamName, parseInt(opts.interval ?? "3", 10));
+          await runDashboard(team, config.defaultTeam!, parseInt(opts.interval ?? "3", 10));
         } else {
           displayStatus(team);
         }

@@ -70,7 +70,7 @@ export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Ele
           Note: Live AI responses require an API key to be configured.
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3" aria-live="polite">
           {messages.map((msg, i) => (
             <div
               key={i}

@@ -2,34 +2,34 @@
 
 const memberStatusClasses: Record<string, string> = {
   idle: "bg-gray-500",
-  busy: "bg-amber-500",
-  active: "bg-emerald-500",
-  offline: "bg-red-500",
+  busy: "bg-amber-700",
+  active: "bg-emerald-700",
+  offline: "bg-red-700",
 };
 
 const taskStatusClasses: Record<string, string> = {
   pending: "bg-gray-500",
-  planned: "bg-violet-500",
-  approved: "bg-emerald-500",
-  in_progress: "bg-blue-500",
-  review: "bg-amber-500",
-  completed: "bg-emerald-600",
-  rejected: "bg-red-500",
+  planned: "bg-violet-700",
+  approved: "bg-emerald-700",
+  in_progress: "bg-blue-700",
+  review: "bg-amber-700",
+  completed: "bg-emerald-700",
+  rejected: "bg-red-700",
 };
 
 const priorityClasses: Record<string, string> = {
   low: "bg-gray-500",
-  medium: "bg-blue-500",
-  high: "bg-amber-500",
-  critical: "bg-red-500",
+  medium: "bg-blue-700",
+  high: "bg-amber-700",
+  critical: "bg-red-700",
 };
 
 const skillLevelClasses: Record<string, string> = {
   junior: "bg-gray-500",
-  mid: "bg-blue-500",
-  senior: "bg-violet-500",
-  staff: "bg-amber-500",
-  principal: "bg-emerald-600",
+  mid: "bg-blue-700",
+  senior: "bg-violet-700",
+  staff: "bg-amber-700",
+  principal: "bg-emerald-700",
 };
 
 interface StatusBadgeProps {

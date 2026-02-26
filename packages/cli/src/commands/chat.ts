@@ -1,5 +1,6 @@
 import { Command } from "commander";
-import { loadEffectiveConfig, getTeamStore, resolveProviderConfig, hasProjectConfig } from "../utils/config.js";
+import { loadEffectiveConfig } from "../utils/config.js";
+import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import {
   header,
   success,
@@ -19,7 +20,7 @@ import {
   type TeamConfig,
 } from "@powerplay/core";
 
-// ── Chat command ────────────────────────────────────────────────────────────
+// ── Chat command────────────────────────────────────────────────────────────
 
 export function createChatCommand(): Command {
   return new Command("chat")
@@ -29,40 +30,18 @@ export function createChatCommand(): Command {
     .option("--delegate", "Run in background and exit immediately")
     .action(async (agentName: string | undefined, opts: { stream: boolean; delegate?: boolean }) => {
       try {
-        // Resolve provider
         const config = loadEffectiveConfig();
-        let providerConfig;
-        try {
-          providerConfig = resolveProviderConfig(config);
-        } catch {
-          error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
-          );
-          return;
-        }
+        const providerConfig = resolveProviderOrWarn(config);
+        if (!providerConfig) return;
 
-        // Load active team
-        const teamName = config.defaultTeam;
-        if (!teamName) {
-          if (hasProjectConfig()) {
-            error("Project .powerplay.json is missing 'team' field.");
-          } else {
-            warn("No team configured. Run: powerplay init project");
-          }
-          return;
-        }
-
-        const team = getTeamStore().findByName(teamName);
-        if (!team) {
-          error(`Team "${teamName}" not found.`);
-          return;
-        }
+        const team = resolveActiveTeam(config, { useProjectConfig: true });
+        if (!team) return;
 
         // Resolve target agent name
         const targetAgent = agentName ?? "manager";
         const resolvedAgent = resolveAgent(team, targetAgent);
         if (!resolvedAgent) {
-          error(`Agent "${targetAgent}" not found in team "${teamName}".`);
+          error(`Agent "${targetAgent}" not found in team "${team.name}".`);
           listAvailableAgents(team);
           return;
         }
