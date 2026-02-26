@@ -1,0 +1,74 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug CLI Command",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--inspect-brk"],
+      "program": "${workspaceFolder}/packages/cli/dist/index.js",
+      "args": ["status"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Debug CLI Command (Custom)",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--inspect-brk"],
+      "program": "${workspaceFolder}/packages/cli/dist/index.js",
+      "args": ["${input:cliCommand}"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Debug Core Tests",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--inspect-brk"],
+      "program": "./node_modules/vitest/vitest.mjs",
+      "args": ["run"],
+      "cwd": "${workspaceFolder}/packages/core",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Debug CLI Tests",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--inspect-brk"],
+      "program": "./node_modules/vitest/vitest.mjs",
+      "args": ["run"],
+      "cwd": "${workspaceFolder}/packages/cli",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Debug Current Test File",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--inspect-brk"],
+      "program": "node_modules/vitest/vitest.mjs",
+      "args": ["run", "${relativeFile}"],
+      "cwd": "${workspaceFolder}",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Debug Web (Next.js)",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--inspect-brk"],
+      "program": "node_modules/next/dist/bin/next",
+      "args": ["dev"],
+      "cwd": "${workspaceFolder}/packages/web",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "cliCommand",
+      "type": "promptString",
+      "description": "Enter the CLI command to debug (e.g., status, init, session start)"
+    }
+  ]
+}
