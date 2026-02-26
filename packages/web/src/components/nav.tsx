@@ -11,74 +11,30 @@ const links = [
   { href: "/approvals", label: "Approvals", icon: "[v]" },
 ];
 
-const sidebarStyle: React.CSSProperties = {
-  width: 240,
-  backgroundColor: "#1e293b",
-  color: "#e2e8f0",
-  padding: "1.5rem 0",
-  display: "flex",
-  flexDirection: "column",
-  minHeight: "100vh",
-  flexShrink: 0,
-};
-
-const titleStyle: React.CSSProperties = {
-  padding: "0 1.5rem",
-  marginBottom: "2rem",
-};
-
-const h1Style: React.CSSProperties = {
-  fontSize: "1.25rem",
-  fontWeight: 700,
-  color: "#f8fafc",
-  margin: 0,
-};
-
-const subtitleStyle: React.CSSProperties = {
-  fontSize: "0.75rem",
-  color: "#94a3b8",
-  margin: "0.25rem 0 0",
-};
-
-function linkStyle(isActive: boolean): React.CSSProperties {
-  return {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.75rem",
-    padding: "0.75rem 1.5rem",
-    color: isActive ? "#f8fafc" : "#94a3b8",
-    backgroundColor: isActive ? "#334155" : "transparent",
-    borderLeft: isActive ? "3px solid #3b82f6" : "3px solid transparent",
-    textDecoration: "none",
-    fontSize: "0.875rem",
-    fontWeight: isActive ? 600 : 400,
-    transition: "all 0.15s",
-  };
-}
-
 export function Nav(): React.JSX.Element {
   const pathname = usePathname();
 
   return (
-    <nav style={sidebarStyle}>
-      <div style={titleStyle}>
-        <h1 style={h1Style}>Powerplay</h1>
-        <p style={subtitleStyle}>Agent Team Dashboard</p>
+    <nav className="w-60 bg-slate-800 text-slate-200 py-6 flex flex-col min-h-screen shrink-0">
+      <div className="px-6 mb-8">
+        <h1 className="text-xl font-bold text-slate-50 m-0">Powerplay</h1>
+        <p className="text-xs text-slate-400 mt-1 mb-0">Agent Team Dashboard</p>
       </div>
-      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+      <ul className="list-none p-0 m-0">
         {links.map(({ href, label, icon }) => {
           const isActive =
             href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (
             <li key={href}>
-              <Link href={href} style={linkStyle(isActive)}>
-                <span
-                  style={{
-                    fontSize: "0.8rem",
-                    fontFamily: "monospace",
-                    fontWeight: 700,
-                  }}
-                >
+              <Link
+                href={href}
+                className={`flex items-center gap-3 py-3 px-6 no-underline text-sm transition-all duration-150 border-l-[3px] ${
+                  isActive
+                    ? "text-slate-50 bg-slate-700 border-l-blue-500 font-semibold"
+                    : "text-slate-400 bg-transparent border-l-transparent font-normal"
+                }`}
+              >
+                <span className="text-[0.8rem] font-mono font-bold">
                   {icon}
                 </span>
                 {label}

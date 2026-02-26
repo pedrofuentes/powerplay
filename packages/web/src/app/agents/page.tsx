@@ -3,54 +3,9 @@ import { getTeamStore } from "@/lib/store";
 import { StatusBadge } from "../../components/status-badge";
 import type { AgentDefinition, TeamMember } from "@powerplay/core";
 
-// ── Shared inline styles ────────────────────────────────────────────────────
+// ── Shared Tailwind class strings ────────────────────────────────────────────
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: "#fff",
-  borderRadius: 12,
-  padding: "1.5rem",
-  boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-  border: "1px solid #e2e8f0",
-  transition: "box-shadow 0.15s",
-};
-
-const headingStyle: React.CSSProperties = {
-  fontSize: "1.5rem",
-  fontWeight: 700,
-  color: "#0f172a",
-  margin: "0 0 0.25rem",
-};
-
-const gridStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-  gap: "1rem",
-};
-
-const skillBadgeStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "0.35rem",
-  padding: "0.2rem 0.5rem",
-  borderRadius: 6,
-  backgroundColor: "#f1f5f9",
-  fontSize: "0.75rem",
-  color: "#475569",
-};
-
-const linkStyle: React.CSSProperties = {
-  color: "#3b82f6",
-  textDecoration: "none",
-  fontWeight: 600,
-};
-
-const emptyStyle: React.CSSProperties = {
-  ...cardStyle,
-  textAlign: "center",
-  padding: "3rem 2rem",
-  maxWidth: 500,
-  margin: "4rem auto",
-};
+const card = "bg-white rounded-xl p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-slate-200";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -90,25 +45,15 @@ export default function AgentsPage(): React.JSX.Element {
   if (agents.length === 0) {
     return (
       <div>
-        <h1 style={headingStyle}>Agents</h1>
-        <div style={emptyStyle}>
-          <h2 style={{ fontSize: "1.25rem", color: "#334155", margin: "0 0 1rem" }}>
+        <h1 className="text-2xl font-bold text-slate-900 mb-1">Agents</h1>
+        <div className={`${card} text-center py-12 px-8 max-w-[500px] mx-auto mt-16`}>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">
             No agents found
           </h2>
-          <p style={{ color: "#64748b", margin: "0 0 1.5rem", lineHeight: 1.6 }}>
+          <p className="text-slate-500 mb-6 mt-0 leading-[1.6]">
             Create a team using the CLI to populate agents.
           </p>
-          <code
-            style={{
-              display: "block",
-              backgroundColor: "#f1f5f9",
-              padding: "0.75rem 1rem",
-              borderRadius: 8,
-              color: "#334155",
-              fontSize: "0.875rem",
-              fontFamily: "monospace",
-            }}
-          >
+          <code className="block bg-slate-100 py-3 px-4 rounded-lg text-slate-700 text-sm font-mono">
             npx powerplay team create
           </code>
         </div>
@@ -118,41 +63,23 @@ export default function AgentsPage(): React.JSX.Element {
 
   return (
     <div>
-      <h1 style={headingStyle}>Agents</h1>
-      <p style={{ color: "#64748b", margin: "0 0 2rem" }}>
+      <h1 className="text-2xl font-bold text-slate-900 mb-1">Agents</h1>
+      <p className="text-slate-500 mb-8 mt-0">
         {agents.length} agent{agents.length !== 1 ? "s" : ""} across all teams
       </p>
 
-      <div style={gridStyle}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
         {agents.map(({ agent, status, isManager }) => (
           <Link
             key={agent.id}
             href={`/agents/${agent.id}`}
-            style={{ textDecoration: "none", color: "inherit" }}
+            className="no-underline text-inherit"
           >
-            <div style={{ ...cardStyle, height: "100%" }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "0.75rem",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <div className={`${card} h-full transition-shadow duration-150`}>
+              <div className="flex justify-between items-center mb-3">
+                <div className="flex items-center gap-2">
                   {isManager && (
-                    <span
-                      style={{
-                        fontSize: "0.6rem",
-                        fontWeight: 700,
-                        textTransform: "uppercase",
-                        color: "#f59e0b",
-                        letterSpacing: "0.05em",
-                        padding: "0.15rem 0.4rem",
-                        borderRadius: 4,
-                        backgroundColor: "#fef3c7",
-                      }}
-                    >
+                    <span className="text-[0.6rem] font-bold uppercase text-amber-500 tracking-wider py-[0.15rem] px-[0.4rem] rounded bg-amber-100">
                       Leader
                     </span>
                   )}
@@ -160,27 +87,27 @@ export default function AgentsPage(): React.JSX.Element {
                 </div>
               </div>
 
-              <h3 style={{ margin: "0 0 0.25rem", color: "#0f172a", fontSize: "1.05rem" }}>
+              <h3 className="mb-1 mt-0 text-slate-900 text-[1.05rem]">
                 {agent.name}
               </h3>
-              <p style={{ margin: "0 0 0.25rem", color: "#475569", fontSize: "0.85rem" }}>
+              <p className="mb-1 mt-0 text-slate-600 text-[0.85rem]">
                 {agent.role.title}
               </p>
-              <p style={{ margin: "0 0 0.75rem", color: "#94a3b8", fontSize: "0.8rem" }}>
+              <p className="mb-3 mt-0 text-slate-400 text-[0.8rem]">
                 {agent.role.domain}
               </p>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+              <div className="flex flex-wrap gap-[0.4rem]">
                 {agent.skills.map((skill) => (
-                  <span key={skill.name} style={skillBadgeStyle}>
+                  <span key={skill.name} className="inline-flex items-center gap-[0.35rem] py-[0.2rem] px-2 rounded-md bg-slate-100 text-xs text-slate-600">
                     {skill.name}
                     <StatusBadge status={skill.level} variant="skill" />
                   </span>
                 ))}
               </div>
 
-              <div style={{ marginTop: "0.75rem" }}>
-                <span style={{ ...linkStyle, fontSize: "0.8rem" }}>
+              <div className="mt-3">
+                <span className="text-blue-500 no-underline font-semibold text-[0.8rem]">
                   View details
                 </span>
               </div>

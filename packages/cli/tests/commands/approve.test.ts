@@ -1,0 +1,199 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+// ── Mock config utilities ───────────────────────────────────────────────────
+
+const mockConfig: Record<string, unknown> = {};
+const mockTeams: Record<string, Record<string, unknown>> = {};
+
+const mockTeamStore = {
+  save: vi.fn(),
+  get: vi.fn((id: string) => Object.values(mockTeams).find((t) => t["id"] === id) ?? null),
+  list: vi.fn(() => Object.values(mockTeams)),
+  findByName: vi.fn((name: string) => mockTeams[name] ?? null),
+  delete: vi.fn(),
+  exists: vi.fn(),
+  clear: vi.fn(),
+};
+
+vi.mock("../../src/utils/config.js", () => ({
+  loadConfig: vi.fn(() => ({ ...mockConfig })),
+  saveConfig: vi.fn(),
+  getTeamStore: vi.fn(() => mockTeamStore),
+}));
+
+// ── Mock output utilities ───────────────────────────────────────────────────
+
+const captured: Record<string, string[]> = {
+  success: [],
+  error: [],
+  warn: [],
+};
+
+vi.mock("../../src/utils/output.js", () => ({
+  success: vi.fn((msg: string) => captured.success.push(msg)),
+  error: vi.fn((msg: string) => captured.error.push(msg)),
+  warn: vi.fn((msg: string) => captured.warn.push(msg)),
+}));
+
+// ── Mock @powerplay/core ────────────────────────────────────────────────────
+
+const mockOrchestrator = {
+  approvePlan: vi.fn(),
+  rejectPlan: vi.fn(),
+  approveTask: vi.fn(),
+  rejectTask: vi.fn(),
+};
+
+vi.mock("@powerplay/core", () => ({
+  Orchestrator: vi.fn(() => mockOrchestrator),
+  TaskStore: vi.fn(() => ({ list: vi.fn(() => []) })),
+}));
+
+// ── Import after mocks ─────────────────────────────────────────────────────
+
+import { createApproveCommand, createRejectCommand } from "../../src/commands/approve.js";
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function clearCaptured(): void {
+  for (const key of Object.keys(captured)) captured[key] = [];
+}
+
+const sampleTeam = {
+  id: "team-1",
+  name: "alpha",
+  description: "Alpha team",
+  manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+  members: [],
+  createdAt: "2025-06-01T00:00:00.000Z",
+  updatedAt: "2025-06-01T00:00:00.000Z",
+};
+
+// ── Tests ────────────────────────────────────────────────────────────────────
+
+describe("approve command", () => {
+  beforeEach(() => {
+    clearCaptured();
+    for (const key of Object.keys(mockConfig)) delete mockConfig[key];
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("warns when no active team", async () => {
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test"]);
+    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+  });
+
+  it("shows error when team not found", async () => {
+    mockConfig["defaultTeam"] = "missing";
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test"]);
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+  });
+
+  it("approves all tasks when no taskId provided", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.approvePlan.mockResolvedValue(undefined);
+
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(mockOrchestrator.approvePlan).toHaveBeenCalled();
+    expect(captured.success.some((s) => s.includes("approved"))).toBe(true);
+  });
+
+  it("approves specific task by ID", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test", "task-42"]);
+
+    expect(mockOrchestrator.approveTask).toHaveBeenCalledWith("task-42");
+    expect(captured.success.some((s) => s.includes("task-42"))).toBe(true);
+  });
+
+  it("catches and reports errors", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.approvePlan.mockRejectedValue(new Error("boom"));
+
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.error.some((e) => e.includes("boom"))).toBe(true);
+  });
+});
+
+describe("reject command", () => {
+  beforeEach(() => {
+    clearCaptured();
+    for (const key of Object.keys(mockConfig)) delete mockConfig[key];
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("warns when no active team", async () => {
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test"]);
+    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+  });
+
+  it("rejects all tasks with default reason", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(mockOrchestrator.rejectPlan).toHaveBeenCalledWith("Rejected by user");
+    expect(captured.success.some((s) => s.includes("rejected"))).toBe(true);
+  });
+
+  it("rejects specific task with custom reason", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "task-99", "-r", "Not needed"]);
+
+    expect(mockOrchestrator.rejectTask).toHaveBeenCalledWith("task-99", "Not needed");
+    expect(captured.success.some((s) => s.includes("task-99"))).toBe(true);
+  });
+
+  it("rejects all tasks with custom reason via --reason", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "-r", "Wrong approach"]);
+
+    expect(mockOrchestrator.rejectPlan).toHaveBeenCalledWith("Wrong approach");
+  });
+
+  it("shows error when team not found", async () => {
+    mockConfig["defaultTeam"] = "ghost";
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test"]);
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+  });
+
+  it("catches and reports errors", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.rejectPlan.mockRejectedValue(new Error("fail"));
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.error.some((e) => e.includes("fail"))).toBe(true);
+  });
+});

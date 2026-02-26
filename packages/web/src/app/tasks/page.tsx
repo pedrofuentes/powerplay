@@ -8,97 +8,38 @@ import type { Task, TaskStatus } from "@powerplay/core";
 interface ColumnDef {
   status: TaskStatus;
   label: string;
-  color: string;
+  dotClass: string;
 }
 
 const columns: ColumnDef[] = [
-  { status: "pending", label: "Pending", color: "#6b7280" },
-  { status: "planned", label: "Planned", color: "#8b5cf6" },
-  { status: "approved", label: "Approved", color: "#10b981" },
-  { status: "in_progress", label: "In Progress", color: "#3b82f6" },
-  { status: "review", label: "Review", color: "#f59e0b" },
-  { status: "completed", label: "Completed", color: "#059669" },
+  { status: "pending", label: "Pending", dotClass: "bg-gray-500" },
+  { status: "planned", label: "Planned", dotClass: "bg-violet-500" },
+  { status: "approved", label: "Approved", dotClass: "bg-emerald-500" },
+  { status: "in_progress", label: "In Progress", dotClass: "bg-blue-500" },
+  { status: "review", label: "Review", dotClass: "bg-amber-500" },
+  { status: "completed", label: "Completed", dotClass: "bg-emerald-600" },
 ];
-
-// ── Shared inline styles ────────────────────────────────────────────────────
-
-const headingStyle: React.CSSProperties = {
-  fontSize: "1.5rem",
-  fontWeight: 700,
-  color: "#0f172a",
-  margin: "0 0 0.25rem",
-};
-
-const boardStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))`,
-  gap: "0.75rem",
-  overflowX: "auto",
-  paddingBottom: "1rem",
-};
-
-const columnStyle: React.CSSProperties = {
-  backgroundColor: "#f1f5f9",
-  borderRadius: 10,
-  padding: "0.75rem",
-  minHeight: 300,
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.5rem",
-};
-
-const taskCardStyle: React.CSSProperties = {
-  backgroundColor: "#fff",
-  borderRadius: 8,
-  padding: "0.75rem",
-  boxShadow: "0 1px 2px rgba(0,0,0,0.06)",
-  border: "1px solid #e2e8f0",
-  fontSize: "0.85rem",
-};
-
-const emptyStyle: React.CSSProperties = {
-  backgroundColor: "#fff",
-  borderRadius: 12,
-  padding: "3rem 2rem",
-  boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-  border: "1px solid #e2e8f0",
-  textAlign: "center",
-  maxWidth: 500,
-  margin: "4rem auto",
-};
 
 // ── Task Card ───────────────────────────────────────────────────────────────
 
 function TaskCard({ task }: { task: Task }): React.JSX.Element {
   return (
-    <div style={taskCardStyle}>
-      <h4 style={{ margin: "0 0 0.4rem", fontSize: "0.85rem", color: "#0f172a" }}>
+    <div className="bg-white rounded-lg py-3 px-3 shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-slate-200 text-[0.85rem]">
+      <h4 className="mb-[0.4rem] mt-0 text-[0.85rem] text-slate-900">
         {task.title}
       </h4>
       {task.description && (
-        <p
-          style={{
-            margin: "0 0 0.5rem",
-            fontSize: "0.75rem",
-            color: "#64748b",
-            lineHeight: 1.4,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            display: "-webkit-box",
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: "vertical",
-          }}
-        >
+        <p className="mb-2 mt-0 text-xs text-slate-500 leading-[1.4] line-clamp-2">
           {task.description}
         </p>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+      <div className="flex justify-between items-center gap-2">
         {task.assignee ? (
-          <span style={{ fontSize: "0.7rem", color: "#64748b" }}>
+          <span className="text-[0.7rem] text-slate-500">
             {task.assignee}
           </span>
         ) : (
-          <span style={{ fontSize: "0.7rem", color: "#cbd5e1", fontStyle: "italic" }}>
+          <span className="text-[0.7rem] text-slate-300 italic">
             Unassigned
           </span>
         )}
@@ -128,22 +69,17 @@ export default function TasksPage(): React.JSX.Element {
   if (tasks.length === 0) {
     return (
       <div>
-        <h1 style={headingStyle}>Task Board</h1>
-        <div style={emptyStyle}>
-          <h2 style={{ fontSize: "1.25rem", color: "#334155", margin: "0 0 1rem" }}>
+        <h1 className="text-2xl font-bold text-slate-900 mb-1">Task Board</h1>
+        <div className="bg-white rounded-xl py-12 px-8 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-slate-200 text-center max-w-[500px] mx-auto mt-16">
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">
             No tasks yet
           </h2>
-          <p style={{ color: "#64748b", margin: "0 0 1rem", lineHeight: 1.6 }}>
+          <p className="text-slate-500 mb-4 mt-0 leading-[1.6]">
             Tasks will appear here once created through the CLI or the API.
           </p>
           <Link
             href="/approvals"
-            style={{
-              color: "#3b82f6",
-              textDecoration: "none",
-              fontWeight: 600,
-              fontSize: "0.85rem",
-            }}
+            className="text-blue-500 no-underline font-semibold text-[0.85rem]"
           >
             View approval queue
           </Link>
@@ -154,51 +90,26 @@ export default function TasksPage(): React.JSX.Element {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+      <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 style={headingStyle}>Task Board</h1>
-          <p style={{ color: "#64748b", margin: 0 }}>
+          <h1 className="text-2xl font-bold text-slate-900 mb-1">Task Board</h1>
+          <p className="text-slate-500 m-0">
             {tasks.length} task{tasks.length !== 1 ? "s" : ""} total
           </p>
         </div>
       </div>
 
-      <div style={boardStyle}>
+      <div className="grid grid-cols-[repeat(6,minmax(200px,1fr))] gap-3 overflow-x-auto pb-4">
         {columns.map((col) => (
-          <div key={col.status} style={columnStyle}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "0.5rem",
-                padding: "0 0.25rem",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    backgroundColor: col.color,
-                    display: "inline-block",
-                  }}
-                />
-                <span style={{ fontWeight: 600, fontSize: "0.8rem", color: "#334155" }}>
+          <div key={col.status} className="bg-slate-100 rounded-[10px] p-3 min-h-[300px] flex flex-col gap-2">
+            <div className="flex justify-between items-center mb-2 px-1">
+              <div className="flex items-center gap-2">
+                <span className={`w-2 h-2 rounded-full inline-block ${col.dotClass}`} />
+                <span className="font-semibold text-[0.8rem] text-slate-700">
                   {col.label}
                 </span>
               </div>
-              <span
-                style={{
-                  backgroundColor: "#e2e8f0",
-                  padding: "0.1rem 0.5rem",
-                  borderRadius: 10,
-                  fontSize: "0.7rem",
-                  fontWeight: 600,
-                  color: "#64748b",
-                }}
-              >
+              <span className="bg-slate-200 py-[0.1rem] px-2 rounded-[10px] text-[0.7rem] font-semibold text-slate-500">
                 {grouped[col.status].length}
               </span>
             </div>

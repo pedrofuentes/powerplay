@@ -15,75 +15,23 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          backgroundColor: "#f8f9fa",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-        }}
-      >
-        <div
-          style={{
-            backgroundColor: "#fff",
-            borderRadius: 12,
-            padding: "2.5rem 2rem",
-            boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-            border: "1px solid #e2e8f0",
-            maxWidth: 480,
-            width: "100%",
-            textAlign: "center",
-          }}
-        >
-          <h2
-            style={{
-              fontSize: "1.25rem",
-              fontWeight: 700,
-              color: "#0f172a",
-              margin: "0 0 0.5rem",
-            }}
-          >
+      <body className="m-0 font-[system-ui,-apple-system,sans-serif] bg-[#f8f9fa] flex items-center justify-center min-h-screen">
+        <div className="bg-white rounded-xl py-10 px-8 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-slate-200 max-w-[480px] w-full text-center">
+          <h2 className="text-xl font-bold text-slate-900 mb-2 mt-0">
             Something went wrong
           </h2>
-          <p
-            style={{
-              color: "#64748b",
-              fontSize: "0.875rem",
-              lineHeight: 1.6,
-              margin: "0 0 0.5rem",
-            }}
-          >
+          <p className="text-slate-500 text-sm leading-[1.6] mb-2 mt-0">
             {error.message || "A critical error occurred."}
           </p>
           {error.digest && (
-            <p
-              style={{
-                color: "#94a3b8",
-                fontSize: "0.75rem",
-                margin: 0,
-                fontFamily: "monospace",
-              }}
-            >
+            <p className="text-slate-400 text-xs m-0 font-mono">
               Error ID: {error.digest}
             </p>
           )}
           <button
             type="button"
             onClick={reset}
-            style={{
-              backgroundColor: "#3b82f6",
-              color: "#fff",
-              border: "none",
-              borderRadius: 8,
-              padding: "0.625rem 1.5rem",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              cursor: "pointer",
-              marginTop: "1.5rem",
-            }}
+            className="bg-blue-500 text-white border-none rounded-lg py-2.5 px-6 text-sm font-semibold cursor-pointer mt-6"
           >
             Try Again
           </button>
