@@ -5,11 +5,10 @@ import {
   Orchestrator,
   TaskStore,
   createProvider,
-  type TeamConfig,
 } from "@powerplay/core";
 import { loadConfig, getTeamStore, resolveProviderConfig } from "./utils/config.js";
 import { renderStream } from "./utils/stream-renderer.js";
-import { JobStore, type JobMetadata } from "./utils/jobs.js";
+import { JobStore } from "./utils/jobs.js";
 
 // ── Worker entry point ──────────────────────────────────────────────────────
 

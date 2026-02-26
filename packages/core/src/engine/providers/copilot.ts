@@ -10,6 +10,7 @@ import type {
 } from "./types.js";
 import type { StreamEvent } from "../types.js";
 import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
+import { logger } from "../../logger.js";
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -284,8 +285,8 @@ export class CopilotProvider implements AIProvider {
         models,
         fetchedAt: Date.now(),
       }, null, 2));
-    } catch {
-      // Ignore cache write errors
+    } catch (err) {
+      logger.debug("Failed to write models cache", { error: String(err) });
     }
   }
 

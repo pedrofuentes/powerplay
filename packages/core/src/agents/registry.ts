@@ -1,5 +1,6 @@
 import { nanoid } from "nanoid";
 import { AgentDefinition, AgentDefinitionSchema, type RoleCategory } from "./types.js";
+import { AgentNotFoundError, ValidationError } from "../errors.js";
 
 export class AgentRegistry {
   private agents: Map<string, AgentDefinition> = new Map();
@@ -10,7 +11,7 @@ export class AgentRegistry {
       id: agent.id || nanoid(),
     });
     if (this.agents.has(validated.id)) {
-      throw new Error(`Agent with id "${validated.id}" already exists`);
+      throw new ValidationError(`Agent with id "${validated.id}" already exists`);
     }
     this.agents.set(validated.id, validated);
     return validated;
@@ -22,7 +23,7 @@ export class AgentRegistry {
 
   getOrThrow(id: string): AgentDefinition {
     const agent = this.agents.get(id);
-    if (!agent) throw new Error(`Agent "${id}" not found`);
+    if (!agent) throw new AgentNotFoundError(id);
     return agent;
   }
 

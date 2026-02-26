@@ -7,7 +7,7 @@
  * @public
  */
 
-import { resolve, relative, normalize, sep, dirname, basename } from "node:path";
+import { resolve, relative, normalize, sep, basename } from "node:path";
 import { homedir } from "node:os";
 import type { FileSystemPolicy, ValidationResult } from "./types.js";
 
@@ -160,8 +160,6 @@ export class FileSystemValidator {
    * Check if a path traversal is attempted.
    */
   hasPathTraversal(path: string): boolean {
-    const normalized = normalize(path);
-
     // Check for explicit traversal patterns
     if (path.includes("..")) {
       const resolvedPath = this.resolvePath(path);
@@ -245,8 +243,6 @@ export class FileSystemValidator {
   ): string | null {
     const home = homedir();
     const fileName = basename(resolvedPath);
-    const dirName = dirname(resolvedPath);
-
     for (const pattern of this.policy.blockedPaths) {
       // Expand ~ in pattern
       const expandedPattern = pattern.replace(/^~/, home);

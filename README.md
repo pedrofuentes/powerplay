@@ -399,9 +399,9 @@ powerplay config set dev-mode false
 
 | Package | Tests | Description |
 |---------|-------|-------------|
-| `@powerplay/core` | 995 | Domain logic, AI engine, providers, persistence, E2E workflows |
-| `@powerplay/cli` | 192 | Command parsing, config management, output formatting, jobs |
-| **Total** | **1187** | All tests use mocked APIs (no real API calls) |
+| `@powerplay/core` | 897 | Domain logic, AI engine, providers, persistence, E2E workflows |
+| `@powerplay/cli` | 246 | Command parsing, config management, output formatting, jobs |
+| **Total** | **1143** | All tests use mocked APIs (no real API calls) |
 
 ### Package Dependencies
 

@@ -533,88 +533,16 @@ export class Orchestrator {
   }
 
   /**
-   * Compute and emit agent statuses based on current task board state.
+   * Compute agent statuses based on current task board state.
    * - waiting-on-user: agent has tasks in pending/planned state (needs user approval)
    * - waiting-on-agent: agent has approved tasks blocked by unfinished dependencies
    * - blocked: agent has a failed/rejected task
    * - busy: agent has an in_progress task
    * - idle: no actionable tasks
    */
-  private updateAgentStatuses(): void {
-    const allTasks = this.taskBoard.listTasks();
-    const agentIds = new Set<string>();
-
-    // Collect all agent IDs
-    for (const member of this.team.members) {
-      agentIds.add(member.agent.id);
-    }
-
-    for (const agentId of agentIds) {
-      const agentTasks = allTasks.filter((t) => t.assignee === agentId);
-      if (agentTasks.length === 0) {
-        this.setAgentStatus(agentId, "idle");
-        continue;
-      }
-
-      // Check for in-progress tasks (busy)
-      const inProgress = agentTasks.find((t) => t.status === "in_progress");
-      if (inProgress) {
-        this.setAgentStatus(agentId, "busy", inProgress.id);
-        continue;
-      }
-
-      // Check for tasks blocked by unfinished dependencies (waiting-on-agent)
-      const blockedByDep = agentTasks.find((t) => {
-        if (t.status !== "approved") return false;
-        if (t.dependencies.length === 0) return false;
-        return t.dependencies.some((depId) => {
-          const dep = this.taskBoard.getTask(depId);
-          return dep && dep.status !== "completed";
-        });
-      });
-      if (blockedByDep) {
-        // Find which agent they're waiting on
-        const blockingDepId = blockedByDep.dependencies.find((depId) => {
-          const dep = this.taskBoard.getTask(depId);
-          return dep && dep.status !== "completed";
-        });
-        const blockingTask = blockingDepId ? this.taskBoard.getTask(blockingDepId) : undefined;
-        const waitingOnAgent = blockingTask?.assignee ?? "unknown";
-        this.setAgentStatus(agentId, "waiting-on-agent", waitingOnAgent);
-        continue;
-      }
-
-      // Check for tasks needing user approval (waiting-on-user)
-      const needsApproval = agentTasks.find(
-        (t) => t.status === "pending" || t.status === "planned",
-      );
-      if (needsApproval) {
-        this.setAgentStatus(agentId, "waiting-on-user", "approval needed");
-        continue;
-      }
-
-      // Check for tasks in review (waiting-on-user for review)
-      const inReview = agentTasks.find((t) => t.status === "review");
-      if (inReview) {
-        this.setAgentStatus(agentId, "waiting-on-user", "review needed");
-        continue;
-      }
-
-      // Default to idle
-      this.setAgentStatus(agentId, "idle");
-    }
-  }
-
-  /**
-   * Get computed agent statuses based on current task state.
-   * Useful for dashboards and status displays.
-   */
-  getAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }> {
+  private computeAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }> {
     const statuses = new Map<string, { status: string; waitingOn?: string; currentTask?: string }>();
     const allTasks = this.taskBoard.listTasks();
-
-    // Manager status
-    statuses.set(this.team.manager.id, { status: "active" });
 
     for (const member of this.team.members) {
       const agentId = member.agent.id;
@@ -625,12 +553,14 @@ export class Orchestrator {
         continue;
       }
 
+      // Check for in-progress tasks (busy)
       const inProgress = agentTasks.find((t) => t.status === "in_progress");
       if (inProgress) {
         statuses.set(agentId, { status: "busy", currentTask: inProgress.title });
         continue;
       }
 
+      // Check for tasks blocked by unfinished dependencies (waiting-on-agent)
       const blockedByDep = agentTasks.find((t) => {
         if (t.status !== "approved") return false;
         if (t.dependencies.length === 0) return false;
@@ -653,6 +583,7 @@ export class Orchestrator {
         continue;
       }
 
+      // Check for tasks needing user approval (waiting-on-user)
       const needsApproval = agentTasks.find(
         (t) => t.status === "pending" || t.status === "planned",
       );
@@ -665,6 +596,7 @@ export class Orchestrator {
         continue;
       }
 
+      // Check for tasks in review (waiting-on-user for review)
       const inReview = agentTasks.find((t) => t.status === "review");
       if (inReview) {
         statuses.set(agentId, {
@@ -675,8 +607,32 @@ export class Orchestrator {
         continue;
       }
 
+      // Default to idle
       statuses.set(agentId, { status: "idle" });
     }
+
+    return statuses;
+  }
+
+  /**
+   * Compute and emit agent statuses based on current task board state.
+   */
+  private updateAgentStatuses(): void {
+    const statuses = this.computeAgentStatuses();
+    for (const [agentId, entry] of statuses) {
+      this.setAgentStatus(agentId, entry.status, entry.waitingOn);
+    }
+  }
+
+  /**
+   * Get computed agent statuses based on current task state.
+   * Useful for dashboards and status displays.
+   */
+  getAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }> {
+    const statuses = this.computeAgentStatuses();
+
+    // Manager status
+    statuses.set(this.team.manager.id, { status: "active" });
 
     return statuses;
   }

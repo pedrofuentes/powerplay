@@ -1,5 +1,4 @@
 import type { AgentDefinition } from "../agents/types.js";
-import type { Task } from "../tasks/types.js";
 import type { TaskBoard } from "../tasks/board.js";
 import type { MessageBus } from "../messages/bus.js";
 import type { AIProvider } from "./providers/types.js";

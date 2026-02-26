@@ -15,7 +15,6 @@ import {
   getCredential,
   deleteCredential,
   listCredentials,
-  getAllCredentials,
   CREDENTIAL_NAMES,
   CREDENTIAL_CONFIG_KEYS,
   type CredentialKey,
