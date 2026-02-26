@@ -124,6 +124,33 @@ export function getApiKey(): string {
   );
 }
 
+/**
+ * Get API key with keychain support (async version).
+ * Checks: environment > keychain > config file
+ */
+export async function getApiKeyAsync(): Promise<string> {
+  // 1. Environment variable (highest priority)
+  const envKey = process.env["ANTHROPIC_API_KEY"];
+  if (envKey) return envKey;
+
+  // 2. Keychain (dynamic import to avoid load-time failures)
+  try {
+    const { getCredential } = await import("./credentials.js");
+    const keychainKey = await getCredential("anthropic-key");
+    if (keychainKey) return keychainKey;
+  } catch {
+    // Keychain not available, continue to config
+  }
+
+  // 3. Config file (legacy, plaintext)
+  const config = loadConfig();
+  if (config.anthropicKey) return config.anthropicKey;
+
+  throw new Error(
+    "No API key found. Set ANTHROPIC_API_KEY env var or run: powerplay config set anthropic-key <key>",
+  );
+}
+
 // ── Project config functions ────────────────────────────────────────────────
 
 /**
@@ -286,6 +313,133 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
   return { type: "anthropic", apiKey };
 }
 
+/**
+ * Resolve provider configuration with keychain support (async version).
+ * Checks credentials in order: environment > keychain > config file
+ */
+export async function resolveProviderConfigAsync(
+  effectiveConfig?: EffectiveConfig
+): Promise<ProviderConfig> {
+  const config = effectiveConfig ?? loadConfig();
+
+  // Dynamic import to avoid load-time failures
+  let getCredentialFn: ((key: string) => Promise<string | null>) | undefined;
+  try {
+    const credentials = await import("./credentials.js");
+    // Cast to accept string since we know the keys we pass are valid
+    getCredentialFn = credentials.getCredential as (key: string) => Promise<string | null>;
+  } catch {
+    // Keychain not available
+  }
+
+  const providerType =
+    process.env["POWERPLAY_PROVIDER"] ?? config.provider ?? "anthropic";
+
+  if (providerType === "github-models") {
+    // Check env > keychain > config
+    let token = process.env["GITHUB_TOKEN"];
+    if (!token && getCredentialFn) {
+      token = (await getCredentialFn("github-token")) ?? undefined;
+    }
+    if (!token) {
+      token = config.githubToken;
+    }
+    if (!token) {
+      throw new Error(
+        "GitHub Models requires a GitHub Personal Access Token. " +
+          "Set GITHUB_TOKEN env var or run: powerplay config set github-token <token>",
+      );
+    }
+    return { type: "github-models", token };
+  }
+
+  if (providerType === "copilot") {
+    // Check keychain > config for copilot access token
+    let accessToken: string | undefined;
+    if (getCredentialFn) {
+      accessToken = (await getCredentialFn("copilot-access-token")) ?? undefined;
+    }
+    if (!accessToken) {
+      accessToken = config.copilotAccessToken;
+    }
+    if (!accessToken) {
+      throw new Error(
+        "GitHub Copilot requires authentication. " +
+          "Run: powerplay init copilot",
+      );
+    }
+    return { type: "copilot", accessToken };
+  }
+
+  if (providerType === "cloudflare-gateway") {
+    const accountId =
+      process.env["CLOUDFLARE_ACCOUNT_ID"] ?? config.cloudflareAccountId;
+    const gatewayId =
+      process.env["CLOUDFLARE_GATEWAY_ID"] ?? config.cloudflareGatewayId;
+
+    if (!accountId || !gatewayId) {
+      throw new Error(
+        "Cloudflare AI Gateway requires account ID and gateway ID. " +
+          "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_GATEWAY_ID env vars or run:\n" +
+          "  powerplay config set cloudflare-account-id <id>\n" +
+          "  powerplay config set cloudflare-gateway-id <id>",
+      );
+    }
+
+    // Check env > keychain > config for tokens
+    let cfApiToken = process.env["CLOUDFLARE_API_TOKEN"];
+    if (!cfApiToken && getCredentialFn) {
+      cfApiToken = (await getCredentialFn("cloudflare-api-token")) ?? undefined;
+    }
+    if (!cfApiToken) {
+      cfApiToken = config.cloudflareApiToken;
+    }
+
+    let cfUpstreamApiKey: string | undefined;
+    if (getCredentialFn) {
+      cfUpstreamApiKey =
+        (await getCredentialFn("cf-upstream-api-key")) ?? undefined;
+    }
+    if (!cfUpstreamApiKey) {
+      cfUpstreamApiKey = config.cfUpstreamApiKey;
+    }
+
+    const cfUpstream = config.cfUpstream;
+
+    // For Anthropic upstream (default), try to get the Anthropic API key
+    let apiKey: string | undefined;
+    if (!cfUpstream || cfUpstream === "anthropic") {
+      try {
+        apiKey = await getApiKeyAsync();
+      } catch {
+        if (!cfApiToken) {
+          throw new Error(
+            "Cloudflare AI Gateway requires either an Anthropic API key or a Cloudflare API token for unified billing. " +
+              "Set ANTHROPIC_API_KEY env var or run:\n" +
+              "  powerplay config set anthropic-key <key>\n" +
+              "Or for unified billing, set CLOUDFLARE_API_TOKEN env var or run:\n" +
+              "  powerplay config set cloudflare-api-token <token>",
+          );
+        }
+      }
+    }
+
+    return {
+      type: "cloudflare-gateway",
+      apiKey,
+      accountId,
+      gatewayId,
+      cfApiToken,
+      cfUpstream,
+      cfUpstreamApiKey,
+    };
+  }
+
+  // Default: Anthropic
+  const apiKey = await getApiKeyAsync();
+  return { type: "anthropic", apiKey };
+}
+
 // ── Team store (shared with web via core TeamStore) ─────────────────────────
 
 let _teamStore: TeamStore | null = null;
@@ -330,13 +484,35 @@ export function checkConfigSecurity(): string[] {
     config.anthropicKey ||
     config.cloudflareApiToken ||
     config.cfUpstreamApiKey ||
-    config.githubToken;
+    config.githubToken ||
+    config.copilotAccessToken;
 
   if (hasKeys) {
     warnings.push(
       "API keys are stored in plain text in config.json. " +
-        "For production use, prefer environment variables (ANTHROPIC_API_KEY, GITHUB_TOKEN, etc).",
+        "Run 'powerplay credentials migrate' to move them to your system keychain.",
     );
+  }
+
+  return warnings;
+}
+
+/**
+ * Async version of checkConfigSecurity that also checks keychain availability.
+ */
+export async function checkConfigSecurityAsync(): Promise<string[]> {
+  const warnings = checkConfigSecurity();
+
+  try {
+    const { isKeychainAvailable } = await import("./credentials.js");
+    const available = await isKeychainAvailable();
+    if (!available) {
+      warnings.push(
+        "System keychain is not available. Credentials will be stored in plain text.",
+      );
+    }
+  } catch {
+    // Credentials module not available
   }
 
   return warnings;
