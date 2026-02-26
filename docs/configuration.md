@@ -97,6 +97,22 @@ powerplay config set provider github-models
 powerplay config set github-token ghp-...
 ```
 
+### GitHub Copilot
+
+Uses your GitHub Copilot subscription for access to premium models (Claude Opus, Claude Sonnet, GPT-4o, o3-mini, etc.). Requires an active Copilot subscription.
+
+```bash
+powerplay init copilot
+```
+
+This starts a device code authentication flow:
+1. Opens a URL to authorize Powerplay
+2. You enter the displayed code on GitHub
+3. Once authorized, fetches your available models
+4. Saves authentication for future sessions
+
+After authentication, your available models depend on your subscription tier. Run `powerplay init model` to see and select from your available models.
+
 ---
 
 ## Model Selection
