@@ -185,6 +185,9 @@ importers:
       eslint-config-next:
         specifier: ^15.1.0
         version: 15.5.12(eslint@9.39.3(jiti@2.6.1))(typescript@5.9.3)
+      eslint-plugin-jsx-a11y:
+        specifier: ^6.10.2
+        version: 6.10.2(eslint@9.39.3(jiti@2.6.1))
       postcss:
         specifier: ^8.4.0
         version: 8.5.6
