@@ -15,7 +15,7 @@ import {
   type AuditEntry,
 } from "@powerplay/core";
 import chalk from "chalk";
-import { loadConfig, saveConfig, type CliConfig, isDirectoryTrusted, getTrustedDirectories, getAllTrustedDirectories, trustDirectory, untrustDirectory, wouldTrustHomeDirectory, getDirectoryTrustInfo, cleanupExpiredTrust, isFileProtected, unprotectFile, protectFile, DEFAULT_PROTECTED_PATTERNS, hasWriteAccess, type TrustedDirectoryEntry } from "../utils/config.js";
+import { loadConfig, saveConfig, getTrustedDirectories, getAllTrustedDirectories, trustDirectory, untrustDirectory, wouldTrustHomeDirectory, getDirectoryTrustInfo, cleanupExpiredTrust, isFileProtected, unprotectFile, protectFile, DEFAULT_PROTECTED_PATTERNS } from "../utils/config.js";
 import { table } from "../utils/output.js";
 
 /**

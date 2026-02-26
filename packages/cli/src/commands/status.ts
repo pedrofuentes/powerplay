@@ -149,7 +149,7 @@ async function runDashboard(team: TeamConfig, teamName: string, intervalSec: num
   });
 }
 
-function displayDashboardAgents(team: TeamConfig, tasks: Task[]): void {
+function displayDashboardAgents(team: TeamConfig, _tasks: Task[]): void {
   console.log();
   header("Agents");
 

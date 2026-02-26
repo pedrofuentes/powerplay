@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Interactive init wizard
 - Agent memory system
 - Background job system
-- 877+ tests with full mocking
+- 1143 tests with full mocking
 
 [Unreleased]: https://github.com/your-org/powerplay/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/your-org/powerplay/releases/tag/v0.1.0

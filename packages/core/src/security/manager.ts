@@ -240,7 +240,7 @@ export class SecurityManager {
 
         this.auditLogger.logPermission(agentId, path, "denied", { operation });
         return { allowed: false, reason: "User denied" };
-      } catch (error) {
+      } catch {
         this.pendingRequests.delete(request.id);
         return { allowed: false, reason: "Permission request failed" };
       }

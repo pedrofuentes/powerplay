@@ -9,7 +9,6 @@ import {
   dim,
 } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
-import { delegateToWorker } from "../utils/jobs.js";
 import { createInterface } from "node:readline/promises";
 import {
   Orchestrator,

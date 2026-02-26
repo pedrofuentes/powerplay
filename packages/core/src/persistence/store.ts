@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { logger } from "../logger.js";
 
 /**
  * Returns the default data directory lazily to prevent bundler
@@ -37,8 +38,9 @@ export class JsonStore<T extends { id: string }> {
     try {
       const content = readFileSync(filePath, "utf-8");
       return JSON.parse(content, dateReviver) as T;
-    } catch {
-      return null; // corrupt file
+    } catch (err) {
+      logger.warn("Failed to read store entry", { id, error: String(err) });
+      return null;
     }
   }
 
@@ -50,8 +52,8 @@ export class JsonStore<T extends { id: string }> {
       try {
         const content = readFileSync(join(this.dir, file), "utf-8");
         results.push(JSON.parse(content, dateReviver) as T);
-      } catch {
-        // skip corrupt files
+      } catch (err) {
+        logger.warn("Skipping corrupt store file", { file, error: String(err) });
       }
     }
     return results;

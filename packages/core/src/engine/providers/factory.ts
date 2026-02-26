@@ -31,7 +31,6 @@ export function createProvider(config: ProviderConfig): AIProvider {
       });
 
     default: {
-      const _exhaustive: never = config;
       throw new Error(
         `Unknown provider type: ${(config as { type: string }).type}`,
       );

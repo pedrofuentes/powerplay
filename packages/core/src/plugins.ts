@@ -10,6 +10,7 @@
 import type { AIProvider } from "./engine/providers/types.js";
 import type { ToolDefinition } from "./engine/types.js";
 import type { AgentRole } from "./agents/types.js";
+import { InvalidConfigError } from "./errors.js";
 
 /**
  * Plugin metadata.
@@ -92,7 +93,7 @@ export class PluginRegistry {
    */
   async load(plugin: PowerplayPlugin): Promise<void> {
     if (this.plugins.has(plugin.meta.name)) {
-      throw new Error(`Plugin "${plugin.meta.name}" is already loaded`);
+      throw new InvalidConfigError(`Plugin "${plugin.meta.name}" is already loaded`);
     }
 
     const context: PluginContext = {

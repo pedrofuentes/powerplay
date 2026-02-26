@@ -179,7 +179,7 @@ export function loadTeamPreset(presetId: string): TeamPreset {
   try {
     content = readFileSync(filePath, "utf-8");
   } catch {
-    throw new Error(`Team preset "${presetId}" not found at ${filePath}`);
+    throw new TemplateNotFoundError(presetId, filePath);
   }
   const parsed = YAML.parse(content);
   const preset = TeamPresetSchema.parse(parsed);

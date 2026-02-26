@@ -4,7 +4,6 @@ import type {
   MemoryCompressionResult,
 } from "./types.js";
 import type { AIProvider } from "./providers/types.js";
-import type { ModelInfo } from "./providers/types.js";
 import { getModelLookupMap, getModelMapById } from "./model-cache.js";
 
 // ── Constants ────────────────────────────────────────────────────────────────

@@ -12,7 +12,8 @@ import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { info, success, dim, error } from "./output.js";
+import { info, success, dim } from "./output.js";
+import { logger } from "@powerplay/core";
 
 // ── Job metadata ────────────────────────────────────────────────────────────
 
@@ -70,8 +71,8 @@ export class JobStore {
       try {
         const content = readFileSync(join(this.dir, file), "utf-8");
         jobs.push(JSON.parse(content) as JobMetadata);
-      } catch {
-        // skip corrupt files
+      } catch (err) {
+        logger.warn("Skipping corrupt job file", { file, error: String(err) });
       }
     }
     // Sort by startedAt descending
