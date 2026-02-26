@@ -187,6 +187,9 @@ powerplay status                    # 5. Monitor progress
 | `powerplay credentials status` | Show credential storage status |
 | `powerplay credentials set <key>` | Store credential in system keychain |
 | `powerplay credentials migrate` | Migrate plaintext credentials to keychain |
+| `powerplay update` | Check for and install updates |
+| `powerplay update --check` | Check for updates without installing |
+| `powerplay update channel <name>` | Set update channel (stable, beta, edge) |
 
 ## Directory Trust
 
@@ -346,6 +349,35 @@ powerplay init project
 **Note:** Teams are stored globally in `~/.powerplay/data/teams/`. The project config references a team by name — you create teams once and reuse them across multiple projects.
 
 When you run `powerplay plan` or `powerplay run`, the CLI automatically detects `.powerplay.json` in the current directory and uses the team specified there.
+
+## Upgrading
+
+```bash
+# Check for updates
+powerplay update --check
+
+# Update to latest stable version
+powerplay update
+```
+
+Your data in `~/.powerplay/` is automatically migrated when you upgrade. Schema changes are applied transparently on first use — no manual steps required.
+
+**Update channels:**
+
+| Channel | Description |
+|---------|-------------|
+| `stable` (default) | Production-ready releases |
+| `beta` | Release candidates |
+| `edge` | Development/nightly builds |
+
+```bash
+# Switch to beta channel
+powerplay update channel beta
+powerplay update
+
+# Switch back to stable
+powerplay update --channel stable
+```
 
 ## Development
 
