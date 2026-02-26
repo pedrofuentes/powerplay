@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSessionStore, getTeamStore } from "@/lib/store";
+import { getSessionStore } from "@/lib/store";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
