@@ -452,7 +452,7 @@ Full documentation is available in the [`docs/`](docs/) directory:
 - [CLI Reference](docs/cli-reference.md) — All commands, options, and usage examples
 - [API Reference](docs/api-reference.md) — `@powerplay/core` public API
 - [Architecture](docs/architecture.md) — Internal architecture and module map
-- [AGENT.md](AGENT.md) — Guidelines for AI coding agents working on this project
+- [AGENTS.md](AGENTS.md) — Guidelines for AI coding agents working on this project
 - [TESTING.md](TESTING.md) — Manual testing guide
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Contributor guide
 - [CHANGELOG.md](CHANGELOG.md) — Release history

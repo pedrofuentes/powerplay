@@ -1,0 +1,95 @@
+# AGENTS.md — powerplay
+
+## Quick Reference
+
+```bash
+pnpm install          # Install dependencies
+pnpm build            # Build all packages (must pass)
+pnpm test             # Run all tests (must pass — 1213+ tests)
+pnpm lint             # Lint all packages
+pnpm format           # Format all files
+
+# Single package
+pnpm --filter @powerplay/core test
+pnpm --filter @powerplay/cli test
+pnpm --filter @powerplay/web test
+```
+
+## Project Overview
+
+Powerplay is a monorepo managing a team of AI agents from the terminal and web. A manager agent coordinates specialist agents while the human acts as VP/director.
+
+**Tech stack:** TypeScript (strict), Node.js >= 22, pnpm workspaces, Turborepo, Vitest, ESLint 9, Prettier, Zod.
+
+## Architecture
+
+```
+powerplay/
+├── packages/
+│   ├── core/    ← Shared domain logic (ZERO deps on cli/web) — see packages/core/AGENTS.md
+│   ├── cli/     ← Terminal interface — see packages/cli/AGENTS.md
+│   └── web/     ← Web dashboard — see packages/web/AGENTS.md
+├── templates/
+│   ├── roles/   ← YAML agent role definitions (19 roles)
+│   └── teams/   ← Team preset configurations (8 presets)
+└── turbo.json
+```
+
+**Dependency rule:** `core` must NEVER import from `cli` or `web`. Both `cli` and `web` depend on `core` only.
+
+## Rules
+
+### Tests
+
+- Every change must pass `pnpm test`. Every new feature must include tests.
+- All tests use mocks — no real API calls. The suite runs fully offline.
+- Test files live in `packages/<pkg>/tests/` mirroring `src/`.
+- Use `vi.mock()` for modules, `vi.fn()` for functions.
+
+### Code Style
+
+- **No `any`** — use `unknown` and narrow, or define proper types.
+- **Naming:** kebab-case files, PascalCase classes/types, camelCase functions/variables.
+- **Unused variables:** prefix with `_` (ESLint enforced).
+- **Functions:** keep under ~50 lines. Split if larger.
+- **Errors:** throw typed errors from `core/src/errors.ts`, never plain strings.
+- **Async:** use `async/await` over raw Promises.
+- **Exports:** all public APIs through barrel `index.ts` files.
+- **Zod schemas:** `const FooSchema = z.object({...}); type Foo = z.infer<typeof FooSchema>;`
+
+### Commits
+
+- Conventional commits: `feat(core):`, `fix(cli):`, `test(web):`, `docs:`, `chore:`.
+- Subjects must be **lowercase** (commitlint enforced). Scopes: `core`, `cli`, `web`, `ci`, `docs`, `deps`.
+- Commit atomically — one logical change per commit. Run `pnpm test` before every commit.
+
+### Documentation
+
+| Change | Update |
+|--------|--------|
+| New CLI command | [README.md](README.md) command table |
+| New feature | [README.md](README.md) relevant section |
+| Completed roadmap item | [ROADMAP.md](ROADMAP.md) |
+| Test count changed | [README.md](README.md) test coverage table |
+| New role/preset | [README.md](README.md) roles/presets table + `templates/` |
+
+## Domain Concepts
+
+- **Task lifecycle:** `pending → planned → approved → in_progress → review → completed` (`rejected` as side state)
+- **Agent statuses:** `idle`, `active`, `busy`, `waiting-on-user`, `waiting-on-agent`, `blocked`, `offline`
+
+## Common Pitfalls
+
+1. **Cross-session state:** CLI creates a new `Orchestrator` per command. Use `TaskStore` for persistence across CLI calls.
+2. **Provider is optional for reads:** `Orchestrator` works without an API key for read-only operations (status, listing).
+3. **Zod on load:** Adding a required field to a schema? Add `.default()` or `.optional()` to avoid breaking persisted data.
+4. **Template backward compat:** Role/team YAML templates load at runtime. Schema changes need backward compatibility.
+
+## Checklist
+
+- [ ] `pnpm build` passes
+- [ ] `pnpm test` passes (no skipped tests)
+- [ ] New code has tests
+- [ ] No `any` types introduced
+- [ ] Exports added to `index.ts` for new public APIs
+- [ ] Documentation updated
