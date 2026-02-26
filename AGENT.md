@@ -53,7 +53,7 @@ powerplay/
 - **Every change must pass all existing tests.** Run `pnpm test` before considering any change complete.
 - **Every new feature or bug fix must include tests.** No exceptions.
 - **All tests must use mocks** — never make real API calls. The test suite must run offline with zero network dependencies.
-- **Current baseline:** 1143+ tests (897 core, 246 CLI). This number must only go up.
+- **Current baseline:** 1213+ tests (897 core, 298 CLI, 18 web). This number must only go up.
 - Test files live in `packages/<pkg>/tests/` mirroring the `src/` directory structure.
 - Use `vi.mock()` for module mocking, `vi.fn()` for function mocks.
 

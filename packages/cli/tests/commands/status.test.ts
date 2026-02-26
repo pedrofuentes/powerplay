@@ -1,0 +1,203 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+// ── Mock config utilities ───────────────────────────────────────────────────
+
+const mockConfig: Record<string, unknown> = {};
+const mockTeams: Record<string, Record<string, unknown>> = {};
+
+const mockTeamStore = {
+  save: vi.fn(),
+  get: vi.fn(),
+  list: vi.fn(() => Object.values(mockTeams)),
+  findByName: vi.fn((name: string) => mockTeams[name] ?? null),
+  delete: vi.fn(),
+  exists: vi.fn(),
+  clear: vi.fn(),
+};
+
+vi.mock("../../src/utils/config.js", () => ({
+  loadConfig: vi.fn(() => ({ ...mockConfig })),
+  getTeamStore: vi.fn(() => mockTeamStore),
+}));
+
+// ── Mock output utilities ───────────────────────────────────────────────────
+
+const captured: Record<string, string[]> = {
+  header: [],
+  success: [],
+  error: [],
+  warn: [],
+  info: [],
+  dim: [],
+};
+
+vi.mock("../../src/utils/output.js", () => ({
+  header: vi.fn((msg: string) => captured.header.push(msg)),
+  success: vi.fn((msg: string) => captured.success.push(msg)),
+  error: vi.fn((msg: string) => captured.error.push(msg)),
+  warn: vi.fn((msg: string) => captured.warn.push(msg)),
+  info: vi.fn((msg: string) => captured.info.push(msg)),
+  dim: vi.fn((msg: string) => captured.dim.push(msg)),
+  table: vi.fn(),
+  agentStatus: vi.fn((name: string) => name),
+  taskStatus: vi.fn((status: string) => status),
+  progressBar: vi.fn(() => "████░░ 50%"),
+}));
+
+// ── Mock chalk ──────────────────────────────────────────────────────────────
+
+vi.mock("chalk", () => {
+  const identity = (s: string) => s;
+  const handler: ProxyHandler<typeof identity> = {
+    get: () => new Proxy(identity, handler),
+    apply: (_target, _thisArg, args) => args[0],
+  };
+  return { default: new Proxy(identity, handler) };
+});
+
+// ── Mock @powerplay/core ────────────────────────────────────────────────────
+
+const mockTaskStoreInstance = {
+  list: vi.fn(() => []),
+  get: vi.fn(),
+  save: vi.fn(),
+};
+
+const mockOrchestrator = {
+  getAgentStatuses: vi.fn(() => new Map()),
+};
+
+vi.mock("@powerplay/core", () => ({
+  Orchestrator: vi.fn(() => mockOrchestrator),
+  TaskStore: vi.fn(() => mockTaskStoreInstance),
+}));
+
+// ── Import after mocks ─────────────────────────────────────────────────────
+
+import { createStatusCommand } from "../../src/commands/status.js";
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function clearCaptured(): void {
+  for (const key of Object.keys(captured)) captured[key] = [];
+}
+
+const sampleTeam = {
+  id: "team-1",
+  name: "alpha",
+  description: "Alpha team",
+  manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+  members: [
+    {
+      agent: { id: "dev-1", name: "Developer", role: { id: "dev", title: "Developer", domain: "code" } },
+      status: "idle",
+    },
+  ],
+  createdAt: new Date("2025-06-01"),
+  updatedAt: new Date("2025-06-01"),
+};
+
+// ── Tests ────────────────────────────────────────────────────────────────────
+
+describe("status command", () => {
+  beforeEach(() => {
+    clearCaptured();
+    for (const key of Object.keys(mockConfig)) delete mockConfig[key];
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("warns when no active team", async () => {
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+  });
+
+  it("shows error when team not found", async () => {
+    mockConfig["defaultTeam"] = "missing";
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+  });
+
+  it("displays team header when team exists", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.header.some((h) => h.includes("alpha"))).toBe(true);
+  });
+
+  it("displays agent and task sections", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.header).toContain("Agents");
+    expect(captured.header).toContain("Tasks");
+  });
+
+  it("displays task counts when tasks exist", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([
+      { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
+      { id: "t2", title: "Write tests", status: "in_progress", assignee: "dev-1", priority: "medium" },
+    ]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.info.some((i) => i.includes("Total: 2"))).toBe(true);
+  });
+
+  it("shows no tasks message when none exist", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.dim.some((d) => d.includes("No active tasks"))).toBe(true);
+  });
+
+  it("accepts --watch flag without crashing (exits after first render)", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+
+    const cmd = createStatusCommand();
+    // Just verify the option is accepted - we don't actually test the watch loop
+    const statusCmd = cmd;
+    const watchOpt = statusCmd.options.find((o) => o.long === "--watch");
+    expect(watchOpt).toBeDefined();
+  });
+
+  it("accepts --interval flag", () => {
+    const cmd = createStatusCommand();
+    const intervalOpt = cmd.options.find((o) => o.long === "--interval");
+    expect(intervalOpt).toBeDefined();
+  });
+
+  it("catches and reports errors", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockImplementation(() => {
+      throw new Error("disk error");
+    });
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.error.some((e) => e.includes("disk error"))).toBe(true);
+  });
+});

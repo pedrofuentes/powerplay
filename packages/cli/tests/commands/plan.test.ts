@@ -1,0 +1,208 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+// ── Mock config utilities ───────────────────────────────────────────────────
+
+const mockConfig: Record<string, unknown> = {};
+const mockTeams: Record<string, Record<string, unknown>> = {};
+
+const mockTeamStore = {
+  save: vi.fn(),
+  get: vi.fn(),
+  list: vi.fn(() => Object.values(mockTeams)),
+  findByName: vi.fn((name: string) => mockTeams[name] ?? null),
+  delete: vi.fn(),
+  exists: vi.fn(),
+  clear: vi.fn(),
+};
+
+vi.mock("../../src/utils/config.js", () => ({
+  loadEffectiveConfig: vi.fn(() => ({ ...mockConfig, teamSource: "global" })),
+  getTeamStore: vi.fn(() => mockTeamStore),
+  resolveProviderConfig: vi.fn(() => ({ type: "anthropic", apiKey: "test-key" })),
+  hasProjectConfig: vi.fn(() => false),
+}));
+
+// ── Mock output utilities ───────────────────────────────────────────────────
+
+const captured: Record<string, string[]> = {
+  header: [],
+  success: [],
+  error: [],
+  warn: [],
+  info: [],
+  dim: [],
+};
+
+vi.mock("../../src/utils/output.js", () => ({
+  header: vi.fn((msg: string) => captured.header.push(msg)),
+  success: vi.fn((msg: string) => captured.success.push(msg)),
+  error: vi.fn((msg: string) => captured.error.push(msg)),
+  warn: vi.fn((msg: string) => captured.warn.push(msg)),
+  info: vi.fn((msg: string) => captured.info.push(msg)),
+  dim: vi.fn((msg: string) => captured.dim.push(msg)),
+  table: vi.fn(),
+  taskStatus: vi.fn((status: string) => status),
+}));
+
+vi.mock("../../src/utils/stream-renderer.js", () => ({
+  renderStream: vi.fn(async () => ""),
+}));
+
+vi.mock("../../src/utils/jobs.js", () => ({
+  delegateToWorker: vi.fn(),
+}));
+
+// ── Mock @powerplay/core ────────────────────────────────────────────────────
+
+const mockOrchestrator = {
+  plan: vi.fn(),
+  streamPlan: vi.fn(async function* () {}),
+  listAllTasks: vi.fn(() => []),
+};
+
+vi.mock("@powerplay/core", () => ({
+  Orchestrator: vi.fn(() => mockOrchestrator),
+  TaskStore: vi.fn(() => ({ list: vi.fn(() => []) })),
+  SessionStore: vi.fn(() => ({})),
+  KnowledgeStore: vi.fn(() => ({})),
+  createProvider: vi.fn(() => ({
+    name: "anthropic",
+    models: [],
+  })),
+}));
+
+// ── Import after mocks ─────────────────────────────────────────────────────
+
+import { createPlanCommand } from "../../src/commands/plan.js";
+import { loadEffectiveConfig, resolveProviderConfig } from "../../src/utils/config.js";
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function clearCaptured(): void {
+  for (const key of Object.keys(captured)) captured[key] = [];
+}
+
+const sampleTeam = {
+  id: "team-1",
+  name: "alpha",
+  description: "Alpha team",
+  manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+  members: [
+    {
+      agent: { id: "dev-1", name: "Developer", role: { id: "dev", title: "Developer", domain: "code" } },
+      status: "idle",
+    },
+  ],
+  createdAt: "2025-06-01T00:00:00.000Z",
+  updatedAt: "2025-06-01T00:00:00.000Z",
+};
+
+// ── Tests ────────────────────────────────────────────────────────────────────
+
+describe("plan command", () => {
+  beforeEach(() => {
+    clearCaptured();
+    for (const key of Object.keys(mockConfig)) delete mockConfig[key];
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("shows warning when no active team", async () => {
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build auth"]);
+    expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
+  });
+
+  it("shows error when team not found", async () => {
+    mockConfig["defaultTeam"] = "missing";
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "missing", teamSource: "global" });
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build auth"]);
+
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+  });
+
+  it("shows error when no API key", async () => {
+    vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
+      throw new Error("No API key");
+    });
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build auth"]);
+
+    expect(captured.error.some((e) => e.includes("API key"))).toBe(true);
+  });
+
+  it("calls streamPlan by default", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      { id: "t-1", title: "Design schema", status: "planned", assignee: "dev-1", priority: "high" },
+    ]);
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build auth"]);
+
+    expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith("Build auth");
+    expect(captured.header.some((h) => h.includes("Task Plan"))).toBe(true);
+  });
+
+  it("calls plan with --no-stream flag", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+
+    mockOrchestrator.plan.mockResolvedValue([]);
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      { id: "t-1", title: "Design schema", status: "planned", assignee: "dev-1", priority: "high" },
+    ]);
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "--no-stream", "Build auth"]);
+
+    expect(mockOrchestrator.plan).toHaveBeenCalledWith("Build auth");
+  });
+
+  it("warns when plan returns empty tasks", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    mockOrchestrator.listAllTasks.mockReturnValue([]);
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build auth"]);
+
+    expect(captured.warn.some((w) => w.includes("empty plan"))).toBe(true);
+  });
+
+  it("displays planning header with objective", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      { id: "t-1", title: "Task A", status: "planned", assignee: "dev-1", priority: "medium" },
+    ]);
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build API"]);
+
+    expect(captured.header.some((h) => h.includes("Planning: Build API"))).toBe(true);
+  });
+
+  it("catches and reports unexpected errors from non-streaming plan", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    mockOrchestrator.plan.mockRejectedValue(new Error("Network timeout"));
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "--no-stream", "Build auth"]);
+
+    expect(captured.error.some((e) => e.includes("Network timeout"))).toBe(true);
+  });
+});

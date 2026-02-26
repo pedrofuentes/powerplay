@@ -3,54 +3,9 @@ import Link from "next/link";
 import { getTaskStore } from "@/lib/store";
 import { StatusBadge } from "../../components/status-badge";
 
-// ── Shared inline styles ────────────────────────────────────────────────────
+// ── Shared Tailwind class strings ────────────────────────────────────────────
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: "#fff",
-  borderRadius: 12,
-  padding: "1.5rem",
-  boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-  border: "1px solid #e2e8f0",
-};
-
-const headingStyle: React.CSSProperties = {
-  fontSize: "1.5rem",
-  fontWeight: 700,
-  color: "#0f172a",
-  margin: "0 0 0.25rem",
-};
-
-const emptyStyle: React.CSSProperties = {
-  ...cardStyle,
-  textAlign: "center",
-  padding: "3rem 2rem",
-  maxWidth: 500,
-  margin: "4rem auto",
-};
-
-const approveButtonStyle: React.CSSProperties = {
-  padding: "0.5rem 1rem",
-  backgroundColor: "#10b981",
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  fontSize: "0.8rem",
-  fontWeight: 600,
-  cursor: "pointer",
-  fontFamily: "inherit",
-};
-
-const rejectButtonStyle: React.CSSProperties = {
-  padding: "0.5rem 1rem",
-  backgroundColor: "#ef4444",
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  fontSize: "0.8rem",
-  fontWeight: 600,
-  cursor: "pointer",
-  fontFamily: "inherit",
-};
+const card = "bg-white rounded-xl p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-slate-200";
 
 // ── Server Actions ──────────────────────────────────────────────────────────
 
@@ -96,127 +51,87 @@ export default function ApprovalsPage(): React.JSX.Element {
 
   return (
     <div>
-      <h1 style={headingStyle}>Approval Queue</h1>
-      <p style={{ color: "#64748b", margin: "0 0 2rem" }}>
+      <h1 className="text-2xl font-bold text-slate-900 mb-1">Approval Queue</h1>
+      <p className="text-slate-500 mb-8 mt-0">
         Review and approve agent plans before execution
       </p>
 
       {plannedTasks.length === 0 ? (
-        <div style={emptyStyle}>
-          <h2 style={{ fontSize: "1.25rem", color: "#334155", margin: "0 0 1rem" }}>
+        <div className={`${card} text-center py-12 px-8 max-w-[500px] mx-auto mt-16`}>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">
             No tasks awaiting approval
           </h2>
-          <p style={{ color: "#64748b", margin: "0 0 1rem", lineHeight: 1.6 }}>
+          <p className="text-slate-500 mb-4 mt-0 leading-[1.6]">
             Tasks with status &quot;planned&quot; will appear here for review.
           </p>
           <Link
             href="/tasks"
-            style={{
-              color: "#3b82f6",
-              textDecoration: "none",
-              fontWeight: 600,
-              fontSize: "0.85rem",
-            }}
+            className="text-blue-500 no-underline font-semibold text-[0.85rem]"
           >
             View task board
           </Link>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <div className="flex flex-col gap-4">
           {plannedTasks.map((task) => (
             <div
               key={task.id}
-              style={{
-                ...cardStyle,
-                borderLeft: "4px solid #8b5cf6",
-              }}
+              className={`${card} border-l-4 border-l-violet-500`}
             >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-start",
-                  marginBottom: "0.75rem",
-                }}
-              >
+              <div className="flex justify-between items-start mb-3">
                 <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                    <h3 style={{ margin: 0, color: "#0f172a", fontSize: "1.05rem" }}>
+                  <div className="flex items-center gap-3">
+                    <h3 className="m-0 text-slate-900 text-[1.05rem]">
                       {task.title}
                     </h3>
                     <StatusBadge status="planned" variant="task" />
                     {task.priority && <StatusBadge status={task.priority} variant="priority" />}
                   </div>
                   {task.assignee && (
-                    <p style={{ margin: "0.35rem 0 0", fontSize: "0.8rem", color: "#64748b" }}>
+                    <p className="mt-[0.35rem] mb-0 text-[0.8rem] text-slate-500">
                       Assigned to: <strong>{task.assignee}</strong>
                     </p>
                   )}
                 </div>
-                <span style={{ fontSize: "0.7rem", color: "#94a3b8", whiteSpace: "nowrap" }}>
+                <span className="text-[0.7rem] text-slate-400 whitespace-nowrap">
                   {task.id}
                 </span>
               </div>
 
               {task.description && (
-                <p style={{ margin: "0 0 0.75rem", color: "#475569", fontSize: "0.875rem", lineHeight: 1.6 }}>
+                <p className="mb-3 mt-0 text-slate-600 text-sm leading-[1.6]">
                   {task.description}
                 </p>
               )}
 
               {task.plan && (
-                <div
-                  style={{
-                    backgroundColor: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    borderRadius: 8,
-                    padding: "0.75rem 1rem",
-                    marginBottom: "1rem",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: "0.7rem",
-                      fontWeight: 600,
-                      textTransform: "uppercase",
-                      letterSpacing: "0.05em",
-                      color: "#94a3b8",
-                      marginBottom: "0.35rem",
-                    }}
-                  >
+                <div className="bg-slate-50 border border-slate-200 rounded-lg py-3 px-4 mb-4">
+                  <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">
                     Proposed Plan
                   </div>
-                  <p style={{ margin: 0, color: "#334155", fontSize: "0.85rem", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                  <p className="m-0 text-slate-700 text-[0.85rem] leading-[1.6] whitespace-pre-wrap">
                     {task.plan}
                   </p>
                 </div>
               )}
 
-              <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+              <div className="flex gap-3 items-center">
                 <form action={approveTask}>
                   <input type="hidden" name="taskId" value={task.id} />
-                  <button type="submit" style={approveButtonStyle}>
+                  <button type="submit" className="py-2 px-4 bg-emerald-500 text-white border-none rounded-lg text-[0.8rem] font-semibold cursor-pointer">
                     Approve
                   </button>
                 </form>
 
-                <form action={rejectTask} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                <form action={rejectTask} className="flex gap-2 items-center">
                   <input type="hidden" name="taskId" value={task.id} />
                   <input
                     type="text"
                     name="reason"
                     placeholder="Rejection reason (optional)"
-                    style={{
-                      padding: "0.5rem 0.75rem",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 8,
-                      fontSize: "0.8rem",
-                      width: 240,
-                      outline: "none",
-                      fontFamily: "inherit",
-                    }}
+                    className="py-2 px-3 border border-slate-300 rounded-lg text-[0.8rem] w-60 outline-none"
                   />
-                  <button type="submit" style={rejectButtonStyle}>
+                  <button type="submit" className="py-2 px-4 bg-red-500 text-white border-none rounded-lg text-[0.8rem] font-semibold cursor-pointer">
                     Reject
                   </button>
                 </form>

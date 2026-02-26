@@ -12,102 +12,6 @@ interface ChatPanelProps {
   agentName: string;
 }
 
-const containerStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  height: "100%",
-  minHeight: 400,
-  border: "1px solid #e2e8f0",
-  borderRadius: 12,
-  overflow: "hidden",
-  backgroundColor: "#fff",
-};
-
-const headerStyle: React.CSSProperties = {
-  padding: "0.75rem 1rem",
-  borderBottom: "1px solid #e2e8f0",
-  backgroundColor: "#f8fafc",
-  fontSize: "0.875rem",
-  fontWeight: 600,
-  color: "#334155",
-};
-
-const messagesStyle: React.CSSProperties = {
-  flex: 1,
-  overflowY: "auto",
-  padding: "1rem",
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.75rem",
-};
-
-const emptyStyle: React.CSSProperties = {
-  flex: 1,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  color: "#94a3b8",
-  fontSize: "0.875rem",
-  padding: "2rem",
-  textAlign: "center",
-};
-
-const formStyle: React.CSSProperties = {
-  display: "flex",
-  gap: "0.5rem",
-  padding: "0.75rem 1rem",
-  borderTop: "1px solid #e2e8f0",
-  backgroundColor: "#f8fafc",
-};
-
-const inputStyle: React.CSSProperties = {
-  flex: 1,
-  padding: "0.5rem 0.75rem",
-  border: "1px solid #cbd5e1",
-  borderRadius: 8,
-  fontSize: "0.875rem",
-  outline: "none",
-  fontFamily: "inherit",
-};
-
-const buttonStyle: React.CSSProperties = {
-  padding: "0.5rem 1rem",
-  backgroundColor: "#3b82f6",
-  color: "#fff",
-  border: "none",
-  borderRadius: 8,
-  fontSize: "0.875rem",
-  fontWeight: 600,
-  cursor: "pointer",
-  fontFamily: "inherit",
-};
-
-function userBubbleStyle(): React.CSSProperties {
-  return {
-    alignSelf: "flex-end",
-    backgroundColor: "#3b82f6",
-    color: "#fff",
-    padding: "0.5rem 0.75rem",
-    borderRadius: "12px 12px 4px 12px",
-    maxWidth: "75%",
-    fontSize: "0.875rem",
-    lineHeight: 1.5,
-  };
-}
-
-function agentBubbleStyle(): React.CSSProperties {
-  return {
-    alignSelf: "flex-start",
-    backgroundColor: "#f1f5f9",
-    color: "#334155",
-    padding: "0.5rem 0.75rem",
-    borderRadius: "12px 12px 12px 4px",
-    maxWidth: "75%",
-    fontSize: "0.875rem",
-    lineHeight: 1.5,
-  };
-}
-
 export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Element {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -150,26 +54,30 @@ export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Ele
   }
 
   return (
-    <div style={containerStyle}>
-      <div style={headerStyle}>
+    <div className="flex flex-col h-full min-h-[400px] border border-slate-200 rounded-xl overflow-hidden bg-white">
+      <div className="py-3 px-4 border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700">
         Chat with {agentName}
-        {hasHistory && <span style={{ fontWeight: 400, color: "#64748b", marginLeft: 8 }}>(continued)</span>}
+        {hasHistory && <span className="font-normal text-slate-500 ml-2">(continued)</span>}
       </div>
       {loading ? (
-        <div style={emptyStyle}>Loading conversation...</div>
+        <div className="flex-1 flex items-center justify-center text-slate-400 text-sm p-8 text-center">
+          Loading conversation...
+        </div>
       ) : messages.length === 0 ? (
-        <div style={emptyStyle}>
+        <div className="flex-1 flex items-center justify-center text-slate-400 text-sm p-8 text-center">
           Send a message to start a conversation with {agentName}.
           <br />
           Note: Live AI responses require an API key to be configured.
         </div>
       ) : (
-        <div style={messagesStyle}>
+        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
           {messages.map((msg, i) => (
             <div
               key={i}
-              style={
-                msg.role === "user" ? userBubbleStyle() : agentBubbleStyle()
+              className={
+                msg.role === "user"
+                  ? "self-end bg-blue-500 text-white py-2 px-3 rounded-[12px_12px_4px_12px] max-w-[75%] text-sm leading-normal"
+                  : "self-start bg-slate-100 text-slate-700 py-2 px-3 rounded-[12px_12px_12px_4px] max-w-[75%] text-sm leading-normal"
               }
             >
               {msg.content}
@@ -177,15 +85,15 @@ export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Ele
           ))}
         </div>
       )}
-      <form onSubmit={handleSubmit} style={formStyle}>
+      <form onSubmit={handleSubmit} className="flex gap-2 py-3 px-4 border-t border-slate-200 bg-slate-50">
         <input
           type="text"
           value={input}
           onChange={(e: ChangeEvent<HTMLInputElement>) => setInput(e.target.value)}
           placeholder={`Message ${agentName}...`}
-          style={inputStyle}
+          className="flex-1 py-2 px-3 border border-slate-300 rounded-lg text-sm outline-none"
         />
-        <button type="submit" style={buttonStyle}>
+        <button type="submit" className="py-2 px-4 bg-blue-500 text-white border-none rounded-lg text-sm font-semibold cursor-pointer">
           Send
         </button>
       </form>

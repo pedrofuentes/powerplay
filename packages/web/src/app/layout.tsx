@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Nav } from "../components/nav";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Powerplay",
@@ -14,19 +15,9 @@ export default function RootLayout({
 }): React.JSX.Element {
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          display: "flex",
-          minHeight: "100vh",
-          backgroundColor: "#f8f9fa",
-        }}
-      >
+      <body className="m-0 font-[system-ui,-apple-system,sans-serif] flex min-h-screen bg-[#f8f9fa]">
         <Nav />
-        <main style={{ flex: 1, padding: "2rem", overflow: "auto" }}>
-          {children}
-        </main>
+        <main className="flex-1 p-8 overflow-auto">{children}</main>
       </body>
     </html>
   );

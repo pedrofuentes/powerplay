@@ -1,35 +1,35 @@
 // Color-coded badge for agent member status, task status, and priority levels.
 
-const memberStatusColors: Record<string, string> = {
-  idle: "#6b7280",
-  busy: "#f59e0b",
-  active: "#10b981",
-  offline: "#ef4444",
+const memberStatusClasses: Record<string, string> = {
+  idle: "bg-gray-500",
+  busy: "bg-amber-500",
+  active: "bg-emerald-500",
+  offline: "bg-red-500",
 };
 
-const taskStatusColors: Record<string, string> = {
-  pending: "#6b7280",
-  planned: "#8b5cf6",
-  approved: "#10b981",
-  in_progress: "#3b82f6",
-  review: "#f59e0b",
-  completed: "#059669",
-  rejected: "#ef4444",
+const taskStatusClasses: Record<string, string> = {
+  pending: "bg-gray-500",
+  planned: "bg-violet-500",
+  approved: "bg-emerald-500",
+  in_progress: "bg-blue-500",
+  review: "bg-amber-500",
+  completed: "bg-emerald-600",
+  rejected: "bg-red-500",
 };
 
-const priorityColors: Record<string, string> = {
-  low: "#6b7280",
-  medium: "#3b82f6",
-  high: "#f59e0b",
-  critical: "#ef4444",
+const priorityClasses: Record<string, string> = {
+  low: "bg-gray-500",
+  medium: "bg-blue-500",
+  high: "bg-amber-500",
+  critical: "bg-red-500",
 };
 
-const skillLevelColors: Record<string, string> = {
-  junior: "#6b7280",
-  mid: "#3b82f6",
-  senior: "#8b5cf6",
-  staff: "#f59e0b",
-  principal: "#059669",
+const skillLevelClasses: Record<string, string> = {
+  junior: "bg-gray-500",
+  mid: "bg-blue-500",
+  senior: "bg-violet-500",
+  staff: "bg-amber-500",
+  principal: "bg-emerald-600",
 };
 
 interface StatusBadgeProps {
@@ -41,31 +41,21 @@ export function StatusBadge({
   status,
   variant = "task",
 }: StatusBadgeProps): React.JSX.Element {
-  const colorMap =
+  const classMap =
     variant === "member"
-      ? memberStatusColors
+      ? memberStatusClasses
       : variant === "priority"
-        ? priorityColors
+        ? priorityClasses
         : variant === "skill"
-          ? skillLevelColors
-          : taskStatusColors;
+          ? skillLevelClasses
+          : taskStatusClasses;
 
-  const color = colorMap[status] ?? "#6b7280";
+  const bgClass = classMap[status] ?? "bg-gray-500";
   const label = status.replace(/_/g, " ");
 
   return (
     <span
-      style={{
-        display: "inline-block",
-        padding: "0.2rem 0.6rem",
-        borderRadius: "9999px",
-        fontSize: "0.7rem",
-        fontWeight: 600,
-        textTransform: "uppercase",
-        letterSpacing: "0.03em",
-        color: "#fff",
-        backgroundColor: color,
-      }}
+      className={`inline-block py-[0.2rem] px-[0.6rem] rounded-full text-[0.7rem] font-semibold uppercase tracking-[0.03em] text-white ${bgClass}`}
     >
       {label}
     </span>

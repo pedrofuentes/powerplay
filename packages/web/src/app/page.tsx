@@ -3,54 +3,9 @@ import { getTeamStore, getTaskStore } from "@/lib/store";
 import { StatusBadge } from "../components/status-badge";
 import type { TaskStatus } from "@powerplay/core";
 
-// ── Shared inline styles ────────────────────────────────────────────────────
+// ── Shared Tailwind class strings ────────────────────────────────────────────
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: "#fff",
-  borderRadius: 12,
-  padding: "1.5rem",
-  boxShadow: "0 1px 3px rgba(0,0,0,0.08)",
-  border: "1px solid #e2e8f0",
-};
-
-const headingStyle: React.CSSProperties = {
-  fontSize: "1.5rem",
-  fontWeight: 700,
-  color: "#0f172a",
-  margin: "0 0 0.25rem",
-};
-
-const sectionTitle: React.CSSProperties = {
-  fontSize: "1.1rem",
-  fontWeight: 600,
-  color: "#334155",
-  margin: "2rem 0 1rem",
-};
-
-const gridStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-  gap: "1rem",
-};
-
-const statCardStyle: React.CSSProperties = {
-  ...cardStyle,
-  textAlign: "center",
-};
-
-const emptyStateStyle: React.CSSProperties = {
-  ...cardStyle,
-  textAlign: "center",
-  padding: "3rem 2rem",
-  maxWidth: 500,
-  margin: "4rem auto",
-};
-
-const linkStyle: React.CSSProperties = {
-  color: "#3b82f6",
-  textDecoration: "none",
-  fontWeight: 600,
-};
+const card = "bg-white rounded-xl p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-slate-200";
 
 // ── Dashboard Page ──────────────────────────────────────────────────────────
 
@@ -65,36 +20,24 @@ export default function DashboardPage(): React.JSX.Element {
   if (teams.length === 0) {
     return (
       <div>
-        <h1 style={headingStyle}>Dashboard</h1>
-        <div style={emptyStateStyle}>
-          <h2
-            style={{ fontSize: "1.25rem", color: "#334155", margin: "0 0 1rem" }}
-          >
+        <h1 className="text-2xl font-bold text-slate-900 mb-1">Dashboard</h1>
+        <div className={`${card} text-center py-12 px-8 max-w-[500px] mx-auto mt-16`}>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">
             No team configured
           </h2>
-          <p style={{ color: "#64748b", margin: "0 0 1.5rem", lineHeight: 1.6 }}>
+          <p className="text-slate-500 mb-6 mt-0 leading-[1.6]">
             Use the CLI to create a team first:
           </p>
-          <code
-            style={{
-              display: "block",
-              backgroundColor: "#f1f5f9",
-              padding: "0.75rem 1rem",
-              borderRadius: 8,
-              color: "#334155",
-              fontSize: "0.875rem",
-              fontFamily: "monospace",
-            }}
-          >
+          <code className="block bg-slate-100 py-3 px-4 rounded-lg text-slate-700 text-sm font-mono">
             npx powerplay team create
           </code>
-          <p style={{ color: "#94a3b8", fontSize: "0.8rem", marginTop: "1rem" }}>
+          <p className="text-slate-400 text-[0.8rem] mt-4">
             Or explore the{" "}
-            <Link href="/agents" style={linkStyle}>
+            <Link href="/agents" className="text-blue-500 no-underline font-semibold">
               agents
             </Link>{" "}
             and{" "}
-            <Link href="/tasks" style={linkStyle}>
+            <Link href="/tasks" className="text-blue-500 no-underline font-semibold">
               tasks
             </Link>{" "}
             pages.
@@ -125,112 +68,70 @@ export default function DashboardPage(): React.JSX.Element {
 
   return (
     <div>
-      <h1 style={headingStyle}>Dashboard</h1>
-      <p style={{ color: "#64748b", margin: "0 0 2rem" }}>
+      <h1 className="text-2xl font-bold text-slate-900 mb-1">Dashboard</h1>
+      <p className="text-slate-500 mb-8 mt-0">
         Overview of your AI agent team
       </p>
 
       {/* Team Overview Card */}
-      <div
-        style={{
-          ...cardStyle,
-          borderLeft: "4px solid #3b82f6",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <div className={`${card} border-l-4 border-l-blue-500`}>
+        <div className="flex justify-between items-start">
           <div>
-            <h2 style={{ margin: "0 0 0.5rem", color: "#0f172a", fontSize: "1.25rem" }}>
+            <h2 className="mb-2 mt-0 text-slate-900 text-xl">
               {team.name}
             </h2>
-            <p style={{ margin: 0, color: "#64748b", fontSize: "0.9rem" }}>
+            <p className="m-0 text-slate-500 text-[0.9rem]">
               {team.description}
             </p>
           </div>
-          <div
-            style={{
-              backgroundColor: "#eff6ff",
-              padding: "0.5rem 1rem",
-              borderRadius: 8,
-              textAlign: "center",
-            }}
-          >
-            <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "#3b82f6" }}>
+          <div className="bg-blue-50 py-2 px-4 rounded-lg text-center">
+            <div className="text-2xl font-bold text-blue-500">
               {allMembers.length + 1}
             </div>
-            <div style={{ fontSize: "0.7rem", color: "#64748b", textTransform: "uppercase" }}>
+            <div className="text-[0.7rem] text-slate-500 uppercase">
               Agents
             </div>
           </div>
         </div>
-        <div style={{ marginTop: "0.75rem" }}>
-          <Link href="/team" style={linkStyle}>
+        <div className="mt-3">
+          <Link href="/team" className="text-blue-500 no-underline font-semibold">
             View team details
           </Link>
         </div>
       </div>
 
       {/* Agent Status Grid */}
-      <h3 style={sectionTitle}>Agent Status</h3>
-      <div style={gridStyle}>
+      <h3 className="text-[1.1rem] font-semibold text-slate-700 mt-8 mb-4">Agent Status</h3>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
         {/* Manager card */}
-        <div style={{ ...cardStyle, borderTop: "3px solid #f59e0b" }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "0.5rem",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "0.65rem",
-                fontWeight: 600,
-                textTransform: "uppercase",
-                color: "#f59e0b",
-                letterSpacing: "0.05em",
-              }}
-            >
+        <div className={`${card} border-t-[3px] border-t-amber-500`}>
+          <div className="flex justify-between items-center mb-2">
+            <span className="text-[0.65rem] font-semibold uppercase text-amber-500 tracking-wider">
               Leader
             </span>
             <StatusBadge status="active" variant="member" />
           </div>
-          <h4 style={{ margin: "0 0 0.25rem", color: "#0f172a" }}>
+          <h4 className="mb-1 mt-0 text-slate-900">
             {team.manager.name}
           </h4>
-          <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b" }}>
+          <p className="m-0 text-[0.8rem] text-slate-500">
             {team.manager.role.title}
           </p>
         </div>
 
         {/* Member cards */}
         {allMembers.map((member) => (
-          <div key={member.agent.id} style={cardStyle}>
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "0.5rem",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "0.65rem",
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  color: "#94a3b8",
-                  letterSpacing: "0.05em",
-                }}
-              >
+          <div key={member.agent.id} className={card}>
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-[0.65rem] font-semibold uppercase text-slate-400 tracking-wider">
                 Member
               </span>
               <StatusBadge status={member.status} variant="member" />
             </div>
-            <h4 style={{ margin: "0 0 0.25rem", color: "#0f172a" }}>
+            <h4 className="mb-1 mt-0 text-slate-900">
               {member.agent.name}
             </h4>
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "#64748b" }}>
+            <p className="m-0 text-[0.8rem] text-slate-500">
               {member.agent.role.title}
             </p>
           </div>
@@ -238,30 +139,30 @@ export default function DashboardPage(): React.JSX.Element {
       </div>
 
       {/* Task Stats */}
-      <h3 style={sectionTitle}>Task Summary</h3>
+      <h3 className="text-[1.1rem] font-semibold text-slate-700 mt-8 mb-4">Task Summary</h3>
       {tasks.length === 0 ? (
-        <div style={{ ...cardStyle, textAlign: "center", color: "#94a3b8" }}>
+        <div className={`${card} text-center text-slate-400`}>
           <p>No tasks created yet.</p>
-          <Link href="/tasks" style={linkStyle}>
+          <Link href="/tasks" className="text-blue-500 no-underline font-semibold">
             View task board
           </Link>
         </div>
       ) : (
-        <div style={{ ...gridStyle, gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
-          <div style={statCardStyle}>
-            <div style={{ fontSize: "2rem", fontWeight: 700, color: "#0f172a" }}>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4">
+          <div className={`${card} text-center`}>
+            <div className="text-[2rem] font-bold text-slate-900">
               {tasks.length}
             </div>
-            <div style={{ fontSize: "0.75rem", color: "#64748b", textTransform: "uppercase" }}>
+            <div className="text-xs text-slate-500 uppercase">
               Total
             </div>
           </div>
           {statuses.map((s) => (
-            <div key={s} style={statCardStyle}>
-              <div style={{ fontSize: "2rem", fontWeight: 700, color: "#0f172a" }}>
+            <div key={s} className={`${card} text-center`}>
+              <div className="text-[2rem] font-bold text-slate-900">
                 {statusCounts[s] ?? 0}
               </div>
-              <div style={{ marginTop: "0.25rem" }}>
+              <div className="mt-1">
                 <StatusBadge status={s} variant="task" />
               </div>
             </div>
