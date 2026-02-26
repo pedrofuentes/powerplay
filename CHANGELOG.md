@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Live auto-updating dashboard with `powerplay status --watch` and configurable `--interval`
 - Rich agent statuses: `waiting-on-user`, `waiting-on-agent`, `blocked` in addition to existing statuses
-- Comprehensive documentation: `AGENT.md`, `docs/architecture.md`, `docs/api-reference.md`, `docs/cli-reference.md`, `docs/configuration.md`
+- Comprehensive documentation: `AGENTS.md`, `docs/architecture.md`, `docs/api-reference.md`, `docs/cli-reference.md`, `docs/configuration.md`
 - CI pipeline with GitHub Actions (build, lint, format check, test with coverage)
 - Conventional commits with commitlint and husky
 - `CONTRIBUTING.md` guide for contributors

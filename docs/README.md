@@ -12,6 +12,6 @@
 
 ## Contributing
 
-- [AGENT.md](../AGENT.md) — Guidelines for AI coding agents working on this project
+- [AGENTS.md](../AGENTS.md) — Guidelines for AI coding agents working on this project
 - [TESTING.md](../TESTING.md) — Manual testing guide
 - [ROADMAP.md](../ROADMAP.md) — Feature roadmap and progress tracking
