@@ -15,7 +15,7 @@ import {
   type AuditEntry,
 } from "@powerplay/core";
 import chalk from "chalk";
-import { loadConfig, saveConfig, type CliConfig } from "../utils/config.js";
+import { loadConfig, saveConfig, type CliConfig, isDirectoryTrusted, getTrustedDirectories, getAllTrustedDirectories, trustDirectory, untrustDirectory, wouldTrustHomeDirectory, getDirectoryTrustInfo, cleanupExpiredTrust, isFileProtected, unprotectFile, protectFile, DEFAULT_PROTECTED_PATTERNS, hasWriteAccess, type TrustedDirectoryEntry } from "../utils/config.js";
 import { table } from "../utils/output.js";
 
 /**
@@ -73,6 +73,47 @@ export function createSecurityCommand(): Command {
       console.log(`  Enabled: ${policy.auditLog.enabled ? chalk.green("Yes") : chalk.dim("No")}`);
       console.log(`  Retention: ${policy.auditLog.retentionDays} days`);
       console.log(`  Path: ${policy.auditLog.logPath}`);
+
+      // Directory trust
+      const trustedDirs = getTrustedDirectories();
+      const currentDir = process.cwd();
+      const trustInfo = getDirectoryTrustInfo(currentDir);
+      
+      console.log(chalk.cyan("\nDirectory Trust:"));
+      console.log(`  Current Directory: ${currentDir}`);
+      
+      if (trustInfo.trusted) {
+        const modeLabel = trustInfo.mode === "read-only" ? chalk.cyan("read-only") : chalk.green("full");
+        let reasonLabel: string;
+        switch (trustInfo.reason) {
+          case "trusted-dir": reasonLabel = "explicitly trusted"; break;
+          case "temp-dir": reasonLabel = "system temp directory"; break;
+          case "project-config": reasonLabel = "has .powerplay.json"; break;
+          case "sandbox": reasonLabel = "sandbox (dev mode)"; break;
+          default: reasonLabel = "unknown";
+        }
+        console.log(`  Status: ${chalk.green("Trusted")} (${reasonLabel})`);
+        console.log(`  Access: ${modeLabel}`);
+        if (trustInfo.expiresAt) {
+          console.log(`  Expires: ${new Date(trustInfo.expiresAt).toLocaleString()}`);
+        }
+      } else {
+        console.log(`  Status: ${chalk.yellow("Not trusted")}`);
+      }
+      
+      console.log(`  Trusted Directories: ${trustedDirs.length}`);
+      if (trustedDirs.length > 0 && trustedDirs.length <= 5) {
+        for (const entry of trustedDirs) {
+          const mode = entry.mode === "read-only" ? chalk.cyan(" [R]") : "";
+          console.log(`    ${chalk.green("✓")} ${entry.path}${mode}`);
+        }
+      } else if (trustedDirs.length > 5) {
+        for (const entry of trustedDirs.slice(0, 3)) {
+          const mode = entry.mode === "read-only" ? chalk.cyan(" [R]") : "";
+          console.log(`    ${chalk.green("✓")} ${entry.path}${mode}`);
+        }
+        console.log(chalk.dim(`    ... and ${trustedDirs.length - 3} more`));
+      }
 
       console.log("");
     });
@@ -388,6 +429,192 @@ export function createSecurityCommand(): Command {
         console.log(chalk.yellow(`R Added "${pattern}" as read-only`));
       } else {
         console.log(chalk.yellow(`"${pattern}" is already read-only`));
+      }
+    });
+
+  // ── trust ─────────────────────────────────────────────────────────────────
+  security
+    .command("trust [directory]")
+    .description("Permanently trust a directory for agent file operations")
+    .option("--read-only", "Grant read-only access (no write/delete)")
+    .option("--expires <hours>", "Trust expires after N hours", parseInt)
+    .action(async (directory: string | undefined, options: { readOnly?: boolean; expires?: number }) => {
+      const dir = directory ?? process.cwd();
+      const mode = options.readOnly ? "read-only" : "full";
+      
+      // Warn if trusting home directory
+      if (wouldTrustHomeDirectory(dir)) {
+        console.log(chalk.red.bold("\n⚠️  WARNING: Trusting your home directory is dangerous!"));
+        console.log(chalk.red("   Agents would have access to ALL your personal files."));
+        console.log(chalk.dim("   Consider trusting specific project directories instead.\n"));
+        return;
+      }
+      
+      // Check current trust status
+      const trustInfo = getDirectoryTrustInfo(dir);
+      if (trustInfo.trusted && trustInfo.mode === "full" && mode === "read-only") {
+        console.log(chalk.yellow(`Directory already has full trust: ${dir}`));
+        console.log(chalk.dim("  Use 'powerplay security untrust' first to downgrade to read-only."));
+        return;
+      }
+      
+      const added = trustDirectory(dir, {
+        mode,
+        expiresInHours: options.expires,
+      });
+      
+      if (!added) {
+        console.log(chalk.yellow(`Directory already trusted: ${dir}`));
+        return;
+      }
+      
+      const modeLabel = mode === "read-only" ? chalk.cyan("read-only") : chalk.green("full");
+      console.log(chalk.green(`✓ Trusted: ${dir}`));
+      console.log(chalk.dim(`  Mode: ${modeLabel}`));
+      if (options.expires) {
+        const expiry = new Date();
+        expiry.setHours(expiry.getHours() + options.expires);
+        console.log(chalk.dim(`  Expires: ${expiry.toLocaleString()}`));
+      }
+    });
+
+  // ── untrust ───────────────────────────────────────────────────────────────
+  security
+    .command("untrust <directory>")
+    .description("Remove trust from a directory")
+    .action(async (directory: string) => {
+      const removed = untrustDirectory(directory);
+      
+      if (removed) {
+        console.log(chalk.green(`✓ Untrusted: ${directory}`));
+      } else {
+        console.log(chalk.yellow(`Directory not in trust list: ${directory}`));
+      }
+    });
+
+  // ── list-trusted ──────────────────────────────────────────────────────────
+  security
+    .command("list-trusted")
+    .description("List all permanently trusted directories")
+    .option("--all", "Include expired entries")
+    .option("--cleanup", "Remove expired entries")
+    .action(async (options: { all?: boolean; cleanup?: boolean }) => {
+      if (options.cleanup) {
+        const removed = cleanupExpiredTrust();
+        if (removed > 0) {
+          console.log(chalk.green(`✓ Removed ${removed} expired trust entries`));
+        } else {
+          console.log(chalk.dim("No expired entries to remove."));
+        }
+        return;
+      }
+      
+      const trusted = options.all ? getAllTrustedDirectories() : getTrustedDirectories();
+      
+      if (trusted.length === 0) {
+        console.log(chalk.dim("\nNo directories are permanently trusted."));
+        console.log(chalk.dim("Trust a directory with: powerplay security trust <path>\n"));
+        return;
+      }
+      
+      console.log(chalk.bold("\nTrusted Directories\n"));
+      for (const entry of trusted) {
+        const isCurrent = entry.path === process.cwd();
+        const currentMark = isCurrent ? chalk.green(" (current)") : "";
+        const mode = entry.mode === "read-only" ? chalk.cyan(" [read-only]") : "";
+        const expired = (entry as any).expired ? chalk.red(" [EXPIRED]") : "";
+        let expiresInfo = "";
+        if (entry.expiresAt && !(entry as any).expired) {
+          const expiry = new Date(entry.expiresAt);
+          expiresInfo = chalk.dim(` (expires: ${expiry.toLocaleDateString()})`);
+        }
+        console.log(`  ${chalk.green("✓")} ${entry.path}${mode}${currentMark}${expiresInfo}${expired}`);
+      }
+      console.log("");
+    });
+
+  // ── unprotect ─────────────────────────────────────────────────────────────
+  security
+    .command("unprotect <file>")
+    .description("Allow agent access to a protected file")
+    .action(async (file: string) => {
+      if (!isFileProtected(file)) {
+        console.log(chalk.yellow(`File is not protected: ${file}`));
+        return;
+      }
+      
+      unprotectFile(file);
+      console.log(chalk.green(`✓ Unprotected: ${file}`));
+      console.log(chalk.yellow("  Be careful! This file may contain sensitive data."));
+    });
+
+  // ── protect ───────────────────────────────────────────────────────────────
+  security
+    .command("protect <file>")
+    .description("Re-protect a file that was unprotected")
+    .action(async (file: string) => {
+      const reprotected = protectFile(file);
+      
+      if (reprotected) {
+        console.log(chalk.green(`✓ Re-protected: ${file}`));
+      } else {
+        console.log(chalk.yellow(`File is not in the unprotected list: ${file}`));
+      }
+    });
+
+  // ── protected-files ───────────────────────────────────────────────────────
+  security
+    .command("protected-files")
+    .description("List protected file patterns and overrides")
+    .action(async () => {
+      const config = loadConfig();
+      const unprotected = config.unprotectedFiles ?? [];
+      
+      console.log(chalk.bold("\nProtected File Patterns\n"));
+      console.log(chalk.dim("These files are protected even within trusted directories.\n"));
+      
+      for (const pattern of DEFAULT_PROTECTED_PATTERNS) {
+        console.log(`  ${chalk.red("🔒")} ${pattern}`);
+      }
+      
+      if (unprotected.length > 0) {
+        console.log(chalk.bold("\n\nUnprotected Overrides\n"));
+        console.log(chalk.dim("These files have been explicitly unprotected.\n"));
+        for (const file of unprotected) {
+          console.log(`  ${chalk.yellow("⚠")} ${file}`);
+        }
+      }
+      
+      console.log("");
+    });
+
+  // ── git-protect ───────────────────────────────────────────────────────────
+  security
+    .command("git-protect")
+    .description("Toggle extra protection for git-tracked files")
+    .option("--on", "Enable git-tracked file protection")
+    .option("--off", "Disable git-tracked file protection")
+    .action(async (options: { on?: boolean; off?: boolean }) => {
+      const config = loadConfig();
+      
+      if (options.on) {
+        config.protectGitTracked = true;
+        saveConfig(config);
+        console.log(chalk.green("✓ Git-tracked file protection enabled"));
+        console.log(chalk.dim("  Agents will need extra confirmation to modify tracked files."));
+      } else if (options.off) {
+        config.protectGitTracked = false;
+        saveConfig(config);
+        console.log(chalk.yellow("✓ Git-tracked file protection disabled"));
+      } else {
+        // Show current status
+        const enabled = config.protectGitTracked === true;
+        console.log(chalk.bold("\nGit-Tracked File Protection\n"));
+        console.log(`  Status: ${enabled ? chalk.green("Enabled") : chalk.dim("Disabled")}`);
+        console.log("");
+        console.log(chalk.dim("When enabled, agents are more careful with files in git repos."));
+        console.log(chalk.dim("Use --on or --off to change the setting."));
+        console.log("");
       }
     });
 

@@ -1,7 +1,16 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { Command } from "commander";
-import { loadEffectiveConfig, getTeamStore, resolveProviderConfig, hasProjectConfig } from "../utils/config.js";
+import { 
+  loadEffectiveConfig, 
+  getTeamStore, 
+  resolveProviderConfig, 
+  hasProjectConfig,
+  isDirectoryTrusted,
+  trustDirectory,
+  wouldTrustHomeDirectory,
+} from "../utils/config.js";
 import {
   header,
   success,
@@ -24,6 +33,66 @@ import {
   getDefaultSecurityPolicy,
 } from "@powerplay/core";
 
+// Session-level trust (cleared when CLI exits)
+const sessionTrustedDirs = new Set<string>();
+
+/**
+ * Check directory trust and prompt user if needed.
+ * Returns true if trusted (or user approved), false if denied.
+ */
+async function checkDirectoryTrust(dir: string = process.cwd()): Promise<boolean> {
+  // Already trusted permanently
+  if (isDirectoryTrusted(dir)) {
+    return true;
+  }
+  
+  // Already trusted for this session
+  if (sessionTrustedDirs.has(dir)) {
+    return true;
+  }
+  
+  // Warn if it's the home directory
+  if (wouldTrustHomeDirectory(dir)) {
+    warn("⚠️  Running from your home directory is not recommended.");
+    warn("   Agents could access all your personal files.");
+    console.log();
+  }
+  
+  // Prompt user
+  console.log();
+  warn(`Directory not trusted: ${dir}`);
+  info("Agents will have read/write access to files in this directory.");
+  console.log();
+  
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  
+  try {
+    const answer = await rl.question(
+      "Trust this directory? [y]es / [a]lways / [n]o: "
+    );
+    const choice = answer.toLowerCase().trim();
+    
+    if (choice === "y" || choice === "yes") {
+      sessionTrustedDirs.add(dir);
+      return true;
+    }
+    
+    if (choice === "a" || choice === "always") {
+      trustDirectory(dir);
+      success(`Trusted: ${dir}`);
+      return true;
+    }
+    
+    // Denied
+    return false;
+  } finally {
+    rl.close();
+  }
+}
+
 // ── Run command ─────────────────────────────────────────────────────────────
 
 export function createRunCommand(): Command {
@@ -34,10 +103,31 @@ export function createRunCommand(): Command {
     .option("--delegate", "Run in background and exit immediately")
     .option("--dry-run", "Preview what would execute without making AI calls")
     .option("--budget <tokens>", "Maximum token budget for this run", parseInt)
-    .action(async (taskId: string | undefined, opts: { stream: boolean; delegate?: boolean; dryRun?: boolean; budget?: number }) => {
+    .option("--trust", "Trust current directory for this session")
+    .option("--trust-always", "Permanently trust current directory")
+    .action(async (taskId: string | undefined, opts: { stream: boolean; delegate?: boolean; dryRun?: boolean; budget?: number; trust?: boolean; trustAlways?: boolean }) => {
       try {
-        // Load active team first (check team before provider for better UX)
+        // Handle trust flags
+        const cwd = process.cwd();
+        if (opts.trustAlways) {
+          if (!isDirectoryTrusted(cwd)) {
+            trustDirectory(cwd);
+            success(`Permanently trusted: ${cwd}`);
+          }
+        } else if (opts.trust) {
+          sessionTrustedDirs.add(cwd);
+        }
+        
+        // Check directory trust (skip in dev mode - sandbox is isolated)
         const config = loadEffectiveConfig();
+        if (!config.devMode) {
+          const trusted = await checkDirectoryTrust(cwd);
+          if (!trusted) {
+            error("Directory not trusted. Run with --trust or --trust-always to proceed.");
+            return;
+          }
+        }
+        
         const teamName = config.defaultTeam;
         if (!teamName) {
           if (hasProjectConfig()) {
