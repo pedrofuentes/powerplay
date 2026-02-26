@@ -31,9 +31,8 @@ const ENDPOINTS = {
  */
 const COPILOT_HEADERS = {
   "User-Agent": "Powerplay/1.0",
-  "Editor-Version": "Powerplay/1.0",
-  "Editor-Plugin-Version": "powerplay/1.0.0",
-  "Copilot-Integration-Id": "powerplay",
+  "Editor-Version": "vscode/1.96.0",
+  "Editor-Plugin-Version": "copilot-chat/0.24.0",
   "Openai-Intent": "conversation-panel",
 } as const;
 
