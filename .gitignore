@@ -45,3 +45,6 @@ tmpclaude-*
 
 # Test temp directories
 .tmp/
+
+# Sandbox (dev mode)
+sandbox/

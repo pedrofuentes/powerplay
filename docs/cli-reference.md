@@ -500,6 +500,162 @@ powerplay security read-only "*.lock"
 powerplay security read-only "pnpm-workspace.yaml"
 ```
 
+### `security trust [directory]`
+
+Trust a directory for agent file operations. Defaults to current directory.
+
+```bash
+powerplay security trust                          # Trust cwd (full access)
+powerplay security trust /path/to/project         # Trust specific directory
+powerplay security trust --read-only              # Trust with read-only access
+powerplay security trust --expires 24             # Trust for 24 hours only
+powerplay security trust --read-only --expires 8  # Combine options
+```
+
+### Options
+
+```
+--read-only      Trust with read-only access (agents can read but not modify)
+--expires <hours> Time-limited trust that expires after the given hours
+```
+
+Subdirectories inherit trust from their parent. Trusting `/projects/my-app` also trusts `/projects/my-app/src`.
+
+**Warning:** Never trust your home directory — agents would have access to all your personal files.
+
+### `security untrust <directory>`
+
+Remove trust from a directory.
+
+```bash
+powerplay security untrust /path/to/project
+```
+
+### `security list-trusted`
+
+List all trusted directories with their trust mode and expiration.
+
+```bash
+powerplay security list-trusted          # Show active trusted directories
+powerplay security list-trusted --all    # Include expired entries
+powerplay security list-trusted --cleanup # Remove expired entries
+```
+
+### Options
+
+```
+--all      Show all entries including expired
+--cleanup  Remove expired trust entries
+```
+
+### `security protected-files`
+
+List all protected file patterns. These files are protected even within trusted directories unless explicitly unprotected.
+
+```bash
+powerplay security protected-files
+```
+
+Default protected patterns include `.env`, `*.pem`, `*.key`, SSH keys, GPG keys, cloud credential files, and more.
+
+### `security unprotect <file>`
+
+Allow agents to modify a protected file.
+
+```bash
+powerplay security unprotect .env.development
+```
+
+### `security protect <file>`
+
+Re-protect a previously unprotected file.
+
+```bash
+powerplay security protect .env.development
+```
+
+### `security git-protect`
+
+Toggle protection for git-tracked files.
+
+```bash
+powerplay security git-protect          # Show current status
+powerplay security git-protect --on     # Enable git-tracked file protection
+powerplay security git-protect --off    # Disable git-tracked file protection
+```
+
+---
+
+## `powerplay credentials`
+
+Manage secure credential storage using the system keychain (Windows Credential Manager, macOS Keychain, Linux libsecret).
+
+### `credentials status`
+
+Show where each credential is stored (keychain, config file, environment, or none).
+
+```bash
+powerplay credentials status
+```
+
+### `credentials set <key>`
+
+Store a credential securely in the system keychain.
+
+```bash
+powerplay credentials set anthropic-key
+powerplay credentials set github-token
+powerplay credentials set copilot-access-token
+powerplay credentials set cloudflare-api-token
+powerplay credentials set cf-upstream-api-key
+```
+
+Prompts for the value interactively (not shown in terminal).
+
+### `credentials get <key>`
+
+Retrieve and display a credential from the keychain.
+
+```bash
+powerplay credentials get anthropic-key
+```
+
+### `credentials delete <key>`
+
+Remove a credential from the keychain.
+
+```bash
+powerplay credentials delete anthropic-key
+```
+
+### `credentials list`
+
+List all credentials stored in the keychain.
+
+```bash
+powerplay credentials list
+```
+
+### `credentials migrate`
+
+Migrate plaintext credentials from `config.json` to the system keychain and remove them from the config file.
+
+```bash
+powerplay credentials migrate
+```
+
+---
+
+## `powerplay init project`
+
+Initialize per-project configuration by creating a `.powerplay.json` file in the current directory.
+
+```bash
+powerplay init project
+```
+
+Interactively selects a team and optionally overrides the global provider and model settings.
+
 ---
 
 ## Environment Variables

@@ -160,6 +160,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay init model` | Configure or change the default AI model |
 | `powerplay init team` | Create or reconfigure your AI agent team |
 | `powerplay init copilot` | Authenticate with GitHub Copilot (premium models) |
+| `powerplay init project` | Initialize per-project configuration (`.powerplay.json`) |
 | `powerplay config set <key> <value>` | Set configuration value |
 | `powerplay config get <key>` | Get configuration value |
 | `powerplay config list` | List all configuration |
@@ -177,6 +178,84 @@ powerplay status                    # 5. Monitor progress
 | `powerplay chat [agent]` | Interactive chat with an agent |
 | `powerplay models` | List available AI models for the current provider |
 | `powerplay jobs` | Manage background jobs |
+| `powerplay security status` | Show security configuration |
+| `powerplay security trust [dir]` | Permanently trust a directory |
+| `powerplay security untrust <dir>` | Remove trust from a directory |
+| `powerplay security list-trusted` | List all trusted directories |
+| `powerplay security protected-files` | List protected file patterns |
+| `powerplay security git-protect` | Toggle git-tracked file protection |
+| `powerplay credentials status` | Show credential storage status |
+| `powerplay credentials set <key>` | Store credential in system keychain |
+| `powerplay credentials migrate` | Migrate plaintext credentials to keychain |
+
+## Directory Trust
+
+When you first run `powerplay run` in a directory, you'll be prompted to trust it:
+
+```
+⚠️  Directory not trusted: /home/user/projects/my-app
+Agents will have read/write access to files in this directory.
+
+Trust this directory? [y]es / [a]lways / [n]o:
+```
+
+- **y (yes)**: Trust for this session only
+- **a (always)**: Permanently trust this directory
+- **n (no)**: Abort the command
+
+**Why trust matters:**
+Agents can read and write files in the working directory. The trust mechanism ensures you're aware which directories agents can modify.
+
+**Trust modes:**
+- **Full** (default): Read, write, and delete access
+- **Read-only**: Agents can read but not modify files
+
+**Automatic trust:**
+Some directories are automatically trusted:
+- System temp directories (`$TEMP`, `/tmp`)
+- Directories with `.powerplay.json` config file
+- Sandbox directories (when dev mode is enabled)
+
+**Manage trusted directories:**
+```bash
+# Trust current directory (full access)
+powerplay security trust
+
+# Trust with read-only access
+powerplay security trust --read-only
+
+# Trust for 24 hours only
+powerplay security trust --expires 24
+
+# Trust a specific directory
+powerplay security trust /path/to/project
+
+# Remove trust
+powerplay security untrust /path/to/project
+
+# List all trusted directories
+powerplay security list-trusted
+
+# Clean up expired trust entries
+powerplay security list-trusted --cleanup
+
+# Check current trust status
+powerplay security status
+```
+
+**Protected files:**
+Certain sensitive files (`.env`, `*.pem`, SSH keys) are protected even within trusted directories. See `powerplay security protected-files` for the full list.
+
+**Skip the prompt:**
+```bash
+# Trust for this session only
+powerplay run --trust
+
+# Permanently trust and run
+powerplay run --trust-always
+```
+
+**Warning:** Never trust your home directory — agents would have access to all your personal files.
 
 ## Web Dashboard
 
@@ -243,6 +322,31 @@ All data is stored as JSON files under `~/.powerplay/`:
     └── sessions/       # Agent conversation sessions
 ```
 
+## Per-Project Configuration
+
+Each project can have its own `.powerplay.json` file that specifies which team to use and optionally overrides global settings:
+
+```json
+{
+  "team": "frontend-team",
+  "provider": "github-models",
+  "defaultModel": "claude-sonnet-4-20250514"
+}
+```
+
+Create one interactively:
+```bash
+powerplay init project
+```
+
+**Configuration hierarchy:**
+1. Project `.powerplay.json` — team (required), optional provider/model overrides
+2. Global `~/.powerplay/config.json` — API keys, default provider, default model
+
+**Note:** Teams are stored globally in `~/.powerplay/data/teams/`. The project config references a team by name — you create teams once and reuse them across multiple projects.
+
+When you run `powerplay plan` or `powerplay run`, the CLI automatically detects `.powerplay.json` in the current directory and uses the team specified there.
+
 ## Development
 
 ```bash
@@ -265,13 +369,39 @@ pnpm lint
 pnpm format
 ```
 
+### Dev Mode (Sandbox Isolation)
+
+When developing Powerplay itself, enable dev mode to isolate agent file operations to a `sandbox/` directory:
+
+```bash
+# Enable dev mode
+powerplay config set dev-mode true
+
+# Optionally set a custom sandbox path
+powerplay config set sandbox-path ./my-sandbox
+
+# Check current settings
+powerplay config list
+```
+
+When dev mode is enabled:
+- All agent file operations are restricted to the sandbox directory
+- The sandbox directory is auto-created if it doesn't exist
+- A warning is shown when running tasks indicating sandbox mode is active
+- The `sandbox/` directory is git-ignored by default
+
+To disable:
+```bash
+powerplay config set dev-mode false
+```
+
 ### Test Coverage
 
 | Package | Tests | Description |
 |---------|-------|-------------|
-| `@powerplay/core` | 746 | Domain logic, AI engine, providers, persistence, E2E workflows |
-| `@powerplay/cli` | 131 | Command parsing, config management, output formatting, jobs |
-| **Total** | **877** | All tests use mocked APIs (no real API calls) |
+| `@powerplay/core` | 995 | Domain logic, AI engine, providers, persistence, E2E workflows |
+| `@powerplay/cli` | 192 | Command parsing, config management, output formatting, jobs |
+| **Total** | **1187** | All tests use mocked APIs (no real API calls) |
 
 ### Package Dependencies
 
