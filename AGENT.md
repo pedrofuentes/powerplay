@@ -53,7 +53,7 @@ powerplay/
 - **Every change must pass all existing tests.** Run `pnpm test` before considering any change complete.
 - **Every new feature or bug fix must include tests.** No exceptions.
 - **All tests must use mocks** — never make real API calls. The test suite must run offline with zero network dependencies.
-- **Current baseline:** 877+ tests (746 core, 131 CLI). This number must only go up.
+- **Current baseline:** 1241+ tests (995 core, 246 CLI). This number must only go up.
 - Test files live in `packages/<pkg>/tests/` mirroring the `src/` directory structure.
 - Use `vi.mock()` for module mocking, `vi.fn()` for function mocks.
 
@@ -84,7 +84,15 @@ When you make changes, update the relevant documentation:
 - **Task lifecycle:** `pending → planned → approved → in_progress → review → completed` (with `rejected` as a side state). Respect the state machine — don't skip transitions.
 - **Agent statuses:** `idle`, `active`, `busy`, `waiting-on-user`, `waiting-on-agent`, `blocked`, `offline`.
 
-### 5. Code Quality
+### 5. Commit As You Go
+
+- **Commit every completed unit of work immediately.** Do not accumulate uncommitted changes across multiple features.
+- Each commit should be atomic — one logical change per commit.
+- Use [conventional commits](https://www.conventionalcommits.org/): `feat(scope):`, `fix(scope):`, `test(scope):`, `docs:`, `chore:`.
+- Subjects must be lowercase (enforced by commitlint).
+- Run `pnpm test` before every commit to ensure nothing is broken.
+
+### 6. Code Quality
 
 - No `any` types — use `unknown` and narrow, or define proper types.
 - Unused variables: prefix with `_` (e.g., `_unused`). The ESLint config enforces this.
