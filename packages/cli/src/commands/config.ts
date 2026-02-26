@@ -18,9 +18,13 @@ const VALID_KEYS: Record<string, string> = {
   "github-token": "githubToken",
   "release-channel": "releaseChannel",
   "token-budget": "tokenBudget",
+  "dev-mode": "devMode",
+  "sandbox-path": "sandboxPath",
 };
 
 const SENSITIVE_KEYS = new Set(["anthropic-key", "cloudflare-api-token", "github-token"]);
+
+const BOOLEAN_KEYS = new Set(["dev-mode"]);
 
 function resolveKey(key: string): string | undefined {
   return VALID_KEYS[key];
@@ -147,10 +151,23 @@ export function createConfigCommand(): Command {
           }
         }
 
-        (config as Record<string, unknown>)[configKey] = finalValue;
+        // Boolean parsing for boolean config keys
+        let parsedValue: string | boolean = finalValue;
+        if (BOOLEAN_KEYS.has(key)) {
+          if (finalValue === "true" || finalValue === "1" || finalValue === "yes") {
+            parsedValue = true;
+          } else if (finalValue === "false" || finalValue === "0" || finalValue === "no") {
+            parsedValue = false;
+          } else {
+            error(`Invalid boolean value "${finalValue}" for ${key}. Use: true/false, yes/no, 1/0`);
+            return;
+          }
+        }
+
+        (config as Record<string, unknown>)[configKey] = parsedValue;
         saveConfig(config);
 
-        const displayValue = SENSITIVE_KEYS.has(key) ? maskKey(finalValue) : finalValue;
+        const displayValue = SENSITIVE_KEYS.has(key) ? maskKey(finalValue) : String(parsedValue);
         success(`Set ${key} = ${displayValue}`);
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));

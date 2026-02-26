@@ -1,8 +1,9 @@
 import { Command } from "commander";
 import {
-  loadConfig,
+  loadEffectiveConfig,
   getTeamStore,
   resolveProviderConfig,
+  hasProjectConfig,
 } from "../utils/config.js";
 import {
   header,
@@ -35,9 +36,10 @@ export function createPlanCommand(): Command {
     .action(async (objective: string, opts: { stream: boolean; delegate?: boolean }) => {
       try {
         // Resolve provider
+        const config = loadEffectiveConfig();
         let providerConfig;
         try {
-          providerConfig = resolveProviderConfig();
+          providerConfig = resolveProviderConfig(config);
         } catch {
           error(
             "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
@@ -46,10 +48,13 @@ export function createPlanCommand(): Command {
         }
 
         // Load active team
-        const config = loadConfig();
         const teamName = config.defaultTeam;
         if (!teamName) {
-          warn("No active team. Run: powerplay team use <name>");
+          if (hasProjectConfig()) {
+            error("Project .powerplay.json is missing 'team' field.");
+          } else {
+            warn("No team configured. Run: powerplay init project");
+          }
           return;
         }
 
@@ -66,7 +71,7 @@ export function createPlanCommand(): Command {
         }
 
         header(`Planning: ${objective}`);
-        info(`Team: ${team.name}`);
+        info(`Team: ${team.name}${config.teamSource === "project" ? " (from .powerplay.json)" : ""}`);
         dim("Asking the manager to decompose the objective into tasks...");
         console.log();
 
