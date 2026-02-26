@@ -25,9 +25,9 @@ const columns: ColumnDef[] = [
 function TaskCard({ task }: { task: Task }): React.JSX.Element {
   return (
     <div className="bg-white rounded-lg py-3 px-3 shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-slate-200 text-[0.85rem]">
-      <h4 className="mb-[0.4rem] mt-0 text-[0.85rem] text-slate-900">
+      <h2 className="mb-[0.4rem] mt-0 text-[0.85rem] text-slate-900">
         {task.title}
-      </h4>
+      </h2>
       {task.description && (
         <p className="mb-2 mt-0 text-xs text-slate-500 leading-[1.4] line-clamp-2">
           {task.description}

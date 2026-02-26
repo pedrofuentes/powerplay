@@ -28,6 +28,7 @@ export function Nav(): React.JSX.Element {
             <li key={href}>
               <Link
                 href={href}
+                aria-label={label}
                 className={`flex items-center gap-3 py-3 px-6 no-underline text-sm transition-all duration-150 border-l-[3px] ${
                   isActive
                     ? "text-slate-50 bg-slate-700 border-l-blue-500 font-semibold"

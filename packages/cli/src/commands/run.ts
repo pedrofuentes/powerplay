@@ -4,13 +4,11 @@ import { createInterface } from "node:readline/promises";
 import { Command } from "commander";
 import { 
   loadEffectiveConfig, 
-  getTeamStore, 
-  resolveProviderConfig, 
-  hasProjectConfig,
   isDirectoryTrusted,
   trustDirectory,
   wouldTrustHomeDirectory,
 } from "../utils/config.js";
+import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import {
   header,
   success,
@@ -128,36 +126,15 @@ export function createRunCommand(): Command {
           }
         }
         
-        const teamName = config.defaultTeam;
-        if (!teamName) {
-          if (hasProjectConfig()) {
-            error("Project .powerplay.json is missing 'team' field.");
-          } else {
-            warn("No team configured. Run: powerplay init project");
-          }
-          return;
-        }
+        const team = resolveActiveTeam(config, { useProjectConfig: true });
+        if (!team) return;
 
-        const team = getTeamStore().findByName(teamName);
-        if (!team) {
-          error(`Team "${teamName}" not found.`);
-          return;
-        }
-
-        // Resolve provider
-        let providerConfig;
-        try {
-          providerConfig = resolveProviderConfig(config);
-        } catch {
-          error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
-          );
-          return;
-        }
+        const providerConfig = resolveProviderOrWarn(config);
+        if (!providerConfig) return;
 
         // Background delegation
         if (opts.delegate) {
-          await delegateToWorker("run", { taskId, teamName: teamName! });
+          await delegateToWorker("run", { taskId, teamName: config.defaultTeam! });
           return;
         }
 

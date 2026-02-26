@@ -39,9 +39,9 @@ export default function TeamPage(): React.JSX.Element {
       <p className="text-slate-500 mb-8 mt-0">{team.description}</p>
 
       {/* Manager Card */}
-      <h3 className="text-[1.1rem] font-semibold text-slate-700 mb-4 mt-0">
+      <h2 className="text-[1.1rem] font-semibold text-slate-700 mb-4 mt-0">
         Team Manager
-      </h3>
+      </h2>
       <div className={`${card} border-l-4 border-l-amber-500 mb-8`}>
         <div className="flex justify-between items-start">
           <div>
@@ -76,9 +76,9 @@ export default function TeamPage(): React.JSX.Element {
       </div>
 
       {/* Members */}
-      <h3 className="text-[1.1rem] font-semibold text-slate-700 mb-4 mt-0">
+      <h2 className="text-[1.1rem] font-semibold text-slate-700 mb-4 mt-0">
         Team Members ({team.members.length})
-      </h3>
+      </h2>
       {team.members.length === 0 ? (
         <div className={`${card} text-center text-slate-400`}>
           <p>No team members yet.</p>
@@ -90,9 +90,9 @@ export default function TeamPage(): React.JSX.Element {
               <div className="flex justify-between items-start">
                 <div>
                   <div className="flex items-center gap-3 mb-2">
-                    <h4 className="m-0 text-slate-900">
+                    <h3 className="m-0 text-slate-900">
                       {member.agent.name}
-                    </h4>
+                    </h3>
                     <StatusBadge status={member.status} variant="member" />
                   </div>
                   <p className="mb-1 mt-0 text-slate-600 text-[0.85rem]">

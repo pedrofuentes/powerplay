@@ -87,9 +87,9 @@ export default function AgentsPage(): React.JSX.Element {
                 </div>
               </div>
 
-              <h3 className="mb-1 mt-0 text-slate-900 text-[1.05rem]">
+              <h2 className="mb-1 mt-0 text-slate-900 text-[1.05rem]">
                 {agent.name}
-              </h3>
+              </h2>
               <p className="mb-1 mt-0 text-slate-600 text-[0.85rem]">
                 {agent.role.title}
               </p>

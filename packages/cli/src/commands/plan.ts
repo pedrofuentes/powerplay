@@ -1,10 +1,8 @@
 import { Command } from "commander";
 import {
   loadEffectiveConfig,
-  getTeamStore,
-  resolveProviderConfig,
-  hasProjectConfig,
 } from "../utils/config.js";
+import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import {
   header,
   error,
@@ -35,38 +33,16 @@ export function createPlanCommand(): Command {
     .option("--delegate", "Run in background and exit immediately")
     .action(async (objective: string, opts: { stream: boolean; delegate?: boolean }) => {
       try {
-        // Resolve provider
         const config = loadEffectiveConfig();
-        let providerConfig;
-        try {
-          providerConfig = resolveProviderConfig(config);
-        } catch {
-          error(
-            "No API key configured. Set ANTHROPIC_API_KEY or run: powerplay config set anthropic-key <key>",
-          );
-          return;
-        }
+        const providerConfig = resolveProviderOrWarn(config);
+        if (!providerConfig) return;
 
-        // Load active team
-        const teamName = config.defaultTeam;
-        if (!teamName) {
-          if (hasProjectConfig()) {
-            error("Project .powerplay.json is missing 'team' field.");
-          } else {
-            warn("No team configured. Run: powerplay init project");
-          }
-          return;
-        }
-
-        const team = getTeamStore().findByName(teamName);
-        if (!team) {
-          error(`Team "${teamName}" not found.`);
-          return;
-        }
+        const team = resolveActiveTeam(config, { useProjectConfig: true });
+        if (!team) return;
 
         // Background delegation
         if (opts.delegate) {
-          await delegateToWorker("plan", { objective, teamName: teamName! });
+          await delegateToWorker("plan", { objective, teamName: config.defaultTeam! });
           return;
         }
 
