@@ -114,17 +114,61 @@
 
 > Phases are ordered for logical implementation — each builds on the previous.
 
-### Phase 10: Three-Layer Learning System
-*Goal: Agents and teams get better over time, like real employees.*
+### Phase 10: Three-Layer Learning & Memory Architecture
+*Goal: Agents and teams get better over time, like real employees. Memory is structured, relevance-driven, and sustainable at scale.*
+
+#### Learning Scopes
 
 - [ ] **Agent-level learning** — each agent retains personal learnings across tasks ("I learned this codebase uses async/await")
 - [ ] **Project-level learning** — team knowledge about a specific codebase ("The auth module was refactored in task #47")
 - [ ] **Organization-level learning** — cross-project standards and patterns ("We always use conventional commits")
 - [ ] Scoped knowledge store: `scope: "agent" | "project" | "organization"` with `scopeId`
-- [ ] Knowledge compilation: when starting a task, merge relevant knowledge from all three layers into agent context
-- [ ] Post-task retrospective: agent writes brief learnings after each task, fed back to knowledge store
-- [ ] `save_learning` tool — agents write learnings during task execution: `save_learning(scope, content)`
+- [ ] `save_learning` tool — agents write learnings during task execution: `save_learning(scope, content, memoryType)`
 - [ ] Manager learns which agents excel at what (informs future task assignment)
+
+#### Four-Tier Memory Model
+
+Inspired by human memory — not a flat database, but a relevance engine with forgetting.
+
+- [ ] **Tier 1: Core Memory** (permanent, small — max ~20 items per agent)
+  - Agent identity, fundamental principles, defining learnings
+  - Examples: "I always validate inputs before processing", "I follow TDD"
+  - Never automatically pruned — new core memories must explicitly replace old ones
+  - Agents can promote consolidated memories to core ("this is fundamental to how I work")
+- [ ] **Tier 2: Working Memory** (ephemeral, current session)
+  - Current task context, messages from other agents, active goals
+  - Managed by existing `MemoryManager` compression
+  - Cleared between sessions — compressed summaries move to Tier 3
+- [ ] **Tier 3: Consolidated Memory** (medium-term, compressed — max ~200 items)
+  - Summaries of past tasks, lessons learned, compressed insights
+  - Stored with keywords/tags for relevance retrieval
+  - Decay function: memories accessed recently stay strong, unused memories fade
+  - Periodic reflection: agent consolidates multiple related memories into fewer, more general insights
+- [ ] **Tier 4: Archive** (long-term, queryable but not loaded by default)
+  - Full task history, conversation logs, all artifacts
+  - Only loaded on explicit query ("What did I do on the auth module 3 months ago?")
+  - Backed by `SessionStore` and `KnowledgeStore`
+
+#### Relevance-Based Memory Loading
+
+When starting a task, don't load all memories — load what's relevant (like a human brain):
+
+- [ ] Relevance scoring: keyword match + recency + frequency + impact weight
+- [ ] Knowledge compilation: merge relevant entries from core + consolidated + project + org into agent context
+- [ ] Context budget: total memory injected must fit within a token budget (not overflow the context window)
+- [ ] Forgetting curve: unused memories decay over time (Ebbinghaus-inspired)
+  - Frequency: memories accessed often are stronger
+  - Recency: recent memories are stronger
+  - Impact: memories from critical events (production bugs, major decisions) decay slower
+  - Connections: memories linked to many other memories are harder to forget
+
+#### Memory Lifecycle
+
+- [ ] Post-task retrospective: agent writes brief learnings after each task
+- [ ] Consolidation job: after N tasks, agent "reflects" — compresses multiple entries into fewer, more general ones
+- [ ] Promotion: agent or manager can promote consolidated memory to core tier
+- [ ] Demotion: core memories that no longer apply can be demoted or archived
+- [ ] Memory pruning: when a tier exceeds its size limit, lowest-relevance entries are archived or forgotten
 
 ### Phase 11: Agent Collaboration & Awareness
 *Goal: Agents work together like real teammates — consulting, waiting, unblocking each other.*
