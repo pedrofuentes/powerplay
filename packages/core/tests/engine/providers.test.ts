@@ -556,7 +556,7 @@ describe("createProvider (factory)", () => {
 
   it("throws for unknown provider type", () => {
     expect(() =>
-      createProvider({ type: "openai" } as unknown as ProviderConfig),
+      createProvider({ type: "nonexistent" } as unknown as ProviderConfig),
     ).toThrow("Unknown provider type");
   });
 

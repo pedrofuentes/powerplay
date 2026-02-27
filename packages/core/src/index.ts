@@ -112,6 +112,14 @@ export {
   type CopilotProviderOptions,
   type DeviceFlowResult,
 } from "./engine/providers/copilot.js";
+export {
+  OpenAIDirectProvider,
+  type OpenAIDirectProviderOptions,
+} from "./engine/providers/openai-direct.js";
+export {
+  OllamaProvider,
+  type OllamaProviderOptions,
+} from "./engine/providers/ollama.js";
 export { createProvider } from "./engine/providers/factory.js";
 
 // Built-in tools

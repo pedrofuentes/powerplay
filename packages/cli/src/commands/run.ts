@@ -234,6 +234,7 @@ export function createRunCommand(): Command {
           sessionStore,
           knowledgeStore,
           securityManager,
+          workingDirectory,
         });
 
         if (taskId && opts.stream) {

@@ -28,4 +28,12 @@ export {
   type CopilotProviderOptions,
   type DeviceFlowResult,
 } from "./copilot.js";
+export {
+  OpenAIDirectProvider,
+  type OpenAIDirectProviderOptions,
+} from "./openai-direct.js";
+export {
+  OllamaProvider,
+  type OllamaProviderOptions,
+} from "./ollama.js";
 export { createProvider } from "./factory.js";
