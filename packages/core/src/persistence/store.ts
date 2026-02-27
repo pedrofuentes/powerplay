@@ -1,6 +1,7 @@
 import {
   readFileSync,
   writeFileSync,
+  renameSync,
   mkdirSync,
   existsSync,
   readdirSync,
@@ -28,8 +29,11 @@ export class JsonStore<T extends { id: string }> {
   }
 
   save(entity: T): void {
+    mkdirSync(this.dir, { recursive: true });
     const filePath = join(this.dir, `${this.sanitizeId(entity.id)}.json`);
-    writeFileSync(filePath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
+    const tmpPath = filePath + ".tmp";
+    writeFileSync(tmpPath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
+    renameSync(tmpPath, filePath);
   }
 
   get(id: string): T | null {
