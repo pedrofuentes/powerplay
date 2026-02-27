@@ -590,9 +590,25 @@ Live tests fill that gap by calling actual AI endpoints.
 
 ### Running live tests
 
-Live tests are **skipped by default** — `pnpm test` never runs them. To run them you
-must set the `POWERPLAY_LIVE_TESTS` environment variable and provide credentials for
-at least one provider:
+Live tests are **skipped by default** — `pnpm test` never runs them. To run them,
+set `POWERPLAY_LIVE_TESTS=true`. Credentials are resolved automatically from:
+
+1. **Environment variables** (highest priority)
+2. **Stored config** (`~/.powerplay/config.json` — set via `powerplay config set`)
+
+If you've already configured powerplay with `powerplay config set` or `powerplay init`,
+just run:
+
+```bash
+# Use stored credentials (simplest — no keys on command line)
+POWERPLAY_LIVE_TESTS=true pnpm test:live
+
+# Windows (PowerShell)
+$env:POWERPLAY_LIVE_TESTS="true"
+pnpm test:live
+```
+
+Or pass credentials explicitly via environment variables:
 
 ```bash
 # Option A: Anthropic direct
@@ -604,20 +620,6 @@ POWERPLAY_LIVE_TESTS=true \
   CLOUDFLARE_GATEWAY_ID=your-gateway-id \
   CLOUDFLARE_API_TOKEN=your-cf-token \
   pnpm test:live
-
-# Option C: Cloudflare Gateway (pass-through — uses your Anthropic key)
-POWERPLAY_LIVE_TESTS=true \
-  CLOUDFLARE_ACCOUNT_ID=your-account-id \
-  CLOUDFLARE_GATEWAY_ID=your-gateway-id \
-  ANTHROPIC_API_KEY=sk-ant-... \
-  pnpm test:live
-
-# Windows (PowerShell) — set vars then run
-$env:POWERPLAY_LIVE_TESTS="true"
-$env:CLOUDFLARE_ACCOUNT_ID="your-account-id"
-$env:CLOUDFLARE_GATEWAY_ID="your-gateway-id"
-$env:CLOUDFLARE_API_TOKEN="your-cf-token"
-pnpm test:live
 ```
 
 The tests auto-detect which provider to use: Cloudflare Gateway (if configured) or Anthropic direct.
