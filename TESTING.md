@@ -552,6 +552,27 @@ powerplay status
 
 ---
 
+## Automated E2E Smoke Tests
+
+The CLI includes automated end-to-end tests that spawn the actual built binary as a child process. These run as part of the normal `pnpm test` suite.
+
+**Location:** `packages/cli/tests/e2e/cli-smoke.test.ts`
+
+**What they test:**
+- `powerplay --version` — outputs version string
+- `powerplay --help` — lists available commands
+- `powerplay config path` — outputs config directory
+- `powerplay team create/show/delete` — full team CRUD lifecycle
+- Error paths (e.g., showing nonexistent team returns error)
+
+**How they work:**
+- Tests use `execFileSync("node", [CLI_PATH, ...args])` to spawn the CLI
+- A temporary HOME directory isolates tests from real user data
+- Cleanup runs in `afterAll` to remove temp files
+- The CLI must be built first (`pnpm build`) — tests skip if `dist/index.js` doesn't exist
+
+---
+
 ## Data Locations
 
 All persisted data lives at `C:\Users\pedro\.powerplay\`:
