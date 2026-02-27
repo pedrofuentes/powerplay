@@ -257,3 +257,34 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Trust inheritance visualization in `security status`
 - [ ] Integrate protected file checks into file system validator
 - [ ] Integrate git-tracked protection into file operations
+
+### Technical Debt & Hardening (ongoing)
+*Issues identified during code audit — fix as encountered or before v1.0.*
+
+#### Data Integrity
+- [x] Atomic JSON writes (temp file + rename pattern) — prevents data corruption
+- [x] Dependency cycle detection — prevents silent infinite hangs
+- [ ] Idempotency tracking — prevent duplicate task execution on crash/retry
+- [ ] Transactional task transitions — validate dependencies before state changes
+
+#### Performance & Scale
+- [ ] Manager bottleneck — decompose tasks in bulk (JSON output) instead of sequential tool calls
+- [ ] System prompt optimization — summarize skills/responsibilities to reduce per-call token waste
+- [ ] Knowledge context summarization — compress related entries instead of sending raw text
+- [ ] Manager team description caching — don't rebuild member list on every decompose call
+
+#### Error Handling
+- [ ] Actionable error messages — include fix instructions (e.g., "run `pp run --budget 20000`")
+- [ ] Transient error user feedback — show retry progress ("Rate limited. Retrying in 30s — attempt 2/3")
+- [ ] Provider-specific error wrapping — catch and contextualize per-provider errors
+
+#### Model Compatibility
+- [ ] Provider-aware tool handling — account for Claude vs GPT tool calling differences
+- [ ] Tool definition validation per provider — skip unsupported tools
+- [ ] Streaming behavior normalization — consistent events across providers
+
+#### Security Hardening
+- [x] Defense-in-depth documentation — clarify builtin tool security flow
+- [x] Review state wired — completed tasks route to reviewer agent when available
+- [ ] Rate limiting on tool calls — prevent agent tool spam
+- [ ] Symlink resolution in path validation — prevent symlink escape from sandbox
