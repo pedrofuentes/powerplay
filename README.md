@@ -21,12 +21,13 @@ powerplay/
 
 ## Prerequisites
 
-- Git >= 2.x
 - Node.js >= 22.0.0
 - pnpm >= 9.0.0
 - An API key for one of the supported providers (Anthropic, Cloudflare AI Gateway, GitHub Models, or a GitHub Copilot subscription)
 
 ## Installation
+
+Requires [Git](https://git-scm.com/) to clone the repository:
 
 ```bash
 git clone <repo-url> powerplay
