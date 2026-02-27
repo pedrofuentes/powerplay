@@ -644,6 +644,20 @@ Without `POWERPLAY_LIVE_PROVIDER`, the tests try providers in this order:
 
 The first provider that connects successfully is used for all tests.
 
+**Verbose mode** — see agent inputs, outputs, and timing:
+
+```bash
+# Linux/macOS
+POWERPLAY_LIVE_VERBOSE=true pnpm test:live
+
+# Windows (PowerShell)
+$env:POWERPLAY_LIVE_VERBOSE = "true"
+pnpm test:live
+```
+
+This shows the actual prompts sent, AI responses received, task plans created,
+agent statuses, and token usage for each test.
+
 You can also run them for just the core package:
 
 ```bash
