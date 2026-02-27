@@ -1,5 +1,6 @@
 import type { TeamConfig } from "../team/types.js";
 import type { Task } from "../tasks/types.js";
+import type { AgentDefinition } from "../agents/types.js";
 import type {
   AgentExecutorOptions,
   AgentRunResult,
@@ -296,7 +297,11 @@ export class Orchestrator {
 
     const validatedToolCalls: typeof result.toolCalls = [];
     for (const toolCall of result.toolCalls) {
-      // Builtin tools (file ops, terminal) are validated by BuiltinToolExecutor itself
+      // Builtin tools (file ops, terminal) bypass checkToolCall() because their
+      // security validation happens inside BuiltinToolExecutor.execute(), which
+      // calls SecurityManager.checkCommand() and checkFileOp() with full input
+      // validation. This is defense-in-depth: the executor validates the actual
+      // command/path, not just the tool name.
       if (this.toolExecutor?.isBuiltinTool(toolCall.name)) {
         validatedToolCalls.push(toolCall);
         continue;
@@ -552,11 +557,36 @@ export class Orchestrator {
             this.taskCosts.set(task.id, existing);
           }
 
-          // Complete the task with the response
-          this.taskBoard.complete(
-            task.id,
-            result.response || "Task completed",
+          // Complete the task, routing through review if a reviewer agent exists
+          const reviewer = this.team.members.find(
+            (m) =>
+              m.agent.role.title.toLowerCase().includes("reviewer") ||
+              m.agent.role.domain.toLowerCase().includes("review"),
           );
+
+          if (reviewer && task.assignee !== reviewer.agent.id) {
+            // Route to review instead of completing directly
+            this.taskBoard.transition(task.id, "review");
+            this.persistTask(task.id);
+
+            // Run reviewer agent on the result
+            const reviewResult = await this.runReviewTask(
+              task.id,
+              result.response || "Task completed",
+              reviewer.agent,
+            );
+
+            // Complete after review
+            this.taskBoard.complete(
+              task.id,
+              reviewResult.response || result.response || "Task completed",
+            );
+          } else {
+            this.taskBoard.complete(
+              task.id,
+              result.response || "Task completed",
+            );
+          }
           this.persistTask(task.id);
 
           // Set agent back to idle
@@ -931,6 +961,34 @@ Provide a detailed result of your work.`;
     for (const listener of this.listeners) {
       listener(event);
     }
+  }
+
+  // ── Review ────────────────────────────────────────────────────────────
+
+  private async runReviewTask(
+    taskId: string,
+    workOutput: string,
+    reviewerAgent: AgentDefinition,
+  ): Promise<AgentRunResult> {
+    let sessionId = this.agentSessions.get(reviewerAgent.id);
+    if (!sessionId) {
+      const session = this.executor.createSession(reviewerAgent);
+      sessionId = session.id;
+      this.agentSessions.set(reviewerAgent.id, sessionId);
+    }
+
+    const task = this.taskBoard.getTaskOrThrow(taskId);
+    const prompt = `Review the following completed work:
+
+Task: ${task.title}
+Description: ${task.description}
+
+Work output:
+${workOutput}
+
+Provide your review: note any issues, suggest improvements, and give an overall assessment.`;
+
+    return this.executor.run(sessionId, prompt);
   }
 
   // ── Accessors ─────────────────────────────────────────────────────────

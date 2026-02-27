@@ -239,6 +239,13 @@ export class TaskBoard {
     const task = this.getTaskOrThrow(taskId);
     // Verify the dependency task exists
     this.getTaskOrThrow(dependsOnId);
+
+    if (this.wouldCreateCycle(taskId, dependsOnId)) {
+      throw new Error(
+        `Cannot add dependency: ${taskId} → ${dependsOnId} would create a circular dependency`,
+      );
+    }
+
     if (!task.dependencies.includes(dependsOnId)) {
       const updated = TaskSchema.parse({
         ...task,
@@ -303,6 +310,22 @@ export class TaskBoard {
 
   get size(): number {
     return this.tasks.size;
+  }
+
+  private wouldCreateCycle(taskId: string, newDepId: string): boolean {
+    const visited = new Set<string>();
+    const stack = [newDepId];
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      if (current === taskId) return true;
+      if (visited.has(current)) continue;
+      visited.add(current);
+      const task = this.tasks.get(current);
+      if (task?.dependencies) {
+        stack.push(...task.dependencies);
+      }
+    }
+    return false;
   }
 
   private validateTransition(from: TaskStatus, to: TaskStatus): void {
