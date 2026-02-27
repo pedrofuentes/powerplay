@@ -288,3 +288,15 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [x] Review state wired — completed tasks route to reviewer agent when available
 - [ ] Rate limiting on tool calls — prevent agent tool spam
 - [ ] Symlink resolution in path validation — prevent symlink escape from sandbox
+
+#### Scale & Concurrency
+*What breaks at 20 agents, 500 tasks, or large projects — address before production use.*
+
+- [ ] **Session partitioning** — start fresh sessions per task batch instead of unbounded history growth; carry forward only core + consolidated memories
+- [ ] **Batch task creation** — manager outputs a structured JSON plan in one LLM call instead of calling `create_task` 50 times sequentially (quadratic cost reduction)
+- [ ] **Pre-execution cost estimation** — estimate total cost before `execute()` based on average tokens-per-task from history; prompt user "Estimated cost: $12.50 for 200 tasks. Proceed?"
+- [ ] **Decentralized task claiming** — agents claim tasks from a skill-matched queue instead of manager assigning each one; manager sets priorities and reviews, team self-organizes
+- [ ] **Worker process execution** — run agents in separate worker processes (`worker.ts`) for true parallel execution; current `execSync` blocks the event loop for all agents
+- [ ] **Single-file persistence** — intermediate step before SQLite: store all tasks in one `tasks.json` instead of 1000 individual files; eliminates `readdir` + `readFile` × N on every `list()` call
+- [ ] **Context window budgeting** — track total tokens per agent across system prompt + history + knowledge + tools; warn/compress proactively before hitting model limits
+- [ ] **Web dashboard as control center** — web API layer that can trigger actions (approve, reject, run, chat), not just read data; becomes primary interface at scale
