@@ -106,6 +106,11 @@ class ExternalAuthAnthropic extends Anthropic {
   protected override validateHeaders() {
     // No-op: auth handled externally via cf-aig-authorization
   }
+
+  protected override authHeaders() {
+    // Return empty — Cloudflare handles auth via cf-aig-authorization header
+    return {};
+  }
 }
 
 // ── Cloudflare AI Gateway Provider ──────────────────────────────────────────
@@ -169,9 +174,12 @@ export class CloudflareGatewayProvider implements AIProvider {
             ? defaultHeaders
             : undefined,
         });
-        // Replace the client with ExternalAuthAnthropic
+        // Replace the client with ExternalAuthAnthropic using a placeholder key.
+        // Cloudflare handles auth via cf-aig-authorization header; the x-api-key
+        // is required by the SDK but ignored by the gateway in unified billing mode.
         (provider as unknown as { client: Anthropic }).client =
           new ExternalAuthAnthropic({
+            apiKey: "cf-unified-billing",
             baseURL,
             defaultHeaders: Object.keys(defaultHeaders).length > 0
               ? defaultHeaders

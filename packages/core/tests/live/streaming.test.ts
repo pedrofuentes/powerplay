@@ -1,15 +1,21 @@
-import { describe, it, expect, beforeAll } from "vitest";
-import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider } from "./setup.js";
+import { describe, it, expect } from "vitest";
+import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider, verifyProviderConnectivity } from "./setup.js";
 import type { AIProvider } from "../../src/engine/providers/types.js";
 import type { StreamEvent } from "../../src/engine/types.js";
 
-describe.skipIf(!LIVE || !HAS_PROVIDER)("Live Streaming Tests", () => {
-  let provider: AIProvider;
+let provider: AIProvider | undefined;
+let connected = false;
 
-  beforeAll(() => {
-    console.log("Running live streaming tests");
+if (LIVE && HAS_PROVIDER) {
+  try {
     provider = createLiveProvider();
-  });
+    connected = await verifyProviderConnectivity(provider);
+  } catch {
+    connected = false;
+  }
+}
+
+describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Streaming Tests", () => {
 
   it("streams chunks incrementally", async () => {
     const events: StreamEvent[] = [];

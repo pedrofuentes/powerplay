@@ -374,9 +374,9 @@ describe("CloudflareGatewayProvider", () => {
     // Two client constructions: first from AnthropicProvider, then a replacement
     // ExternalAuthAnthropic client that skips SDK auth validation
     expect(constructorCalls).toHaveLength(2);
-    // The replacement client (used for requests) has correct headers, no apiKey
+    // The replacement client (used for requests) has correct headers and placeholder apiKey
     const replacementCall = constructorCalls[1];
-    expect(replacementCall.apiKey).toBeUndefined();
+    expect(replacementCall.apiKey).toBe("cf-unified-billing");
     expect(replacementCall.defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer cf-unified-token",
     });

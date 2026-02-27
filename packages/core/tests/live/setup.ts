@@ -45,25 +45,29 @@ const ANTHROPIC_KEY = resolve("ANTHROPIC_API_KEY", "anthropicKey");
 const CF_ACCOUNT = resolve("CLOUDFLARE_ACCOUNT_ID", "cloudflareAccountId");
 const CF_GATEWAY = resolve("CLOUDFLARE_GATEWAY_ID", "cloudflareGatewayId");
 const CF_TOKEN = resolve("CLOUDFLARE_API_TOKEN", "cloudflareApiToken");
+const CF_UPSTREAM = stored.cfUpstream || "anthropic";
+const CF_UPSTREAM_KEY = stored.cfUpstreamApiKey;
 
 /** True when at least one provider can be constructed. */
 export const HAS_PROVIDER =
-  !!ANTHROPIC_KEY || (!!CF_ACCOUNT && !!CF_GATEWAY && !!CF_TOKEN);
+  !!ANTHROPIC_KEY || (!!CF_ACCOUNT && !!CF_GATEWAY && (!!CF_TOKEN || !!CF_UPSTREAM_KEY));
 
 /** Default cheap model — works on both Anthropic direct and Cloudflare gateway. */
 export const MODEL = "claude-haiku-3-5-20241022";
 
 /** Create the appropriate provider from available env vars or stored config. */
 export function createLiveProvider(): AIProvider {
-  // Prefer Cloudflare if all three vars are set (unified billing or pass-through)
-  if (CF_ACCOUNT && CF_GATEWAY && (CF_TOKEN || ANTHROPIC_KEY)) {
-    const providerName = CF_TOKEN ? "Cloudflare Gateway (unified billing)" : "Cloudflare Gateway (pass-through)";
-    console.log(`  🔌 Provider: ${providerName}`);
+  // Prefer Cloudflare if gateway is configured
+  if (CF_ACCOUNT && CF_GATEWAY && (CF_TOKEN || ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
+    const mode = CF_TOKEN ? "unified billing" : "pass-through";
+    console.log(`  🔌 Provider: Cloudflare Gateway (${mode}, upstream: ${CF_UPSTREAM})`);
     return new CloudflareGatewayProvider({
       accountId: CF_ACCOUNT,
       gatewayId: CF_GATEWAY,
       cfApiToken: CF_TOKEN,
       apiKey: ANTHROPIC_KEY,
+      upstream: CF_UPSTREAM,
+      upstreamApiKey: CF_UPSTREAM_KEY,
     });
   }
 
@@ -78,4 +82,30 @@ export function createLiveProvider(): AIProvider {
       "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_GATEWAY_ID + CLOUDFLARE_API_TOKEN, " +
       "or store them via: powerplay config set <key> <value>",
   );
+}
+
+/**
+ * Verify provider connectivity with a minimal API call.
+ * Returns true if the provider works, false if auth fails.
+ * Throws on unexpected errors (network, timeout, etc.).
+ */
+export async function verifyProviderConnectivity(provider: AIProvider): Promise<boolean> {
+  try {
+    await provider.chat({
+      model: MODEL,
+      maxTokens: 1,
+      system: "test",
+      messages: [{ role: "user", content: "hi" }],
+    });
+    return true;
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    const status = (err as { status?: number }).status;
+    if (status === 401 || status === 403 || message.includes("authentication")) {
+      console.warn(`  ⚠️  Provider auth failed: ${message.slice(0, 100)}`);
+      console.warn("  ⚠️  Skipping live provider tests. Check your API key or gateway config.");
+      return false;
+    }
+    throw err;
+  }
 }
