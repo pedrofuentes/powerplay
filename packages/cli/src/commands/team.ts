@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { Command } from "commander";
 import {
   loadConfig,
@@ -21,6 +22,7 @@ import {
   loadRoleTemplate,
   loadAllRoleTemplates,
   createAgentFromRole,
+  TeamConfigSchema,
   type TeamConfig,
 } from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
@@ -129,6 +131,54 @@ export function createTeamCommand(): Command {
         config.activeTeamId = team.id;
         saveConfig(config);
         success(`Active team set to "${name}".`);
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      }
+    });
+
+  // ── export ──────────────────────────────────────────────────────────────
+
+  cmd
+    .command("export <name> [file]")
+    .description("Export a team to JSON")
+    .action((name: string, file?: string) => {
+      try {
+        const team = getTeamStore().findByName(name);
+        if (!team) {
+          error(`Team "${name}" not found.`);
+          return;
+        }
+
+        const json = JSON.stringify(team, null, 2);
+
+        if (file) {
+          writeFileSync(file, json, "utf-8");
+          success(`Team "${name}" exported to ${file}`);
+        } else {
+          console.log(json);
+        }
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      }
+    });
+
+  // ── import ──────────────────────────────────────────────────────────────
+
+  cmd
+    .command("import <file>")
+    .description("Import a team from JSON")
+    .action((file: string) => {
+      try {
+        const raw = readFileSync(file, "utf-8");
+        const data = JSON.parse(raw);
+
+        // Coerce date strings to Date objects before validation
+        if (typeof data.createdAt === "string") data.createdAt = new Date(data.createdAt);
+        if (typeof data.updatedAt === "string") data.updatedAt = new Date(data.updatedAt);
+
+        const team = TeamConfigSchema.parse(data);
+        getTeamStore().save(team);
+        success(`Team "${team.name}" imported with ${team.members.length} member(s).`);
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       }

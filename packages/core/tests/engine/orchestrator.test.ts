@@ -374,7 +374,8 @@ describe("Orchestrator", () => {
 
       const summary = await orchestrator.execute();
 
-      expect(summary).toBe("All tasks completed. The feature is ready.");
+      expect(summary).toContain("All tasks completed. The feature is ready.");
+      expect(summary).toContain("Token usage per task:");
     });
 
     it("emits task_started and execution_complete events", async () => {

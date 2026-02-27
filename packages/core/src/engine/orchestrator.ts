@@ -20,6 +20,7 @@ import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js
 import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError } from "../errors.js";
 import type { SecurityManager } from "../security/manager.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
+import type { TokenTracker } from "./token-tracker.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -52,6 +53,8 @@ export interface OrchestratorOptions {
   securityManager?: SecurityManager;
   /** Working directory for builtin file/terminal tools (enables agent tool use) */
   workingDirectory?: string;
+  /** Token tracker for budget enforcement and usage tracking */
+  tokenTracker?: TokenTracker;
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -71,6 +74,8 @@ export class Orchestrator {
   private knowledgeStore?: KnowledgeStore;
   private securityManager?: SecurityManager;
   private toolExecutor?: BuiltinToolExecutor;
+  private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
+  private tokenTracker?: TokenTracker;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -80,6 +85,7 @@ export class Orchestrator {
     let resolvedDefaultModel: string | undefined;
     let sessionStore: SessionStore | undefined;
     let memoryOptions: MemoryManagerOptions | undefined;
+    let resolvedTokenTracker: TokenTracker | undefined;
 
     if (apiKey !== undefined) {
       // Old signature: constructor(team, apiKey)
@@ -97,6 +103,7 @@ export class Orchestrator {
       this.knowledgeStore = options.knowledgeStore;
       memoryOptions = options.memoryOptions;
       this.securityManager = options.securityManager;
+      resolvedTokenTracker = options.tokenTracker;
 
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
@@ -108,6 +115,7 @@ export class Orchestrator {
     }
 
     this.team = team;
+    this.tokenTracker = resolvedTokenTracker;
     this.taskBoard = new TaskBoard();
     this.messageBus = new MessageBus();
 
@@ -128,6 +136,9 @@ export class Orchestrator {
       if (memoryOptions) {
         executorOptions.memoryOptions = memoryOptions;
       }
+      if (resolvedTokenTracker) {
+        executorOptions.tokenTracker = resolvedTokenTracker;
+      }
 
       this._executorOptions = executorOptions;
     }
@@ -142,6 +153,54 @@ export class Orchestrator {
     // If a task store is provided, load existing tasks into the board
     if (this.taskStore) {
       this.loadTasksFromStore();
+    }
+
+    // Resume existing sessions for team agents
+    if (sessionStore) {
+      this.resumeAgentSessions(sessionStore);
+    }
+  }
+
+  // ── Retry / Recovery ───────────────────────────────────────────────
+
+  private async runTaskWithRetry(taskId: string, maxRetries = 3): Promise<AgentRunResult> {
+    let lastError: Error | undefined;
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        return await this.runTask(taskId);
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        const isTransient = this.isTransientError(lastError);
+        if (!isTransient || attempt === maxRetries) throw lastError;
+        const delay = Math.min(1000 * Math.pow(2, attempt), 30000);
+        await new Promise((r) => setTimeout(r, delay));
+      }
+    }
+    throw lastError!;
+  }
+
+  private isTransientError(err: Error): boolean {
+    const msg = err.message;
+    const status = (err as { status?: number }).status;
+    return status === 429 || status === 500 || status === 502 || status === 503 ||
+      msg.includes("rate limit") || msg.includes("overloaded") || msg.includes("timeout");
+  }
+
+  // ── Session Resume ────────────────────────────────────────────────
+
+  private resumeAgentSessions(sessionStore: SessionStore): void {
+    const allAgents = [this.team.manager, ...this.team.members.map(m => m.agent)];
+    for (const agent of allAgents) {
+      const sessions = sessionStore.listByAgent(agent.id);
+      if (sessions.length > 0) {
+        // Use the most recent active session
+        const latest = sessions.sort((a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        )[0];
+        if (latest.status === "active" || latest.status === "paused") {
+          this.agentSessions.set(agent.id, latest.id);
+        }
+      }
     }
   }
 
@@ -483,7 +542,15 @@ export class Orchestrator {
           this.taskBoard.transition(task.id, "in_progress");
           this.persistTask(task.id);
 
-          const result = await this.runTask(task.id);
+          const result = await this.runTaskWithRetry(task.id);
+
+          // Accumulate per-task token costs
+          if (result.usage) {
+            const existing = this.taskCosts.get(task.id) ?? { inputTokens: 0, outputTokens: 0 };
+            existing.inputTokens += result.usage.inputTokens;
+            existing.outputTokens += result.usage.outputTokens;
+            this.taskCosts.set(task.id, existing);
+          }
 
           // Complete the task with the response
           this.taskBoard.complete(
@@ -536,7 +603,18 @@ export class Orchestrator {
     const completedTasks = this.taskBoard.listTasks({
       status: "completed",
     });
-    const summary = await this.manager.synthesize(completedTasks);
+    let summary = await this.manager.synthesize(completedTasks);
+
+    // Append per-task cost breakdown if any costs were recorded
+    if (this.taskCosts.size > 0) {
+      const costLines = Array.from(this.taskCosts.entries()).map(
+        ([id, cost]) =>
+          `  ${id}: ${cost.inputTokens} input / ${cost.outputTokens} output`,
+      );
+      const totalInput = Array.from(this.taskCosts.values()).reduce((s, c) => s + c.inputTokens, 0);
+      const totalOutput = Array.from(this.taskCosts.values()).reduce((s, c) => s + c.outputTokens, 0);
+      summary += `\n\nToken usage per task:\n${costLines.join("\n")}\n  Total: ${totalInput} input / ${totalOutput} output`;
+    }
 
     this.emit({ type: "execution_complete", summary });
     return summary;
@@ -728,6 +806,11 @@ Provide a detailed result of your work.`;
       result = await this.validateToolCalls(result, agentDef.id);
     }
 
+    // Attach artifacts from tool executor
+    if (this.toolExecutor) {
+      result.artifacts = this.toolExecutor.getAndClearArtifacts();
+    }
+
     return result;
   }
 
@@ -870,5 +953,10 @@ Provide a detailed result of your work.`;
 
   getExecutor(): AgentExecutor {
     return this.executor;
+  }
+
+  /** Get per-task token usage costs accumulated during execute(). */
+  getTaskCosts(): Map<string, { inputTokens: number; outputTokens: number }> {
+    return this.taskCosts;
   }
 }

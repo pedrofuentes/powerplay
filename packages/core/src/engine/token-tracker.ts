@@ -126,6 +126,17 @@ export class TokenTracker {
     };
   }
 
+  /** Check whether the budget has already been exceeded. */
+  isOverBudget(): boolean {
+    if (this.budgetTokens === undefined) return false;
+    return this.totalTokens >= this.budgetTokens;
+  }
+
+  /** Get the configured budget (undefined if none). */
+  getBudget(): number | undefined {
+    return this.budgetTokens;
+  }
+
   /** Reset all tracked usage. */
   reset(): void {
     this.records = [];

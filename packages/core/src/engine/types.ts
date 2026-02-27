@@ -3,6 +3,7 @@ import type { TaskBoard } from "../tasks/board.js";
 import type { MessageBus } from "../messages/bus.js";
 import type { AIProvider } from "./providers/types.js";
 import type { SessionStore } from "../persistence/sessions.js";
+import type { TokenTracker } from "./token-tracker.js";
 
 // ── Conversation ────────────────────────────────────────────────────────────
 
@@ -64,6 +65,8 @@ export interface AgentExecutorOptions {
   sessionStore?: SessionStore;
   teamId?: string;
   memoryOptions?: MemoryManagerOptions;
+  /** Token tracker for budget enforcement */
+  tokenTracker?: TokenTracker;
 }
 
 // ── Agent Run Result ────────────────────────────────────────────────────────
@@ -81,6 +84,11 @@ export interface AgentRunResult {
     inputTokens: number;
     outputTokens: number;
   };
+  artifacts?: Array<{
+    type: "file_created" | "file_modified" | "file_deleted" | "command_output";
+    path?: string;
+    content?: string;
+  }>;
 }
 
 // ── Memory Management ───────────────────────────────────────────────────────

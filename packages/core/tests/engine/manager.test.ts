@@ -121,9 +121,9 @@ describe("ManagerAgent", () => {
   // ── getManagerTools ────────────────────────────────────────────────────
 
   describe("getManagerTools", () => {
-    it("returns all 6 manager tools", () => {
+    it("returns all 8 manager tools", () => {
       const tools = mgr.getManagerTools();
-      expect(tools).toHaveLength(6);
+      expect(tools).toHaveLength(8);
     });
 
     it("includes create_task tool", () => {
@@ -467,7 +467,7 @@ describe("ManagerAgent", () => {
       const callArgs = mockRun.mock.calls[0];
       expect(callArgs[0]).toBe("session-1"); // sessionId
       expect(callArgs[1]).toContain("Build something"); // prompt includes objective
-      expect(callArgs[2]).toHaveLength(6); // all manager tools
+      expect(callArgs[2]).toHaveLength(8); // all manager tools
     });
 
     it("includes team member context in the prompt", async () => {

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Task dependencies in planning via `set_dependency` manager tool
+- Agent-to-agent communication via `check_messages` tool
+- Per-task cost estimation with token breakdown in execution summary
+- Hard budget stop (`BudgetExceededError`) thrown before each API call when over budget
+- Team export/import CLI commands (`powerplay team export`, `powerplay team import`) in JSON format
+- Project boundary detection — auto-detect project root via `package.json`, `.git`, etc.
+- Retry with exponential backoff on transient API errors during task execution
+- Session resume — agents remember prior context across CLI invocations
+- Agent output artifacts — files created/deleted and command outputs tracked as structured artifacts
 - Live auto-updating dashboard with `powerplay status --watch` and configurable `--interval`
 - Rich agent statuses: `waiting-on-user`, `waiting-on-agent`, `blocked` in addition to existing statuses
 - Comprehensive documentation: `AGENTS.md`, `docs/architecture.md`, `docs/api-reference.md`, `docs/cli-reference.md`, `docs/configuration.md`

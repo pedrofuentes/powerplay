@@ -15,6 +15,7 @@ import type { PersistedSession } from "../persistence/sessions.js";
 import { AnthropicProvider } from "./providers/anthropic.js";
 import { MemoryManager, SUMMARY_MARKER } from "./memory.js";
 import { getModelMapById, getModelLookupMap } from "./model-cache.js";
+import type { TokenTracker } from "./token-tracker.js";
 
 // ── Known Model Alias Patterns (compiled once) ─────────────────────────────
 // These patterns match provider-specific aliases that should fall back to default
@@ -44,6 +45,7 @@ export class AgentExecutor {
   private memoryManager: MemoryManager;
   private sessionStore?: SessionStore;
   private teamId?: string;
+  private tokenTracker?: TokenTracker;
 
   constructor(options: AgentExecutorOptions) {
     if (options.provider) {
@@ -60,6 +62,7 @@ export class AgentExecutor {
     this.memoryManager = new MemoryManager(options.memoryOptions);
     this.sessionStore = options.sessionStore;
     this.teamId = options.teamId;
+    this.tokenTracker = options.tokenTracker;
   }
 
   // ── Session Management ──────────────────────────────────────────────────
@@ -293,6 +296,13 @@ export class AgentExecutor {
       content: m.content,
     }));
 
+    // Budget check: abort before making API call if over budget
+    if (this.tokenTracker?.isOverBudget()) {
+      const used = this.tokenTracker.totalTokens;
+      const budget = this.tokenTracker.getBudget()!;
+      throw new Error(`Token budget exceeded. Used ${used} of ${budget} tokens.`);
+    }
+
     const result = await this.provider.chat({
       model,
       maxTokens: this.maxTokens,
@@ -303,6 +313,15 @@ export class AgentExecutor {
 
     // Update hybrid token tracking
     this.memoryManager.updateActualUsage(result.usage.inputTokens);
+
+    // Record usage in token tracker for budget enforcement
+    if (this.tokenTracker) {
+      this.tokenTracker.record({
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        timestamp: new Date(),
+      });
+    }
 
     // Add assistant response to history
     if (result.text) {

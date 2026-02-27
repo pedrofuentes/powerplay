@@ -88,6 +88,17 @@ powerplay/
 4. Changes committed (`git add -A && git commit`)
 5. Pushed to GitHub (`git push origin master`)
 
+## Orchestrator Capabilities
+
+- **Task dependencies:** The manager can set inter-task dependencies via the `set_dependency` tool during planning. The orchestrator respects these when scheduling execution.
+- **Agent-to-agent communication:** Agents can exchange messages directly via the `check_messages` tool, not just through the manager.
+- **Cost estimation:** Each task execution reports a per-task token breakdown (input/output tokens and estimated cost) in the execution summary.
+- **Hard budget stop:** A `BudgetExceededError` is thrown before any API call that would exceed the configured budget, preventing cost overruns.
+- **Retry/recovery:** Transient API errors (rate limits, network timeouts) are retried automatically with exponential backoff.
+- **Session resume:** Agents remember prior context across CLI invocations, enabling continuity between `powerplay run` calls.
+- **Output artifacts:** Files created/deleted and command outputs are tracked as structured artifacts on each task result.
+- **Project boundary detection:** The orchestrator auto-detects the project root (via `package.json`, `.git`, etc.) for security trust and file scoping.
+
 ## Domain Concepts
 
 - **Task lifecycle:** `pending → planned → approved → in_progress → review → completed` (`rejected` as side state)
