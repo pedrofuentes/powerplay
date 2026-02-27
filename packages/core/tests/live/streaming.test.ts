@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider, verifyProviderConnectivity } from "./setup.js";
+import { LIVE, HAS_PROVIDER, MODEL, createVerifiedProvider } from "./setup.js";
 import type { AIProvider } from "../../src/engine/providers/types.js";
 import type { StreamEvent } from "../../src/engine/types.js";
 
@@ -8,8 +8,9 @@ let connected = false;
 
 if (LIVE && HAS_PROVIDER) {
   try {
-    provider = createLiveProvider();
-    connected = await verifyProviderConnectivity(provider);
+    const result = await createVerifiedProvider();
+    provider = result.provider;
+    connected = result.connected;
   } catch {
     connected = false;
   }

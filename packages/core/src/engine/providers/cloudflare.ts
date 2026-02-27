@@ -150,7 +150,10 @@ export class CloudflareGatewayProvider implements AIProvider {
     const baseURL = `https://gateway.ai.cloudflare.com/v1/${options.accountId}/${options.gatewayId}/${upstream}`;
     const defaultHeaders: Record<string, string> = {};
     if (options.cfApiToken) {
+      // Cloudflare AI Gateway uses Authorization header for gateway auth
+      // (per official docs: https://developers.cloudflare.com/ai-gateway/providers/anthropic/)
       defaultHeaders["cf-aig-authorization"] = `Bearer ${options.cfApiToken}`;
+      defaultHeaders["Authorization"] = `Bearer ${options.cfApiToken}`;
     }
 
     if (upstreamInfo.apiType === "anthropic") {

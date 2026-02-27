@@ -360,6 +360,7 @@ describe("CloudflareGatewayProvider", () => {
     expect(constructorCalls).toHaveLength(1);
     expect(constructorCalls[0].defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer my-cf-token",
+      "Authorization": "Bearer my-cf-token",
     });
   });
 
@@ -379,6 +380,7 @@ describe("CloudflareGatewayProvider", () => {
     expect(replacementCall.apiKey).toBe("cf-unified-billing");
     expect(replacementCall.defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer cf-unified-token",
+      "Authorization": "Bearer cf-unified-token",
     });
   });
 
@@ -534,6 +536,7 @@ describe("createProvider (factory)", () => {
     expect(constructorCalls).toHaveLength(1);
     expect(constructorCalls[0].defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer cf-token-xyz",
+      "Authorization": "Bearer cf-token-xyz",
     });
   });
 

@@ -3,18 +3,21 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider, verifyProviderConnectivity } from "./setup.js";
+import { LIVE, HAS_PROVIDER, MODEL, createVerifiedProvider } from "./setup.js";
 import { Orchestrator } from "../../src/engine/orchestrator.js";
 import { TeamBuilder } from "../../src/team/builder.js";
 import { AgentRegistry } from "../../src/agents/registry.js";
 import { loadRoleTemplate, createAgentFromRole } from "../../src/agents/templates/loader.js";
+import type { AIProvider } from "../../src/engine/providers/types.js";
 
+let liveProvider: AIProvider | undefined;
 let connected = false;
 
 if (LIVE && HAS_PROVIDER) {
   try {
-    const probe = createLiveProvider();
-    connected = await verifyProviderConnectivity(probe);
+    const result = await createVerifiedProvider();
+    liveProvider = result.provider;
+    connected = result.connected;
   } catch {
     connected = false;
   }
@@ -46,7 +49,7 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live E2E Workflow", () =>
       .addMember(devAgent)
       .build();
 
-    const provider = createLiveProvider();
+    const provider = liveProvider!;
 
     orchestrator = new Orchestrator({
       team,
