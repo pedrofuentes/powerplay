@@ -21,6 +21,7 @@ powerplay/
 
 ## Prerequisites
 
+- Git >= 2.x
 - Node.js >= 22.0.0
 - pnpm >= 9.0.0
 - An API key for one of the supported providers (Anthropic, Cloudflare AI Gateway, GitHub Models, or a GitHub Copilot subscription)
@@ -83,6 +84,18 @@ powerplay config set github-token <ghp-...>
 # Option D: GitHub Copilot (premium models via your subscription)
 powerplay init copilot
 ```
+
+> **Windows (PowerShell):** Use `$env:VAR = "value"` instead of `export VAR=value`:
+>
+> ```powershell
+> $env:ANTHROPIC_API_KEY = "sk-ant-..."
+> ```
+>
+> If you get "running scripts is disabled on this system", run:
+>
+> ```powershell
+> Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+> ```
 
 Then create and activate a team:
 
@@ -416,6 +429,12 @@ POWERPLAY_LOG_LEVEL=DEBUG powerplay status
 powerplay run --dry-run
 ```
 
+> **Windows (PowerShell):**
+>
+> ```powershell
+> $env:POWERPLAY_LOG_LEVEL = "DEBUG"; powerplay status
+> ```
+
 **VS Code:** Open the project and use the built-in debug configurations (`.vscode/launch.json`):
 - **Debug CLI Command** — step-debug any CLI command with breakpoints
 - **Debug Current Test File** — open a `*.test.ts` file and press F5
@@ -473,6 +492,25 @@ powerplay config set dev-mode false
 @powerplay/cli     ← Depends on core
 @powerplay/web     ← Depends on core
 ```
+
+## Troubleshooting
+
+**`tsc` / `turbo` not found after install**
+On Windows, `pnpm install` can occasionally produce an incomplete `node_modules/.bin/` directory. Fix by reinstalling with the force flag:
+
+```bash
+pnpm install --force
+```
+
+**PowerShell: "running scripts is disabled on this system"**
+This is the default PowerShell execution policy on fresh Windows installs. Allow scripts for your user:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+**`.bin/` directory missing or empty**
+This can happen on first install with pnpm on Windows. Running `pnpm install --force` rebuilds the `.bin` symlinks and resolves the issue.
 
 ## Documentation
 
