@@ -123,9 +123,24 @@
 - [ ] Scoped knowledge store: `scope: "agent" | "project" | "organization"` with `scopeId`
 - [ ] Knowledge compilation: when starting a task, merge relevant knowledge from all three layers into agent context
 - [ ] Post-task retrospective: agent writes brief learnings after each task, fed back to knowledge store
+- [ ] `save_learning` tool — agents write learnings during task execution: `save_learning(scope, content)`
 - [ ] Manager learns which agents excel at what (informs future task assignment)
 
-### Phase 11: VP Directives & Quality Gates
+### Phase 11: Agent Collaboration & Awareness
+*Goal: Agents work together like real teammates — consulting, waiting, unblocking each other.*
+
+- [ ] **Inject pending messages into task context** — before `runTask()`, check MessageBus for unread messages and prepend them to the agent's prompt
+- [ ] **Mid-task help requests** — agent sends `send_message` to another agent, orchestrator routes the question, runs the recipient agent, returns the answer, and lets the original agent continue
+- [ ] **Waiting awareness** — agents know who is waiting on them:
+  - Agent statuses already support `waiting-on-agent` and `waiting-on-user`
+  - When agent A requests input from agent B, set A to `waiting-on-agent` (waitingOn: B's id) and notify B: "Agent A is blocked waiting for your input on: ..."
+  - When a task needs VP approval, the agent sees: "Waiting on VP approval for task #X"
+- [ ] **Multi-agent waiting** — multiple agents can wait on the same agent (e.g., developer and tester both waiting on architect's design decision)
+- [ ] **Unblock notifications** — when a waited-on agent responds or VP approves, waiting agents are automatically resumed with the response in their context
+- [ ] **Manager as meeting facilitator** — manager can query multiple agents on the same question, synthesize answers, and make a decision ("Architect, how should we structure the API? Developer, what framework works best?")
+- [ ] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting
+
+### Phase 12: VP Directives & Quality Gates
 *Goal: The human has real leadership power, and output quality is enforced.*
 
 - [ ] **`powerplay directive`** command — VP sets standing instructions all agents receive ("We follow TDD", "All functions need docstrings")
@@ -134,8 +149,9 @@
 - [ ] **Approval with feedback** — approve tasks with notes the agent should incorporate (not just approve/reject)
 - [ ] Partial approval — approve some planned tasks, send others back for replanning
 - [ ] Delegation — "Let the architect decide on this one" (route approval to another agent)
+- [ ] **VP as unblock authority** — when agents are stuck waiting on each other, VP can intervene and provide direction
 
-### Phase 12: Agent Specialization & Growth
+### Phase 13: Agent Specialization & Growth
 *Goal: Agents develop unique strengths based on track record.*
 
 - [ ] Track agent performance per skill domain (success rate, revision count, reviewer feedback)
@@ -144,7 +160,7 @@
 - [ ] Custom role creation from CLI/web (not just preset templates)
 - [ ] Agent profiles — view an agent's history, strengths, and learnings
 
-### Phase 13: Real-Time Web Dashboard
+### Phase 14: Real-Time Web Dashboard
 *Goal: Watch your team work live — the "wow" moment.*
 
 - [ ] SSE/WebSocket endpoint streaming orchestrator events in real-time
@@ -155,7 +171,7 @@
 - [ ] Model selection UI
 - [ ] Team creation wizard matching CLI init flow
 
-### Phase 14: Advanced Task System
+### Phase 15: Advanced Task System
 *Goal: Tasks behave like real project management.*
 
 - [ ] Sub-task decomposition — agents break large tasks into smaller ones
@@ -164,7 +180,7 @@
 - [ ] Export to markdown reports (sprint summaries, task completion reports)
 - [ ] Multi-project portfolio view — "What are all my teams working on?"
 
-### Phase 15: CLI & UX Polish
+### Phase 16: CLI & UX Polish
 *Goal: Professional-grade developer experience.*
 
 - [ ] Rich terminal UI with Ink components (spinners, progress bars, live task tracker)
@@ -173,7 +189,7 @@
 - [ ] `powerplay.yaml` per-project configuration (alternative to `.powerplay.json`)
 - [ ] Git safety patterns in command validator (block `push --force`, `reset --hard`)
 
-### Phase 16: Provider & Infrastructure
+### Phase 17: Provider & Infrastructure
 *Goal: Run anywhere, with any model.*
 
 - [ ] Add remaining Cloudflare upstream providers (Cohere, HuggingFace, etc.)
@@ -183,7 +199,7 @@
 - [ ] SQLite backend option for better query performance
 - [ ] Team/task versioning and rollback
 
-### Phase 17: Developer Ecosystem
+### Phase 18: Developer Ecosystem
 *Goal: Powerplay becomes extensible and integratable.*
 
 - [ ] VS Code extension — manage teams, view tasks, chat with agents from the editor
