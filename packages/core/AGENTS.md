@@ -40,3 +40,19 @@ pnpm --filter @powerplay/core lint     # Lint source
 - Mock all AI provider calls — no real API requests
 - Use `vi.mock()` for module-level mocks
 - Helper factories: `makeAgent()`, `makeTask()`, etc. for test data
+
+### Live Integration Tests
+
+Live tests in `tests/live/` make real API calls to verify provider integrations end-to-end.
+They are **skipped by default** — `pnpm test` never runs them.
+
+```bash
+# Run live tests (requires ANTHROPIC_API_KEY)
+POWERPLAY_LIVE_TESTS=true pnpm --filter @powerplay/core test:live
+
+# On Windows (PowerShell)
+$env:POWERPLAY_LIVE_TESTS="true"; $env:ANTHROPIC_API_KEY="sk-ant-..."; pnpm --filter @powerplay/core test:live
+```
+
+Tests use the cheapest available model (`claude-haiku-3-5`) with low `maxTokens` to minimize cost.
+A nightly CI workflow (`.github/workflows/live-tests.yml`) runs these automatically.

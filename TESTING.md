@@ -38,7 +38,7 @@ pnpm build
 # 1b. Run all automated tests
 pnpm test
 
-# Expected: 1221 tests pass (897 core + 306 cli + 18 web)
+# Expected: 1255 tests pass (931 core + 306 cli + 18 web)
 
 # 1c. Verify CLI binary works
 powerplay --version
@@ -549,6 +549,64 @@ powerplay status
 | 8 | Init Wizard | [ ] Pass / [ ] Fail |
 | 9 | Web Dashboard | [ ] Pass / [ ] Fail |
 | 10 | Edge Cases | [ ] Pass / [ ] Fail |
+
+---
+
+## Data Locations
+
+All persisted data lives at `C:\Users\pedro\.powerplay\`:
+
+## Live Integration Tests
+
+Live tests in `packages/core/tests/live/` make **real API calls** to verify that provider
+integrations work end-to-end. They are completely separate from the main test suite.
+
+### Why they exist
+
+Unit tests mock all AI provider calls, which is fast and reliable but cannot catch
+real-world issues like API changes, authentication problems, or response format drift.
+Live tests fill that gap by calling actual AI endpoints.
+
+### Running live tests
+
+Live tests are **skipped by default** — `pnpm test` never runs them. To run them you
+must set the `POWERPLAY_LIVE_TESTS` environment variable and provide an API key:
+
+```bash
+# Linux / macOS
+POWERPLAY_LIVE_TESTS=true ANTHROPIC_API_KEY=sk-ant-... pnpm test:live
+
+# Windows (PowerShell)
+$env:POWERPLAY_LIVE_TESTS="true"
+$env:ANTHROPIC_API_KEY="sk-ant-..."
+pnpm test:live
+```
+
+You can also run them for just the core package:
+
+```bash
+POWERPLAY_LIVE_TESTS=true pnpm --filter @powerplay/core test:live
+```
+
+### What is tested
+
+| File | Providers / features covered |
+|------|------------------------------|
+| `provider.test.ts` | Anthropic basic chat |
+| `streaming.test.ts` | Streaming responses |
+| `terminal.test.ts` | Terminal tool use |
+| `filesystem.test.ts` | Filesystem tool use |
+
+### Cost considerations
+
+- All tests use **claude-haiku-3-5** (the cheapest model) with low `maxTokens`.
+- A full run typically costs less than $0.01.
+- The nightly CI workflow (`.github/workflows/live-tests.yml`) runs these once per day.
+
+### CI integration
+
+A dedicated GitHub Actions workflow runs live tests nightly at 3 AM UTC and on manual
+dispatch. It requires the `ANTHROPIC_API_KEY` repository secret.
 
 ---
 
