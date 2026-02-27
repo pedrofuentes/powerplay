@@ -450,10 +450,10 @@ powerplay config set dev-mode false
 
 | Package | Tests | Description |
 |---------|-------|-------------|
-| `@powerplay/core` | 897 | Domain logic, AI engine, providers, persistence, E2E workflows |
+| `@powerplay/core` | 940 | Domain logic, AI engine, providers, persistence, E2E workflows |
 | `@powerplay/cli` | 306 | Command parsing, config management, output formatting, jobs, E2E smoke |
 | `@powerplay/web` | 18 | API routes, store utilities |
-| **Total** | **1255** | All tests use mocked APIs (no real API calls) |
+| **Total** | **1264** | All tests use mocked APIs (no real API calls) |
 
 ### Package Dependencies
 

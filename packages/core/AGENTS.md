@@ -6,7 +6,7 @@ Shared domain logic, AI engine, and persistence layer. This package has ZERO dep
 
 ```bash
 pnpm --filter @powerplay/core build    # Compile TypeScript
-pnpm --filter @powerplay/core test     # Run 897+ tests
+pnpm --filter @powerplay/core test     # Run 940+ tests
 pnpm --filter @powerplay/core lint     # Lint source
 ```
 
