@@ -505,8 +505,8 @@ describe("E2E Workflow Integration", () => {
         .mockResolvedValueOnce(makeTextResponse("Assigned."))
         // First task succeeds
         .mockResolvedValueOnce(makeTextResponse("Success!"))
-        // Second task fails
-        .mockRejectedValueOnce(new Error("API rate limited"))
+        // Second task fails (non-transient error)
+        .mockRejectedValueOnce(new Error("Invalid input: missing required field"))
         // Synthesize
         .mockResolvedValueOnce(makeTextResponse("Partial completion."));
 

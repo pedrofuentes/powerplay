@@ -6,7 +6,7 @@ import type {
   ProviderChatResult,
 } from "./types.js";
 import type { StreamEvent } from "../types.js";
-import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
+import { ModelTokenLimitError, ProviderError, ProviderAuthError, ProviderRateLimitError } from "../../errors.js";
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
@@ -89,7 +89,13 @@ export class AnthropicProvider implements AIProvider {
       throw new ProviderRateLimitError(this.name, retryAfterMs);
     }
 
-    throw err;
+    // 401: Authentication error
+    if (statusCode === 401 || message.includes("401") || message.toLowerCase().includes("authentication")) {
+      throw new ProviderAuthError(this.name, `Authentication failed for ${this.name}: ${message}`);
+    }
+
+    // Wrap all other errors in ProviderError for consistent handling
+    throw new ProviderError(this.name, `${this.name} API error${statusCode ? ` (${statusCode})` : ""}: ${message}`);
   }
 
   async chat(params: ProviderChatParams): Promise<ProviderChatResult> {

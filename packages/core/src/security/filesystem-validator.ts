@@ -9,6 +9,7 @@
 
 import { resolve, relative, normalize, sep, basename } from "node:path";
 import { homedir } from "node:os";
+import { existsSync, realpathSync } from "node:fs";
 import type { FileSystemPolicy, ValidationResult } from "./types.js";
 
 /**
@@ -133,10 +134,14 @@ export class FileSystemValidator {
 
   /**
    * Check if a path is within the sandbox.
+   * Resolves symlinks to prevent symlink escape attacks.
    */
   isWithinSandbox(path: string): boolean {
     const resolvedPath = this.resolvePath(path);
-    const relativePath = relative(this.resolvedWorkingDir, resolvedPath);
+
+    // Follow symlinks if the path exists to detect escape via symlinks
+    const realPath = existsSync(resolvedPath) ? realpathSync(resolvedPath) : resolvedPath;
+    const relativePath = relative(this.resolvedWorkingDir, realPath);
 
     // If relative path starts with "..", it's outside the sandbox
     // Also handle Windows drive letter changes
@@ -146,7 +151,7 @@ export class FileSystemValidator {
 
     // On Windows, check for drive letter changes
     if (process.platform === "win32") {
-      const pathDrive = resolvedPath.substring(0, 2).toUpperCase();
+      const pathDrive = realPath.substring(0, 2).toUpperCase();
       const sandboxDrive = this.resolvedWorkingDir.substring(0, 2).toUpperCase();
       if (pathDrive !== sandboxDrive) {
         return false;

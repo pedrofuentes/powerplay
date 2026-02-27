@@ -33,6 +33,8 @@ export const TaskSchema = z.object({
   plan: z.string().optional(),
   result: z.string().optional(),
   priority: TaskPriority.optional(),
+  /** Unique execution ID to prevent duplicate execution on crash/retry */
+  executionId: z.string().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

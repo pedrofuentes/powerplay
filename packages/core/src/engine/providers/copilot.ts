@@ -9,7 +9,7 @@ import type {
   ProviderChatResult,
 } from "./types.js";
 import type { StreamEvent } from "../types.js";
-import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
+import { ModelTokenLimitError, ProviderError, ProviderAuthError, ProviderRateLimitError } from "../../errors.js";
 import { logger } from "../../logger.js";
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -464,10 +464,11 @@ export class CopilotProvider implements AIProvider {
     if (statusCode === 401) {
       this.sessionToken = undefined;
       this.sessionTokenExpiry = 0;
-      throw new Error("Copilot session expired. Please retry your request.");
+      throw new ProviderAuthError(this.name, "Copilot session expired. Run: powerplay init copilot");
     }
 
-    throw err;
+    // Wrap all other errors in ProviderError for consistent handling
+    throw new ProviderError(this.name, `${this.name} API error${statusCode ? ` (${statusCode})` : ""}: ${message}`);
   }
 
   // ── Chat API ──────────────────────────────────────────────────────────────

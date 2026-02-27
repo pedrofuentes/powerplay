@@ -203,10 +203,10 @@ For future releases, copy and complete this checklist:
 
 - [ ] Full code review of new features
 - [ ] Check all tool handlers for input validation
-- [ ] Verify sandbox path validation (symlink escape)
+- [ ] Verify sandbox path validation (symlink escape) ← *Implemented: `realpathSync` in `BuiltinToolExecutor.resolvePath()` and `FileSystemValidator.isWithinSandbox()`*
 - [ ] Review command execution paths
 - [ ] Check environment variable handling
-- [ ] Verify security policy enforcement
+- [ ] Verify security policy enforcement ← *Enhanced: per-agent tool call rate limiting added to `SecurityManager.checkToolCall()`*
 - [ ] Test permission handlers
 - [ ] Review audit logging coverage
 - [ ] Check for dependency vulnerabilities (`pnpm audit`)

@@ -15,6 +15,7 @@ export class ManagerAgent {
   private context: ExecutionContext;
   private executor: AgentExecutor;
   private sessionId: string | null = null;
+  private cachedMemberDescriptions: string | null = null;
 
   constructor(
     managerDef: AgentDefinition,
@@ -366,12 +367,14 @@ export class ManagerAgent {
   // ── Helpers ──────────────────────────────────────────────────────────
 
   private formatMemberDescriptions(): string {
-    return this.context.members
+    if (this.cachedMemberDescriptions) return this.cachedMemberDescriptions;
+    this.cachedMemberDescriptions = this.context.members
       .map(
         (m) =>
           `- ${m.id}: ${m.name} (${m.role.title}, skills: ${m.skills.map((s) => s.name).join(", ")})`,
       )
       .join("\n");
+    return this.cachedMemberDescriptions;
   }
 
   // ── Decompose Objective ───────────────────────────────────────────────

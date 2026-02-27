@@ -270,4 +270,62 @@ describe("SecurityManager", () => {
       expect(manager.isWithinSandbox("./src/file.ts")).toBe(true);
     });
   });
+
+  describe("tool call rate limiting", () => {
+    it("allows calls when rate limiting is disabled (maxCallsPerWindow=0)", async () => {
+      // Default policy has maxCallsPerWindow=0 (unlimited)
+      for (let i = 0; i < 100; i++) {
+        const result = await manager.checkToolCall("agent-1", "create_task", {});
+        expect(result.allowed).toBe(true);
+      }
+    });
+
+    it("blocks calls when rate limit is exceeded", async () => {
+      const policy = getDefaultSecurityPolicy();
+      policy.toolPolicy.maxCallsPerWindow = 3;
+      policy.toolPolicy.rateLimitWindowMs = 60_000;
+      const limitedManager = new SecurityManager({ policy });
+
+      // First 3 calls should succeed
+      for (let i = 0; i < 3; i++) {
+        const result = await limitedManager.checkToolCall("agent-1", "create_task", {});
+        expect(result.allowed).toBe(true);
+      }
+
+      // 4th call should be blocked
+      const result = await limitedManager.checkToolCall("agent-1", "create_task", {});
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("Rate limit exceeded");
+    });
+
+    it("rate limits are per-agent", async () => {
+      const policy = getDefaultSecurityPolicy();
+      policy.toolPolicy.maxCallsPerWindow = 2;
+      policy.toolPolicy.rateLimitWindowMs = 60_000;
+      const limitedManager = new SecurityManager({ policy });
+
+      // Agent 1 uses both calls
+      await limitedManager.checkToolCall("agent-1", "create_task", {});
+      await limitedManager.checkToolCall("agent-1", "create_task", {});
+
+      // Agent 1 is blocked
+      const blocked = await limitedManager.checkToolCall("agent-1", "create_task", {});
+      expect(blocked.allowed).toBe(false);
+
+      // Agent 2 still has quota
+      const allowed = await limitedManager.checkToolCall("agent-2", "create_task", {});
+      expect(allowed.allowed).toBe(true);
+    });
+
+    it("bypasses rate limiting in unsafe mode", async () => {
+      const policy = getDefaultSecurityPolicy();
+      policy.toolPolicy.maxCallsPerWindow = 1;
+      policy.toolPolicy.rateLimitWindowMs = 60_000;
+      const limitedManager = new SecurityManager({ policy, unsafeMode: true });
+
+      await limitedManager.checkToolCall("agent-1", "create_task", {});
+      const result = await limitedManager.checkToolCall("agent-1", "create_task", {});
+      expect(result.allowed).toBe(true);
+    });
+  });
 });

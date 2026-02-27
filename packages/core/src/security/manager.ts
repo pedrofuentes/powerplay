@@ -56,6 +56,9 @@ export class SecurityManager {
   // Pending permission requests
   private pendingRequests: Map<string, PermissionRequest> = new Map();
 
+  // Rate limiting: per-agent sliding window of tool call timestamps
+  private toolCallTimestamps: Map<string, number[]> = new Map();
+
   constructor(options: SecurityManagerOptions = {}) {
     this.policy = options.policy ?? getDefaultSecurityPolicy();
     this.unsafeMode = options.unsafeMode ?? false;
@@ -294,6 +297,28 @@ export class SecurityManager {
     if (this.unsafeMode) {
       this.auditLogger.logToolCall(agentId, toolName, true, { input });
       return { allowed: true, reason: "Unsafe mode enabled" };
+    }
+
+    // Rate limiting check
+    const { maxCallsPerWindow, rateLimitWindowMs } = this.policy.toolPolicy;
+    if (maxCallsPerWindow > 0) {
+      const now = Date.now();
+      const timestamps = this.toolCallTimestamps.get(agentId) ?? [];
+      // Remove expired timestamps outside the window
+      const valid = timestamps.filter((t) => now - t < rateLimitWindowMs);
+      if (valid.length >= maxCallsPerWindow) {
+        this.auditLogger.logToolCall(agentId, toolName, false, {
+          reason: "Rate limit exceeded",
+          callsInWindow: valid.length,
+          maxCallsPerWindow,
+        });
+        return {
+          allowed: false,
+          reason: `Rate limit exceeded: ${valid.length}/${maxCallsPerWindow} calls in ${rateLimitWindowMs / 1000}s window`,
+        };
+      }
+      valid.push(now);
+      this.toolCallTimestamps.set(agentId, valid);
     }
 
     // Check if external plugins are allowed
