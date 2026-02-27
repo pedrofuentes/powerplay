@@ -114,5 +114,15 @@ export {
 } from "./engine/providers/copilot.js";
 export { createProvider } from "./engine/providers/factory.js";
 
+// Built-in tools
+export {
+  BuiltinToolExecutor,
+  BUILTIN_TOOL_DEFINITIONS,
+  FILE_TOOL_DEFINITIONS,
+  TERMINAL_TOOL_DEFINITIONS,
+  type BuiltinToolExecutorOptions,
+  type ToolResult,
+} from "./engine/tools/index.js";
+
 // Security module
 export * from "./security/index.js";
