@@ -1,0 +1,39 @@
+name: Nightly Live Tests
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 3 AM UTC daily
+  workflow_dispatch:
+
+jobs:
+  live-tests:
+    name: Live Integration Tests
+    runs-on: ubuntu-latest
+    if: github.repository == 'pedrofuentes/powerplay'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Run live tests
+        run: pnpm test:live
+        env:
+          POWERPLAY_LIVE_TESTS: "true"
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -5,9 +5,12 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 1221+ tests)
+pnpm test             # Run all tests (must pass — 1255+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
+
+# Run live tests (requires ANTHROPIC_API_KEY)
+POWERPLAY_LIVE_TESTS=true pnpm test:live
 
 # Single package
 pnpm --filter @powerplay/core test
@@ -98,6 +101,12 @@ powerplay config set sandbox-path ./sandbox
 - "Debug Current Test File" — open a test file and F5
 - "Debug Core Tests" / "Debug CLI Tests" — run full test suite with debugger
 - "Debug Web (Next.js)" — debug the web dashboard server-side
+
+**Live integration tests** hit real AI APIs and are skipped by default:
+```bash
+# Requires ANTHROPIC_API_KEY environment variable
+POWERPLAY_LIVE_TESTS=true pnpm test:live
+```
 
 **Shared test helpers** are in `packages/core/tests/helpers/` and `packages/cli/tests/helpers/`:
 - `makeAgent()`, `makeTask()`, `makeTeam()`, `makeMember()` — test data factories
