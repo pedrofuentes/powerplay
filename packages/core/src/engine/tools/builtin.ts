@@ -1,0 +1,314 @@
+import type { ToolDefinition } from "../types.js";
+import type { SecurityManager } from "../../security/manager.js";
+import {
+  readFileSync,
+  writeFileSync,
+  unlinkSync,
+  readdirSync,
+  existsSync,
+  statSync,
+  mkdirSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { execSync } from "node:child_process";
+
+// ── Tool Definitions ────────────────────────────────────────────────────────
+
+export const FILE_TOOL_DEFINITIONS: ToolDefinition[] = [
+  {
+    name: "read_file",
+    description: "Read the contents of a file",
+    input_schema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Relative path to the file" },
+      },
+      required: ["path"],
+    },
+  },
+  {
+    name: "write_file",
+    description: "Write content to a file (creates or overwrites)",
+    input_schema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Relative path to the file" },
+        content: { type: "string", description: "Content to write" },
+      },
+      required: ["path", "content"],
+    },
+  },
+  {
+    name: "delete_file",
+    description: "Delete a file",
+    input_schema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Relative path to the file" },
+      },
+      required: ["path"],
+    },
+  },
+  {
+    name: "list_directory",
+    description: "List files and directories in a path",
+    input_schema: {
+      type: "object",
+      properties: {
+        path: {
+          type: "string",
+          description: "Relative path to the directory (defaults to working directory)",
+        },
+      },
+    },
+  },
+];
+
+export const TERMINAL_TOOL_DEFINITIONS: ToolDefinition[] = [
+  {
+    name: "run_command",
+    description: "Execute a shell command and return its output",
+    input_schema: {
+      type: "object",
+      properties: {
+        command: { type: "string", description: "The command to execute" },
+        timeout: {
+          type: "number",
+          description: "Timeout in milliseconds (default: 10000)",
+        },
+      },
+      required: ["command"],
+    },
+  },
+];
+
+export const BUILTIN_TOOL_DEFINITIONS: ToolDefinition[] = [
+  ...FILE_TOOL_DEFINITIONS,
+  ...TERMINAL_TOOL_DEFINITIONS,
+];
+
+// ── Tool Executor ───────────────────────────────────────────────────────────
+
+export interface BuiltinToolExecutorOptions {
+  workingDirectory: string;
+  securityManager?: SecurityManager;
+  maxOutputSize?: number;
+}
+
+export interface ToolResult {
+  success: boolean;
+  output: string;
+  error?: string;
+}
+
+export class BuiltinToolExecutor {
+  private readonly workingDir: string;
+  private readonly security?: SecurityManager;
+  private readonly maxOutputSize: number;
+
+  constructor(options: BuiltinToolExecutorOptions) {
+    this.workingDir = resolve(options.workingDirectory);
+    this.security = options.securityManager;
+    this.maxOutputSize = options.maxOutputSize ?? 102400; // 100KB
+  }
+
+  getToolDefinitions(): ToolDefinition[] {
+    return BUILTIN_TOOL_DEFINITIONS;
+  }
+
+  isBuiltinTool(name: string): boolean {
+    return BUILTIN_TOOL_DEFINITIONS.some((t) => t.name === name);
+  }
+
+  async execute(
+    agentId: string,
+    toolName: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    switch (toolName) {
+      case "read_file":
+        return this.readFile(agentId, input);
+      case "write_file":
+        return this.writeFile(agentId, input);
+      case "delete_file":
+        return this.deleteFile(agentId, input);
+      case "list_directory":
+        return this.listDirectory(agentId, input);
+      case "run_command":
+        return this.runCommand(agentId, input);
+      default:
+        return { success: false, output: "", error: `Unknown tool: ${toolName}` };
+    }
+  }
+
+  // ── File Operations ─────────────────────────────────────────────────────
+
+  private resolvePath(relativePath: string): string {
+    const resolved = resolve(this.workingDir, relativePath);
+    // Basic check: path must stay within working directory
+    if (!resolved.startsWith(this.workingDir)) {
+      throw new Error(`Path escapes working directory: ${relativePath}`);
+    }
+    return resolved;
+  }
+
+  private async readFile(
+    agentId: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const path = input.path as string;
+    if (!path) return { success: false, output: "", error: "Missing 'path' parameter" };
+
+    try {
+      const fullPath = this.resolvePath(path);
+
+      if (this.security) {
+        const check = await this.security.checkFileOp(agentId, fullPath, "read");
+        if (!check.allowed) {
+          return { success: false, output: "", error: `Blocked: ${check.reason}` };
+        }
+      }
+
+      if (!existsSync(fullPath)) {
+        return { success: false, output: "", error: `File not found: ${path}` };
+      }
+
+      const content = readFileSync(fullPath, "utf-8");
+      const truncated =
+        content.length > this.maxOutputSize
+          ? content.slice(0, this.maxOutputSize) + "\n... (truncated)"
+          : content;
+      return { success: true, output: truncated };
+    } catch (err) {
+      return { success: false, output: "", error: String(err) };
+    }
+  }
+
+  private async writeFile(
+    agentId: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const path = input.path as string;
+    const content = input.content as string;
+    if (!path) return { success: false, output: "", error: "Missing 'path' parameter" };
+    if (content === undefined)
+      return { success: false, output: "", error: "Missing 'content' parameter" };
+
+    try {
+      const fullPath = this.resolvePath(path);
+
+      if (this.security) {
+        const check = await this.security.checkFileOp(agentId, fullPath, "write");
+        if (!check.allowed) {
+          return { success: false, output: "", error: `Blocked: ${check.reason}` };
+        }
+      }
+
+      const dir = resolve(fullPath, "..");
+      if (!existsSync(dir)) {
+        mkdirSync(dir, { recursive: true });
+      }
+
+      writeFileSync(fullPath, content, "utf-8");
+      return { success: true, output: `Written ${content.length} bytes to ${path}` };
+    } catch (err) {
+      return { success: false, output: "", error: String(err) };
+    }
+  }
+
+  private async deleteFile(
+    agentId: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const path = input.path as string;
+    if (!path) return { success: false, output: "", error: "Missing 'path' parameter" };
+
+    try {
+      const fullPath = this.resolvePath(path);
+
+      if (this.security) {
+        const check = await this.security.checkFileOp(agentId, fullPath, "delete");
+        if (!check.allowed) {
+          return { success: false, output: "", error: `Blocked: ${check.reason}` };
+        }
+      }
+
+      if (!existsSync(fullPath)) {
+        return { success: false, output: "", error: `File not found: ${path}` };
+      }
+
+      unlinkSync(fullPath);
+      return { success: true, output: `Deleted ${path}` };
+    } catch (err) {
+      return { success: false, output: "", error: String(err) };
+    }
+  }
+
+  private async listDirectory(
+    agentId: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const path = (input.path as string) || ".";
+
+    try {
+      const fullPath = this.resolvePath(path);
+
+      if (this.security) {
+        const check = await this.security.checkFileOp(agentId, fullPath, "list");
+        if (!check.allowed) {
+          return { success: false, output: "", error: `Blocked: ${check.reason}` };
+        }
+      }
+
+      if (!existsSync(fullPath)) {
+        return { success: false, output: "", error: `Directory not found: ${path}` };
+      }
+
+      const entries = readdirSync(fullPath).map((name) => {
+        const stat = statSync(join(fullPath, name));
+        return `${stat.isDirectory() ? "[dir]" : "[file]"} ${name}`;
+      });
+
+      return { success: true, output: entries.join("\n") };
+    } catch (err) {
+      return { success: false, output: "", error: String(err) };
+    }
+  }
+
+  // ── Terminal Operations ─────────────────────────────────────────────────
+
+  private async runCommand(
+    agentId: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> {
+    const command = input.command as string;
+    if (!command) return { success: false, output: "", error: "Missing 'command' parameter" };
+
+    const timeout = (input.timeout as number) || 10000;
+
+    try {
+      if (this.security) {
+        const check = await this.security.checkCommand(agentId, command);
+        if (!check.allowed) {
+          return { success: false, output: "", error: `Blocked: ${check.reason}` };
+        }
+      }
+
+      const output = execSync(command, {
+        encoding: "utf-8",
+        timeout,
+        cwd: this.workingDir,
+        maxBuffer: this.maxOutputSize,
+      });
+
+      return { success: true, output: output.trim() };
+    } catch (err: unknown) {
+      const execErr = err as { status?: number; stdout?: string; stderr?: string };
+      return {
+        success: false,
+        output: execErr.stdout || "",
+        error: execErr.stderr || String(err),
+      };
+    }
+  }
+}
