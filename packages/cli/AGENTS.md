@@ -6,7 +6,7 @@ Terminal interface for powerplay using Commander.js.
 
 ```bash
 pnpm --filter @powerplay/cli build    # Compile TypeScript
-pnpm --filter @powerplay/cli test     # Run 298+ tests
+pnpm --filter @powerplay/cli test     # Run 306+ tests
 pnpm --filter @powerplay/cli lint     # Lint source
 ```
 
