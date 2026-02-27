@@ -21,7 +21,7 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Streaming Tests", ()
     const events: StreamEvent[] = [];
     const textChunks: string[] = [];
 
-    for await (const event of provider.stream({
+    for await (const event of provider!.stream({
       model: MODEL,
       maxTokens: 10,
       system: "You are a helpful assistant.",
@@ -47,14 +47,14 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Streaming Tests", ()
     // Verify the collected text forms a coherent result
     const fullText = textChunks.join("");
     expect(fullText.length).toBeGreaterThan(0);
-  }, );
+  }, 30000);
 
   it("collects stream into final result", async () => {
     let messageId = "";
     const textParts: string[] = [];
     let gotStop = false;
 
-    for await (const event of provider.stream({
+    for await (const event of provider!.stream({
       model: MODEL,
       maxTokens: 10,
       system: "You are a helpful assistant.",
@@ -76,5 +76,5 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Streaming Tests", ()
     expect(messageId).toBeTruthy();
     expect(textParts.join("").length).toBeGreaterThan(0);
     expect(gotStop).toBe(true);
-  }, );
+  }, 30000);
 });

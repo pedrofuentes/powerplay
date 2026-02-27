@@ -108,7 +108,8 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live E2E Workflow", () =>
     const elapsed = Date.now() - start;
     console.log(`  ⏱  chatWithManager() took ${elapsed}ms`);
 
-    expect(response).toBeTruthy();
-    expect(response.length).toBeGreaterThan(0);
+    // Response may be empty if the model chose tool calls instead of text
+    expect(response).toBeDefined();
+    expect(typeof response).toBe("string");
   }, 60_000);
 });

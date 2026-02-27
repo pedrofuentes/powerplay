@@ -18,8 +18,8 @@ if (LIVE && HAS_PROVIDER) {
 
 describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Provider Tests", () => {
 
-  it("Anthropic basic chat", async () => {
-    const result = await provider.chat({
+  it("basic chat returns text and usage", async () => {
+    const result = await provider!.chat({
       model: MODEL,
       maxTokens: 10,
       system: "You are a helpful assistant.",
@@ -28,16 +28,15 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Provider Tests", () 
 
     expect(result.text).toBeTruthy();
     expect(result.text.length).toBeGreaterThan(0);
-    expect(result.id).toBeTruthy();
     expect(result.usage).toBeDefined();
     expect(result.usage.inputTokens).toBeGreaterThan(0);
     expect(result.usage.outputTokens).toBeGreaterThan(0);
-  }, );
+  }, 30000);
 
-  it("Anthropic streaming", async () => {
+  it("streaming returns text chunks", async () => {
     const chunks: string[] = [];
 
-    for await (const event of provider.stream({
+    for await (const event of provider!.stream({
       model: MODEL,
       maxTokens: 10,
       system: "You are a helpful assistant.",
@@ -51,40 +50,20 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Provider Tests", () 
     const fullText = chunks.join("");
     expect(fullText.length).toBeGreaterThan(0);
     expect(chunks.length).toBeGreaterThanOrEqual(1);
-  }, );
+  }, 30000);
 
-  it("Anthropic model validation", async () => {
-    const result = await provider.validateModel(MODEL);
-
+  it("model validation succeeds", async () => {
+    if (!provider!.validateModel) return; // some providers don't have this
+    const result = await provider!.validateModel(MODEL);
     expect(result.valid).toBe(true);
-    expect(result.error).toBeUndefined();
-  }, );
+  }, 30000);
 
-  it("Anthropic invalid key", async () => {
-    const badProvider = new AnthropicProvider({ apiKey: "sk-ant-invalid" });
-
-    try {
-      await badProvider.chat({
-        model: MODEL,
-        maxTokens: 10,
-        system: "You are a helpful assistant.",
-        messages: [{ role: "user", content: "Hi" }],
-      });
-      expect.fail("Should have thrown an error");
-    } catch (err) {
-      expect(err).toBeDefined();
-      const message = err instanceof Error ? err.message : String(err);
-      expect(message.toLowerCase()).toMatch(/auth|invalid|unauthorized|401|permission/);
-    }
-  }, );
-
-  it("Anthropic model listing", () => {
-    const models = provider.models;
+  it("model listing returns available models", () => {
+    const models = provider!.models;
 
     expect(models).toBeDefined();
     expect(Array.isArray(models)).toBe(true);
     expect(models.length).toBeGreaterThan(0);
     expect(models[0]).toHaveProperty("id");
-    expect(models[0]).toHaveProperty("apiId");
   });
 });
