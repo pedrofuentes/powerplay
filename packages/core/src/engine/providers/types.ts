@@ -73,4 +73,6 @@ export type ProviderConfig =
       cfUpstreamApiKey?: string;
     }
   | { type: "github-models"; token: string }
-  | { type: "copilot"; accessToken: string; sessionToken?: string };
+  | { type: "copilot"; accessToken: string; sessionToken?: string }
+  | { type: "openai"; apiKey: string; baseURL?: string }
+  | { type: "ollama"; baseURL?: string };

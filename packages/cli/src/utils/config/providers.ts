@@ -86,6 +86,24 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
     };
   }
 
+  if (providerType === "openai") {
+    const apiKey =
+      process.env["OPENAI_API_KEY"] ?? config.openaiApiKey;
+    if (!apiKey) {
+      throw new Error(
+        "OpenAI provider requires an API key. " +
+          "Set OPENAI_API_KEY env var or run: powerplay config set openai-key <key>",
+      );
+    }
+    return { type: "openai", apiKey };
+  }
+
+  if (providerType === "ollama") {
+    const baseURL =
+      process.env["OLLAMA_BASE_URL"] ?? config.ollamaBaseUrl;
+    return { type: "ollama", baseURL };
+  }
+
   const apiKey = getApiKey();
   return { type: "anthropic", apiKey };
 }
@@ -210,6 +228,29 @@ export async function resolveProviderConfigAsync(
       cfUpstream,
       cfUpstreamApiKey,
     };
+  }
+
+  if (providerType === "openai") {
+    let apiKey = process.env["OPENAI_API_KEY"];
+    if (!apiKey && getCredentialFn) {
+      apiKey = (await getCredentialFn("openai-api-key")) ?? undefined;
+    }
+    if (!apiKey) {
+      apiKey = config.openaiApiKey;
+    }
+    if (!apiKey) {
+      throw new Error(
+        "OpenAI provider requires an API key. " +
+          "Set OPENAI_API_KEY env var or run: powerplay config set openai-key <key>",
+      );
+    }
+    return { type: "openai", apiKey };
+  }
+
+  if (providerType === "ollama") {
+    const baseURL =
+      process.env["OLLAMA_BASE_URL"] ?? config.ollamaBaseUrl;
+    return { type: "ollama", baseURL };
   }
 
   // Default: Anthropic

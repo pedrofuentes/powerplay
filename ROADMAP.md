@@ -88,6 +88,16 @@
 - Plugin architecture interfaces (`PowerplayPlugin`, `PluginRegistry`)
 - API stability markers (`@public`, `@internal` JSDoc tags)
 - Security warnings for API key file permissions
+- Built-in tool executor (`BuiltinToolExecutor`) for file operations and terminal commands
+- `--verbose` / `-v` global CLI flag for debug-level logging
+- VS Code debug configurations (`.vscode/launch.json`)
+- Shared test helpers and mock factories
+- Automated E2E smoke tests and agent-driven tool tests
+- Live integration tests with multi-provider support and verbose mode
+- Atomic `AGENTS.md` documentation (root + package-level)
+- `CLAUDE.md` and `.github/copilot-instructions.md` for cross-tool agent support
+- Web error boundaries, Tailwind CSS migration, WCAG 2.1 AA accessibility
+- `eslint-plugin-jsx-a11y` for web accessibility linting
 
 ## Planned
 
@@ -111,14 +121,14 @@
 - [ ] Team creation wizard matching CLI init flow
 
 ### Agent Capabilities
-- [ ] Tool definitions per role (file read/write, shell, web search)
+- [x] Tool definitions per role (file read/write, shell via BuiltinToolExecutor)
 - [ ] Agent-to-agent direct communication (not just via manager)
-- [ ] Parallel task execution across multiple agents
+- [x] Parallel task execution across multiple agents
 - [ ] Agent skill specialization based on project context
 - [ ] Custom role creation from CLI/web
 
 ### Task System
-- [ ] Task dependencies and ordering
+- [x] Task dependencies and ordering
 - [ ] Sub-task decomposition
 - [ ] Task templates for common workflows
 - [ ] Time tracking and cost estimation per task
@@ -136,6 +146,12 @@
 - [ ] Configuration file (powerplay.yaml) per project
 - [ ] Git integration (auto-commit agent outputs, PR creation)
 - [ ] VS Code extension
+
+### Resilience & Cost Control
+- [ ] Retry/recovery on task failure with exponential backoff
+- [ ] Hard budget stop (BudgetExceededError) before each API call
+- [ ] Session resume for CLI (agents remember prior context)
+- [ ] Agent output artifacts (structured files/code separate from conversation)
 
 ### Security Enhancements
 - [ ] Project boundary detection (auto-detect project root via package.json, .git, Cargo.toml, etc.)

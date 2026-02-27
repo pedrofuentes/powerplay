@@ -18,8 +18,10 @@ export const CliConfigSchema = z
     anthropicKey: z.string().optional(),
     defaultTeam: z.string().optional(),
     activeTeamId: z.string().optional(),
-    provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot"]).optional(),
+    provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot", "openai", "ollama"]).optional(),
     defaultModel: z.string().optional(),
+    openaiApiKey: z.string().optional(),
+    ollamaBaseUrl: z.string().optional(),
     cloudflareAccountId: z.string().optional(),
     cloudflareGatewayId: z.string().optional(),
     cloudflareApiToken: z.string().optional(),
@@ -54,7 +56,7 @@ export type CliConfig = z.infer<typeof CliConfigSchema> & {
 
 export const ProjectConfigSchema = z.object({
   team: z.string(),
-  provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot"]).optional(),
+  provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot", "openai", "ollama"]).optional(),
   defaultModel: z.string().optional(),
   sandboxPath: z.string().optional(),
   devMode: z.boolean().optional(),
