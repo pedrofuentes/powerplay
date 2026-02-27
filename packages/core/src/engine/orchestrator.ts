@@ -19,6 +19,7 @@ import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
 import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError } from "../errors.js";
 import type { SecurityManager } from "../security/manager.js";
+import { BuiltinToolExecutor } from "./tools/builtin.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -49,6 +50,8 @@ export interface OrchestratorOptions {
   memoryOptions?: MemoryManagerOptions;
   /** Security manager for enforcing security policies on agent actions */
   securityManager?: SecurityManager;
+  /** Working directory for builtin file/terminal tools (enables agent tool use) */
+  workingDirectory?: string;
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -67,6 +70,7 @@ export class Orchestrator {
   private taskStore?: TaskStore;
   private knowledgeStore?: KnowledgeStore;
   private securityManager?: SecurityManager;
+  private toolExecutor?: BuiltinToolExecutor;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -93,6 +97,14 @@ export class Orchestrator {
       this.knowledgeStore = options.knowledgeStore;
       memoryOptions = options.memoryOptions;
       this.securityManager = options.securityManager;
+
+      // Initialize builtin tool executor if working directory is provided
+      if (options.workingDirectory) {
+        this.toolExecutor = new BuiltinToolExecutor({
+          workingDirectory: options.workingDirectory,
+          securityManager: options.securityManager,
+        });
+      }
     }
 
     this.team = team;
@@ -225,6 +237,12 @@ export class Orchestrator {
 
     const validatedToolCalls: typeof result.toolCalls = [];
     for (const toolCall of result.toolCalls) {
+      // Builtin tools (file ops, terminal) are validated by BuiltinToolExecutor itself
+      if (this.toolExecutor?.isBuiltinTool(toolCall.name)) {
+        validatedToolCalls.push(toolCall);
+        continue;
+      }
+
       const checkResult = await this.securityManager.checkToolCall(
         agentId,
         toolCall.name,
@@ -234,7 +252,6 @@ export class Orchestrator {
       if (checkResult.allowed) {
         validatedToolCalls.push(toolCall);
       } else {
-        // Log the blocked tool call
         console.warn(
           `[security] Blocked tool call "${toolCall.name}" from agent "${agentId}": ${checkResult.reason}`,
         );
@@ -678,9 +695,40 @@ Provide a detailed result of your work.`;
       taskTitle: task.title,
     });
 
-    // Execute and validate tool calls through security
-    const result = await this.executor.run(sessionId, prompt);
-    return this.validateToolCalls(result, agentDef.id);
+    // Get tool definitions if executor is configured
+    const tools = this.toolExecutor?.getToolDefinitions();
+
+    // Execute with tool loop
+    let result = await this.executor.run(sessionId, prompt, tools);
+    result = await this.validateToolCalls(result, agentDef.id);
+
+    // Tool execution loop: if the AI returned tool calls, execute them and continue
+    let iterations = 0;
+    while (result.toolCalls.length > 0 && this.toolExecutor && iterations < 10) {
+      iterations++;
+
+      const toolResults: string[] = [];
+      for (const call of result.toolCalls) {
+        if (this.toolExecutor.isBuiltinTool(call.name)) {
+          const toolResult = await this.toolExecutor.execute(
+            agentDef.id,
+            call.name,
+            call.input,
+          );
+          toolResults.push(
+            `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
+          );
+        }
+      }
+
+      if (toolResults.length === 0) break;
+
+      // Send tool results back to the agent
+      result = await this.executor.run(sessionId, toolResults.join("\n\n"), tools);
+      result = await this.validateToolCalls(result, agentDef.id);
+    }
+
+    return result;
   }
 
   async *streamRunTask(taskId: string): AsyncGenerator<StreamEvent> {
