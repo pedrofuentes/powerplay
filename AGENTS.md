@@ -22,6 +22,8 @@ pnpm --filter @powerplay/web test
 
 Powerplay is a monorepo managing a team of AI agents from the terminal and web. A manager agent coordinates specialist agents while the human acts as VP/director.
 
+**Read [docs/design-philosophy.md](docs/design-philosophy.md)** for the reasoning behind key decisions, design principles, and project vision.
+
 **Tech stack:** TypeScript (strict), Node.js >= 22, pnpm workspaces, Turborepo, Vitest, ESLint 9, Prettier, Zod.
 
 ## Architecture
