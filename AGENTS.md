@@ -124,6 +124,9 @@ POWERPLAY_LIVE_TESTS=true pnpm test:live
 - `makeAgent()`, `makeTask()`, `makeTeam()`, `makeMember()` — test data factories
 - `makeMockProvider()`, `mockAnthropicResponse()` — AI provider mocks
 - `mockConfig()`, `mockTeamStore()` — CLI mock utilities
+- `BuiltinToolExecutor` (`read_file`, `write_file`, `delete_file`, `list_directory`, `run_command`) in `engine/tools/`
+
+**E2E tests:** CLI smoke tests in `cli/tests/e2e/`, agent-driven tool tests in `core/tests/live/agent-tools-e2e.test.ts`.
 
 ## Common Pitfalls
 
