@@ -1,17 +1,14 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { AnthropicProvider } from "../../src/engine/providers/anthropic.js";
+import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider } from "./setup.js";
+import type { AIProvider } from "../../src/engine/providers/types.js";
 import type { StreamEvent } from "../../src/engine/types.js";
 
-const LIVE = process.env.POWERPLAY_LIVE_TESTS === "true";
-const API_KEY = process.env.ANTHROPIC_API_KEY;
-
-describe.skipIf(!LIVE || !API_KEY)("Live Streaming Tests", () => {
-  let provider: AnthropicProvider;
-  const MODEL = "claude-haiku-3-5-20241022";
+describe.skipIf(!LIVE || !HAS_PROVIDER)("Live Streaming Tests", () => {
+  let provider: AIProvider;
 
   beforeAll(() => {
     console.log("Running live streaming tests");
-    provider = new AnthropicProvider({ apiKey: API_KEY! });
+    provider = createLiveProvider();
   });
 
   it("streams chunks incrementally", async () => {
