@@ -15,6 +15,12 @@ import type { AIProvider, ProviderConfig } from "../../src/engine/providers/type
 import { createProvider } from "../../src/engine/providers/factory.js";
 
 export const LIVE = process.env.POWERPLAY_LIVE_TESTS === "true";
+export const VERBOSE = process.env.POWERPLAY_LIVE_VERBOSE === "true";
+
+/** Log only when verbose mode is enabled. */
+export function verbose(...args: unknown[]): void {
+  if (VERBOSE) console.log("  📝", ...args);
+}
 
 // ── Load stored config ──────────────────────────────────────────────────────
 

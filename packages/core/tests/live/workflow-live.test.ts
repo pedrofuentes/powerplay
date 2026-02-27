@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LIVE, HAS_PROVIDER, MODEL, createVerifiedProvider } from "./setup.js";
+import { LIVE, HAS_PROVIDER, MODEL, createVerifiedProvider, verbose } from "./setup.js";
 import { Orchestrator } from "../../src/engine/orchestrator.js";
 import { TeamBuilder } from "../../src/team/builder.js";
 import { AgentRegistry } from "../../src/agents/registry.js";
@@ -67,12 +67,21 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live E2E Workflow", () =>
   });
 
   it("should plan a simple objective", async () => {
+    const objective = "Create a hello world function";
+    verbose("→ Objective:", objective);
     const start = Date.now();
 
-    const tasks = await orchestrator.plan("Create a hello world function");
+    const tasks = await orchestrator.plan(objective);
 
     const elapsed = Date.now() - start;
     console.log(`  ⏱  plan() took ${elapsed}ms`);
+
+    verbose("← Plan result:", tasks.length, "tasks");
+    for (const task of tasks) {
+      verbose(`  📋 [${task.status}] ${task.title}`);
+      if (task.assignee) verbose(`     Assignee: ${task.assignee}`);
+      if (task.description) verbose(`     ${task.description.slice(0, 120)}`);
+    }
 
     expect(tasks).toBeDefined();
     expect(Array.isArray(tasks)).toBe(true);
@@ -94,22 +103,31 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live E2E Workflow", () =>
 
     const allTasks = orchestrator.listAllTasks();
     const approved = allTasks.filter((t) => t.status === "approved");
-    expect(approved.length).toBeGreaterThan(0);
+    verbose("← Approved:", approved.length, "tasks");
 
     const statuses = orchestrator.getAgentStatuses();
+    verbose("← Agent statuses:");
+    for (const [agentId, status] of statuses.entries()) {
+      const statusStr = typeof status === "object" ? JSON.stringify(status) : String(status);
+      verbose(`  🤖 ${agentId}: ${statusStr}`);
+    }
+
+    expect(approved.length).toBeGreaterThan(0);
     expect(statuses).toBeDefined();
     expect(statuses.size).toBeGreaterThan(0);
   }, 60_000);
 
   it("should chat with manager about tasks", async () => {
+    const question = "What tasks are on the board?";
+    verbose("→ User:", question);
     const start = Date.now();
 
-    const response = await orchestrator.chatWithManager(
-      "What tasks are on the board?",
-    );
+    const response = await orchestrator.chatWithManager(question);
 
     const elapsed = Date.now() - start;
     console.log(`  ⏱  chatWithManager() took ${elapsed}ms`);
+
+    verbose("← Manager:", response || "(empty — model used tool calls)");
 
     // Response may be empty if the model chose tool calls instead of text
     expect(response).toBeDefined();
