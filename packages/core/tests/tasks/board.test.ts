@@ -305,6 +305,36 @@ describe("TaskBoard", () => {
         originalUpdatedAt.getTime(),
       );
     });
+
+    it("blocks transition to in_progress when dependencies are not completed", () => {
+      const dep = addTask(board, { status: "approved" });
+      const task = board.createTask({
+        title: "Dependent task",
+        description: "Depends on dep",
+        createdBy: "manager",
+        status: "approved",
+        dependencies: [dep.id],
+      });
+      expect(() => board.transition(task.id, "in_progress")).toThrow(
+        "unfinished dependencies",
+      );
+    });
+
+    it("allows transition to in_progress when all dependencies are completed", () => {
+      const dep = addTask(board, { status: "approved" });
+      board.transition(dep.id, "in_progress");
+      board.complete(dep.id, "done");
+
+      const task = board.createTask({
+        title: "Dependent task",
+        description: "Depends on dep",
+        createdBy: "manager",
+        status: "approved",
+        dependencies: [dep.id],
+      });
+      const updated = board.transition(task.id, "in_progress");
+      expect(updated.status).toBe("in_progress");
+    });
   });
 
   // ── Assigning tasks ───────────────────────────────────────────────────

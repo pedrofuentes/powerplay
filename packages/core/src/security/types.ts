@@ -77,6 +77,12 @@ export interface ToolPolicy {
 
   /** Whether tools can spawn subprocesses */
   allowSubprocesses: boolean;
+
+  /** Rate limit: max tool calls per agent within the time window (0 = unlimited) */
+  maxCallsPerWindow: number;
+
+  /** Rate limit: time window in milliseconds (default: 60000 = 1 minute) */
+  rateLimitWindowMs: number;
 }
 
 // ── Audit Log ───────────────────────────────────────────────────────────────
@@ -420,6 +426,8 @@ export function getDefaultSecurityPolicy(): SecurityPolicy {
       trustedSources: ["@powerplay/*"],
       allowNetworkAccess: true,
       allowSubprocesses: false,
+      maxCallsPerWindow: 0,
+      rateLimitWindowMs: 60_000,
     },
     auditLog: {
       enabled: true,

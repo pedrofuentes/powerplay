@@ -439,9 +439,53 @@ describe("Orchestrator", () => {
       expect(events.some((e) => e.type === "task_failed")).toBe(true);
       const failEvent = events.find((e) => e.type === "task_failed");
       if (failEvent && failEvent.type === "task_failed") {
-        expect(failEvent.error).toBe("Agent failed");
+        expect(failEvent.error).toContain("Agent failed");
       }
       expect(summary).toBe("Partial results.");
+    });
+
+    it("emits task_retry events on transient errors", async () => {
+      vi.useFakeTimers();
+
+      // Plan and approve
+      mockCreate
+        .mockResolvedValueOnce(makeToolUseResponse([
+          { name: "create_task", input: { title: "Retry task", description: "Tests retry" } },
+        ]))
+        .mockResolvedValueOnce(makeTextResponse("Done planning."));
+
+      await orchestrator.plan("Retry test");
+      await orchestrator.approvePlan();
+
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e: OrchestratorEvent) => events.push(e));
+
+      // Assign succeeds, first attempt fails with transient error, second succeeds, then synthesize
+      const rateLimitErr = Object.assign(new Error("rate limit exceeded"), { status: 429 });
+      mockCreate
+        .mockResolvedValueOnce(makeTextResponse("Assigned."))
+        .mockRejectedValueOnce(rateLimitErr)
+        .mockResolvedValueOnce(makeTextResponse("Success on retry!"))
+        .mockResolvedValueOnce(makeTextResponse("Summary."));
+
+      // Execute with timer advancement to handle retry delays
+      const executePromise = orchestrator.execute();
+      // Advance past the retry delay
+      await vi.advanceTimersByTimeAsync(5000);
+      const summary = await executePromise;
+
+      vi.useRealTimers();
+
+      expect(summary).toContain("Summary.");
+
+      const retryEvents = events.filter((e) => e.type === "task_retry");
+      expect(retryEvents.length).toBe(1);
+      if (retryEvents[0].type === "task_retry") {
+        expect(retryEvents[0].attempt).toBe(1);
+        expect(retryEvents[0].maxRetries).toBe(3);
+        expect(retryEvents[0].delayMs).toBeGreaterThan(0);
+        expect(retryEvents[0].error).toContain("Rate limit");
+      }
     });
   });
 

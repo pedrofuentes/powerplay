@@ -63,6 +63,7 @@ import { GitHubModelsProvider } from "../../src/engine/providers/github-models.j
 import { OpenAICompatibleProvider } from "../../src/engine/providers/openai-compatible.js";
 import { createProvider } from "../../src/engine/providers/factory.js";
 import type { ProviderConfig } from "../../src/engine/providers/types.js";
+import { ProviderError, ProviderAuthError, ProviderRateLimitError, ModelTokenLimitError } from "../../src/errors.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -228,6 +229,60 @@ describe("AnthropicProvider", () => {
       expect(callArgs.max_tokens).toBe(2048);
       expect(callArgs.system).toBe("System prompt");
       expect(callArgs.model).toBe("claude-sonnet-4-6");
+    });
+  });
+
+  describe("error handling", () => {
+    it("wraps 429 errors as ProviderRateLimitError", async () => {
+      const err = Object.assign(new Error("rate limit exceeded"), { status: 429 });
+      mockCreate.mockRejectedValue(err);
+
+      const provider = new AnthropicProvider({ apiKey: "sk-test" });
+      await expect(provider.chat({
+        model: "claude-sonnet-4-6",
+        maxTokens: 1024,
+        system: "test",
+        messages: [{ role: "user", content: "hi" }],
+      })).rejects.toThrow(ProviderRateLimitError);
+    });
+
+    it("wraps 413 errors as ModelTokenLimitError", async () => {
+      const err = Object.assign(new Error("Request too large"), { status: 413 });
+      mockCreate.mockRejectedValue(err);
+
+      const provider = new AnthropicProvider({ apiKey: "sk-test" });
+      await expect(provider.chat({
+        model: "claude-sonnet-4-6",
+        maxTokens: 1024,
+        system: "test",
+        messages: [{ role: "user", content: "hi" }],
+      })).rejects.toThrow(ModelTokenLimitError);
+    });
+
+    it("wraps 401 errors as ProviderAuthError", async () => {
+      const err = Object.assign(new Error("authentication failed"), { status: 401 });
+      mockCreate.mockRejectedValue(err);
+
+      const provider = new AnthropicProvider({ apiKey: "sk-test" });
+      await expect(provider.chat({
+        model: "claude-sonnet-4-6",
+        maxTokens: 1024,
+        system: "test",
+        messages: [{ role: "user", content: "hi" }],
+      })).rejects.toThrow(ProviderAuthError);
+    });
+
+    it("wraps unknown errors as ProviderError", async () => {
+      const err = Object.assign(new Error("Internal server error"), { status: 500 });
+      mockCreate.mockRejectedValue(err);
+
+      const provider = new AnthropicProvider({ apiKey: "sk-test" });
+      await expect(provider.chat({
+        model: "claude-sonnet-4-6",
+        maxTokens: 1024,
+        system: "test",
+        messages: [{ role: "user", content: "hi" }],
+      })).rejects.toThrow(ProviderError);
     });
   });
 

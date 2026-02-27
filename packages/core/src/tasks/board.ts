@@ -116,6 +116,19 @@ export class TaskBoard {
     const existing = this.getTaskOrThrow(id);
     this.validateTransition(existing.status, newStatus);
 
+    // Validate dependencies are satisfied before starting execution
+    if (newStatus === "in_progress" && existing.dependencies.length > 0) {
+      const unfinished = existing.dependencies.filter((depId) => {
+        const dep = this.tasks.get(depId);
+        return !dep || dep.status !== "completed";
+      });
+      if (unfinished.length > 0) {
+        throw new Error(
+          `Cannot start task "${id}": unfinished dependencies: ${unfinished.join(", ")}`,
+        );
+      }
+    }
+
     const from = existing.status;
     const updated = TaskSchema.parse({
       ...existing,

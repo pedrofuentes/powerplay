@@ -8,6 +8,7 @@ import {
   existsSync,
   statSync,
   mkdirSync,
+  realpathSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
@@ -161,6 +162,23 @@ export class BuiltinToolExecutor {
     // Basic check: path must stay within working directory
     if (!resolved.startsWith(this.workingDir)) {
       throw new Error(`Path escapes working directory: ${relativePath}`);
+    }
+    // Follow symlinks to prevent symlink escape from sandbox
+    if (existsSync(resolved)) {
+      const real = realpathSync(resolved);
+      if (!real.startsWith(this.workingDir)) {
+        throw new Error(`Symlink target escapes working directory: ${relativePath}`);
+      }
+      return real;
+    }
+    // For non-existing paths (e.g. write_file creating new file),
+    // resolve the parent directory to detect symlink escapes
+    const parentDir = resolve(resolved, "..");
+    if (existsSync(parentDir)) {
+      const realParent = realpathSync(parentDir);
+      if (!realParent.startsWith(this.workingDir)) {
+        throw new Error(`Symlink target escapes working directory: ${relativePath}`);
+      }
     }
     return resolved;
   }

@@ -18,7 +18,7 @@ import { ManagerAgent } from "./manager.js";
 import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
-import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError } from "../errors.js";
+import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError, ProviderRateLimitError, ProviderError } from "../errors.js";
 import type { SecurityManager } from "../security/manager.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
@@ -34,6 +34,7 @@ export type OrchestratorEvent =
   | { type: "task_started"; taskId: string }
   | { type: "task_completed"; taskId: string; result: AgentRunResult }
   | { type: "task_failed"; taskId: string; error: string }
+  | { type: "task_retry"; taskId: string; attempt: number; maxRetries: number; delayMs: number; error: string }
   | { type: "execution_complete"; summary: string }
   | { type: "message"; from: string; to: string; content: string }
   | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string };
@@ -173,7 +174,20 @@ export class Orchestrator {
         lastError = err instanceof Error ? err : new Error(String(err));
         const isTransient = this.isTransientError(lastError);
         if (!isTransient || attempt === maxRetries) throw lastError;
-        const delay = Math.min(1000 * Math.pow(2, attempt), 30000);
+
+        // Use provider-specified retry delay if available, otherwise exponential backoff
+        const providerDelay = (lastError as { retryAfterMs?: number }).retryAfterMs;
+        const delay = providerDelay ?? Math.min(1000 * Math.pow(2, attempt), 30000);
+
+        this.emit({
+          type: "task_retry",
+          taskId,
+          attempt: attempt + 1,
+          maxRetries,
+          delayMs: delay,
+          error: lastError.message,
+        });
+
         await new Promise((r) => setTimeout(r, delay));
       }
     }
@@ -181,6 +195,14 @@ export class Orchestrator {
   }
 
   private isTransientError(err: Error): boolean {
+    // Typed provider errors
+    if (err instanceof ProviderRateLimitError) return true;
+    if (err instanceof ProviderError) {
+      const msg = err.message;
+      return msg.includes("500") || msg.includes("502") || msg.includes("503") ||
+        msg.includes("overloaded") || msg.includes("timeout");
+    }
+    // Fallback: check raw error properties
     const msg = err.message;
     const status = (err as { status?: number }).status;
     return status === 429 || status === 500 || status === 502 || status === 503 ||
@@ -540,6 +562,22 @@ export class Orchestrator {
       // Execute all ready tasks (could be parallelized in the future)
       const results: Promise<void>[] = readyTasks.map(async (task) => {
         try {
+          // Idempotency check: skip tasks with an existing executionId
+          // (indicates a prior execution was in progress when interrupted)
+          const current = this.taskBoard.getTaskOrThrow(task.id);
+          if (current.executionId && current.status === "in_progress") {
+            this.emit({
+              type: "task_failed",
+              taskId: task.id,
+              error: `Skipped: task was already executing (executionId: ${current.executionId}). Reset to approved to retry.`,
+            });
+            return;
+          }
+
+          // Stamp a unique executionId before starting
+          const executionId = nanoid();
+          this.taskBoard.updateTask(task.id, { executionId });
+
           // Set agent to busy
           this.setAgentStatus(task.assignee, "busy", task.id);
 

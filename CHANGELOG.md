@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Atomic `AGENTS.md` documentation (root + package-level files)
 - `CLAUDE.md` and `.github/copilot-instructions.md` for cross-tool agent support
 - `powerplay update` command with channels (stable, beta, edge)
+- Symlink resolution in sandbox path validation — prevents symlink escape attacks
+- Per-agent tool call rate limiting — configurable `maxCallsPerWindow` and `rateLimitWindowMs` in `ToolPolicy`
+- Retry feedback events — `task_retry` orchestrator event emitted during transient error retries
+- Provider-specific error wrapping — all provider errors now wrapped in typed `ProviderError`/`ProviderAuthError`
+- Actionable error messages — `BudgetExceededError`, `InvalidTransitionError`, `ProviderAuthError` include fix suggestions
+- Transactional task transitions — dependency validation before task execution (prevents starting tasks with unfinished deps)
+- Idempotency tracking — `executionId` on tasks prevents duplicate execution on crash/retry
+- Manager team description caching — `formatMemberDescriptions()` result cached per session
 
 ### Fixed
 

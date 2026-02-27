@@ -107,19 +107,23 @@ describe("Error taxonomy", () => {
       expect(err.code).toBe(ErrorCode.INVALID_TRANSITION);
       expect(err.from).toBe("pending");
       expect(err.to).toBe("completed");
-      expect(err.message).toBe(
+      expect(err.message).toContain(
         'Invalid transition from "pending" to "completed"',
       );
+      expect(err.suggestions).toBeDefined();
+      expect(err.suggestions.length).toBeGreaterThan(0);
     });
   });
 
   describe("ProviderAuthError", () => {
     it("uses default message", () => {
       const err = new ProviderAuthError("anthropic");
-      expect(err.message).toBe(
+      expect(err.message).toContain(
         'Authentication failed for provider "anthropic"',
       );
       expect(err.provider).toBe("anthropic");
+      expect(err.suggestions).toBeDefined();
+      expect(err.suggestions.length).toBeGreaterThan(0);
     });
 
     it("uses custom message", () => {
@@ -150,6 +154,14 @@ describe("Error taxonomy", () => {
       expect(err.usedTokens).toBe(1500);
       expect(err.message).toContain("1500");
       expect(err.message).toContain("1000");
+    });
+
+    it("includes actionable suggestions", () => {
+      const err = new BudgetExceededError(10000, 15000);
+      expect(err.suggestions).toBeDefined();
+      expect(err.suggestions.length).toBeGreaterThan(0);
+      expect(err.suggestions[0]).toContain("--budget");
+      expect(err.message).toContain("--budget");
     });
   });
 

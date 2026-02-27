@@ -6,7 +6,7 @@ import type {
   ProviderChatResult,
 } from "./types.js";
 import type { StreamEvent } from "../types.js";
-import { ModelTokenLimitError, ProviderRateLimitError } from "../../errors.js";
+import { ModelTokenLimitError, ProviderError, ProviderAuthError, ProviderRateLimitError } from "../../errors.js";
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
@@ -67,8 +67,13 @@ export class OpenAICompatibleProvider implements AIProvider {
       throw new ProviderRateLimitError(this.name, retryAfterMs);
     }
 
-    // Re-throw other errors
-    throw err;
+    // 401/403: Authentication error
+    if (statusCode === 401 || statusCode === 403 || message.includes("Unauthorized") || message.includes("Forbidden")) {
+      throw new ProviderAuthError(this.name, `Authentication failed for ${this.name}: ${message}`);
+    }
+
+    // Wrap all other errors in ProviderError for consistent handling
+    throw new ProviderError(this.name, `${this.name} API error${statusCode ? ` (${statusCode})` : ""}: ${message}`);
   }
 
   /**

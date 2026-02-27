@@ -155,15 +155,30 @@ export class DuplicateMemberError extends PowerplayError {
 export class InvalidTransitionError extends PowerplayError {
   readonly from: string;
   readonly to: string;
+  readonly suggestions: string[];
 
   constructor(from: string, to: string) {
+    const validTargets: Record<string, string[]> = {
+      pending: ["planned", "rejected"],
+      planned: ["approved", "rejected"],
+      approved: ["in_progress", "rejected"],
+      in_progress: ["review", "completed", "rejected"],
+      review: ["completed", "in_progress", "rejected"],
+      rejected: ["pending"],
+      completed: [],
+    };
+    const valid = validTargets[from] ?? [];
+    const suggestions = valid.length > 0
+      ? [`Valid transitions from "${from}": ${valid.join(", ")}`]
+      : [`"${from}" is a terminal state with no valid transitions`];
     super(
       ErrorCode.INVALID_TRANSITION,
-      `Invalid transition from "${from}" to "${to}"`,
+      `Invalid transition from "${from}" to "${to}". ${suggestions[0]}`,
     );
     this.name = "InvalidTransitionError";
     this.from = from;
     this.to = to;
+    this.suggestions = suggestions;
   }
 }
 
@@ -212,14 +227,23 @@ export class MissingTeamNameError extends PowerplayError {
 /** @public */
 export class ProviderAuthError extends PowerplayError {
   readonly provider: string;
+  readonly suggestions: string[];
 
   constructor(provider: string, message?: string) {
+    const providerHints: Record<string, string> = {
+      anthropic: "Set ANTHROPIC_API_KEY or run `powerplay init`",
+      openai: "Set OPENAI_API_KEY or run `powerplay init`",
+      copilot: "Run `powerplay init copilot` to authenticate",
+      "github-models": "Set GITHUB_TOKEN or run `powerplay init`",
+    };
+    const suggestion = providerHints[provider] ?? `Check API credentials for "${provider}"`;
     super(
       ErrorCode.PROVIDER_AUTH_ERROR,
-      message ?? `Authentication failed for provider "${provider}"`,
+      message ?? `Authentication failed for provider "${provider}". ${suggestion}`,
     );
     this.name = "ProviderAuthError";
     this.provider = provider;
+    this.suggestions = [suggestion];
   }
 }
 
@@ -256,15 +280,24 @@ export class ProviderRateLimitError extends PowerplayError {
 export class BudgetExceededError extends PowerplayError {
   readonly budgetTokens: number;
   readonly usedTokens: number;
+  readonly suggestions: string[];
 
   constructor(budgetTokens: number, usedTokens: number) {
+    const remaining = budgetTokens - usedTokens;
+    const suggestBudget = Math.ceil(usedTokens * 1.5);
+    const suggestions = [
+      `Increase budget: run \`powerplay run --budget ${suggestBudget}\``,
+      "Reduce task scope or split into smaller tasks",
+      "Use a more efficient model (e.g., claude-haiku)",
+    ];
     super(
       ErrorCode.BUDGET_EXCEEDED,
-      `Token budget exceeded: used ${usedTokens} of ${budgetTokens} tokens`,
+      `Token budget exceeded: used ${usedTokens} of ${budgetTokens} tokens (${remaining} remaining).\nTry: ${suggestions[0]}`,
     );
     this.name = "BudgetExceededError";
     this.budgetTokens = budgetTokens;
     this.usedTokens = usedTokens;
+    this.suggestions = suggestions;
   }
 }
 
