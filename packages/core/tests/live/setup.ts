@@ -107,8 +107,8 @@ function resolveProviderConfigs(): ProviderConfig[] {
 // ── Model selection per provider ────────────────────────────────────────────
 
 const PROVIDER_MODELS: Record<string, string> = {
-  anthropic: "claude-haiku-3-5-20241022",
-  "cloudflare-gateway": "claude-haiku-3-5-20241022",
+  anthropic: "claude-haiku-4-5-20251001",
+  "cloudflare-gateway": "claude-haiku-4-5-20251001",
   "github-models": "gpt-4o-mini",
   copilot: "gpt-4o-mini",
 };
