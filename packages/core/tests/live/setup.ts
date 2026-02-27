@@ -17,9 +17,12 @@ import { createProvider } from "../../src/engine/providers/factory.js";
 export const LIVE = process.env.POWERPLAY_LIVE_TESTS === "true";
 export const VERBOSE = process.env.POWERPLAY_LIVE_VERBOSE === "true";
 
-/** Log only when verbose mode is enabled. */
+/** Log only when verbose mode is enabled. Uses process.stderr.write for immediate output. */
 export function verbose(...args: unknown[]): void {
-  if (VERBOSE) console.log("  📝", ...args);
+  if (VERBOSE) {
+    const msg = args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
+    process.stderr.write(`  📝 ${msg}\n`);
+  }
 }
 
 // ── Load stored config ──────────────────────────────────────────────────────
