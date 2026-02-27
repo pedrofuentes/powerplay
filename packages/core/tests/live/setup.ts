@@ -1,34 +1,28 @@
 /**
- * Shared setup for live tests — resolves which provider to use based on
- * available environment variables or stored credentials.
+ * Shared setup for live tests — resolves the provider using the same
+ * credential resolution chain as the CLI (env → keychain → config file).
  *
- * Credential resolution order (for each key):
- *   1. Environment variable (ANTHROPIC_API_KEY, GITHUB_TOKEN, CLOUDFLARE_*, etc.)
- *   2. Stored config (~/.powerplay/config.json)
- *
- * Provider priority:
- *   1. Cloudflare Gateway (if CF account + gateway + Anthropic key available)
- *   2. Anthropic direct (if API key available)
- *   3. GitHub Models (if GitHub token available)
+ * Provider selection:
+ *   - Set POWERPLAY_LIVE_PROVIDER=anthropic|cloudflare-gateway|github-models
+ *     to force a specific provider
+ *   - Otherwise uses the configured provider from ~/.powerplay/config.json
+ *   - Falls back through providers until one connects
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import type { AIProvider } from "../../src/engine/providers/types.js";
-import { AnthropicProvider } from "../../src/engine/providers/anthropic.js";
-import { CloudflareGatewayProvider } from "../../src/engine/providers/cloudflare.js";
-import { GitHubModelsProvider } from "../../src/engine/providers/github-models.js";
+import type { AIProvider, ProviderConfig } from "../../src/engine/providers/types.js";
+import { createProvider } from "../../src/engine/providers/factory.js";
 
 export const LIVE = process.env.POWERPLAY_LIVE_TESTS === "true";
 
-// ── Load stored config as fallback ──────────────────────────────────────────
+// ── Load stored config ──────────────────────────────────────────────────────
 
-function loadStoredConfig(): Record<string, string> {
+function loadStoredConfig(): Record<string, string | undefined> {
   try {
     const configPath = join(homedir(), ".powerplay", "config.json");
     if (existsSync(configPath)) {
-      const raw = readFileSync(configPath, "utf-8");
-      return JSON.parse(raw);
+      return JSON.parse(readFileSync(configPath, "utf-8"));
     }
   } catch {
     // ignore
@@ -36,164 +30,148 @@ function loadStoredConfig(): Record<string, string> {
   return {};
 }
 
-const stored = loadStoredConfig();
-
-function resolve(envVar: string, configKey?: string): string | undefined {
-  return process.env[envVar] || (configKey ? stored[configKey] : undefined);
+function env(key: string): string | undefined {
+  return process.env[key] || undefined;
 }
 
-const ANTHROPIC_KEY = resolve("ANTHROPIC_API_KEY", "anthropicKey");
-const GITHUB_TOKEN = resolve("GITHUB_TOKEN", "githubToken");
-const CF_ACCOUNT = resolve("CLOUDFLARE_ACCOUNT_ID", "cloudflareAccountId");
-const CF_GATEWAY = resolve("CLOUDFLARE_GATEWAY_ID", "cloudflareGatewayId");
-const CF_TOKEN = resolve("CLOUDFLARE_API_TOKEN", "cloudflareApiToken");
-const CF_UPSTREAM = stored.cfUpstream || "anthropic";
-const CF_UPSTREAM_KEY = stored.cfUpstreamApiKey;
+// ── Resolve provider config (mirrors CLI's resolveProviderConfig) ───────────
 
-/** True when at least one provider can be constructed. */
-export const HAS_PROVIDER =
-  !!ANTHROPIC_KEY ||
-  !!GITHUB_TOKEN ||
-  (!!CF_ACCOUNT && !!CF_GATEWAY && (!!ANTHROPIC_KEY || !!CF_UPSTREAM_KEY));
+function resolveProviderConfigs(): ProviderConfig[] {
+  const config = loadStoredConfig();
+  const forced = env("POWERPLAY_LIVE_PROVIDER");
+  const configured = forced ?? config.provider ?? "anthropic";
+  const configs: ProviderConfig[] = [];
 
-/** Model ID — set dynamically based on provider. */
-export let MODEL = "claude-haiku-3-5-20241022";
+  // Helper to get a credential from env or config
+  const cred = (envKey: string, configKey: string) =>
+    env(envKey) ?? config[configKey] ?? undefined;
 
-/** Create the appropriate provider from available credentials. */
-export function createLiveProvider(): AIProvider {
-  // Cloudflare Gateway with upstream API key (pass-through)
-  if (CF_ACCOUNT && CF_GATEWAY && (ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
-    const mode = ANTHROPIC_KEY ? "pass-through" : "pass-through (upstream key)";
-    console.log(`  🔌 Provider: Cloudflare Gateway (${mode}, upstream: ${CF_UPSTREAM})`);
-    MODEL = "claude-haiku-3-5-20241022";
-    return new CloudflareGatewayProvider({
-      accountId: CF_ACCOUNT,
-      gatewayId: CF_GATEWAY,
-      cfApiToken: CF_TOKEN,
-      apiKey: ANTHROPIC_KEY,
-      upstream: CF_UPSTREAM,
-      upstreamApiKey: CF_UPSTREAM_KEY,
-    });
+  // Build configs in priority order. If a specific provider is forced, only use that one.
+  const tryProvider = (type: string) => {
+    if (forced && forced !== type) return;
+
+    if (type === "cloudflare-gateway") {
+      const accountId = cred("CLOUDFLARE_ACCOUNT_ID", "cloudflareAccountId");
+      const gatewayId = cred("CLOUDFLARE_GATEWAY_ID", "cloudflareGatewayId");
+      if (!accountId || !gatewayId) return;
+      const cfApiToken = cred("CLOUDFLARE_API_TOKEN", "cloudflareApiToken");
+      const apiKey = cred("ANTHROPIC_API_KEY", "anthropicKey");
+      if (!cfApiToken && !apiKey) return;
+      configs.push({
+        type: "cloudflare-gateway",
+        accountId,
+        gatewayId,
+        cfApiToken,
+        apiKey,
+        cfUpstream: config.cfUpstream,
+        cfUpstreamApiKey: config.cfUpstreamApiKey,
+      });
+    }
+
+    if (type === "anthropic") {
+      const apiKey = cred("ANTHROPIC_API_KEY", "anthropicKey");
+      if (!apiKey) return;
+      configs.push({ type: "anthropic", apiKey });
+    }
+
+    if (type === "github-models") {
+      const token = cred("GITHUB_TOKEN", "githubToken");
+      if (!token) return;
+      configs.push({ type: "github-models", token });
+    }
+
+    if (type === "copilot") {
+      const accessToken = config.copilotAccessToken;
+      if (!accessToken) return;
+      configs.push({ type: "copilot", accessToken });
+    }
+  };
+
+  // Try configured provider first, then others as fallbacks
+  tryProvider(configured);
+  if (!forced) {
+    for (const type of ["cloudflare-gateway", "anthropic", "github-models", "copilot"]) {
+      if (type !== configured) tryProvider(type);
+    }
   }
 
-  // Cloudflare Gateway unified billing (CF token only, no upstream key)
-  if (CF_ACCOUNT && CF_GATEWAY && CF_TOKEN) {
-    console.log(`  🔌 Provider: Cloudflare Gateway (unified billing, upstream: ${CF_UPSTREAM})`);
-    MODEL = "claude-haiku-3-5-20241022";
-    return new CloudflareGatewayProvider({
-      accountId: CF_ACCOUNT,
-      gatewayId: CF_GATEWAY,
-      cfApiToken: CF_TOKEN,
-      upstream: CF_UPSTREAM,
-    });
-  }
-
-  // Direct Anthropic
-  if (ANTHROPIC_KEY) {
-    console.log("  🔌 Provider: Anthropic (direct)");
-    MODEL = "claude-haiku-3-5-20241022";
-    return new AnthropicProvider({ apiKey: ANTHROPIC_KEY });
-  }
-
-  // GitHub Models
-  if (GITHUB_TOKEN) {
-    console.log("  🔌 Provider: GitHub Models");
-    MODEL = "gpt-4o-mini";
-    return new GitHubModelsProvider({ token: GITHUB_TOKEN });
-  }
-
-  throw new Error(
-    "No provider credentials found. Set ANTHROPIC_API_KEY, GITHUB_TOKEN, " +
-      "or store them via: powerplay config set <key> <value>",
-  );
+  return configs;
 }
 
-/**
- * Verify provider connectivity with a minimal API call.
- * Returns true if the provider works, false if auth fails.
- * Throws on unexpected errors (network, timeout, etc.).
- */
-export async function verifyProviderConnectivity(provider: AIProvider): Promise<boolean> {
+// ── Model selection per provider ────────────────────────────────────────────
+
+const PROVIDER_MODELS: Record<string, string> = {
+  anthropic: "claude-haiku-3-5-20241022",
+  "cloudflare-gateway": "claude-haiku-3-5-20241022",
+  "github-models": "gpt-4o-mini",
+  copilot: "gpt-4o-mini",
+};
+
+/** Model ID — set dynamically based on active provider. */
+export let MODEL = "gpt-4o-mini";
+
+/** True when at least one provider config can be built. */
+const providerConfigs = resolveProviderConfigs();
+export const HAS_PROVIDER = providerConfigs.length > 0;
+
+// ── Provider creation with connectivity verification ────────────────────────
+
+async function verifyProvider(provider: AIProvider, model: string): Promise<boolean> {
   try {
     await provider.chat({
-      model: MODEL,
+      model,
       maxTokens: 1,
       system: "test",
       messages: [{ role: "user", content: "hi" }],
     });
     return true;
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
     const status = (err as { status?: number }).status;
-    if (status === 401 || status === 403 || message.includes("authentication")) {
-      return false;
-    }
+    if (status === 401 || status === 403) return false;
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("authentication") || msg.includes("unauthorized")) return false;
     throw err;
   }
 }
 
 /**
- * Create a provider and verify it works. Tries providers in priority order,
- * falling back to the next one if auth fails.
- * Returns { provider, connected } — connected is false only when ALL providers fail.
+ * Create a verified provider. Tries configured providers in order,
+ * falls back to the next one if auth fails.
  */
-export async function createVerifiedProvider(): Promise<{ provider: AIProvider; connected: boolean }> {
-  const candidates: Array<() => AIProvider> = [];
-
-  // Priority 1: Cloudflare with upstream key
-  if (CF_ACCOUNT && CF_GATEWAY && (ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
-    candidates.push(() => {
-      console.log(`  🔌 Trying: Cloudflare Gateway (pass-through, upstream: ${CF_UPSTREAM})`);
-      MODEL = "claude-haiku-3-5-20241022";
-      return new CloudflareGatewayProvider({
-        accountId: CF_ACCOUNT!, gatewayId: CF_GATEWAY!,
-        cfApiToken: CF_TOKEN, apiKey: ANTHROPIC_KEY,
-        upstream: CF_UPSTREAM, upstreamApiKey: CF_UPSTREAM_KEY,
-      });
-    });
-  }
-
-  // Priority 2: Cloudflare unified billing
-  if (CF_ACCOUNT && CF_GATEWAY && CF_TOKEN) {
-    candidates.push(() => {
-      console.log(`  🔌 Trying: Cloudflare Gateway (unified billing, upstream: ${CF_UPSTREAM})`);
-      MODEL = "claude-haiku-3-5-20241022";
-      return new CloudflareGatewayProvider({
-        accountId: CF_ACCOUNT!, gatewayId: CF_GATEWAY!,
-        cfApiToken: CF_TOKEN, upstream: CF_UPSTREAM,
-      });
-    });
-  }
-
-  // Priority 3: Direct Anthropic
-  if (ANTHROPIC_KEY) {
-    candidates.push(() => {
-      console.log("  🔌 Trying: Anthropic (direct)");
-      MODEL = "claude-haiku-3-5-20241022";
-      return new AnthropicProvider({ apiKey: ANTHROPIC_KEY! });
-    });
-  }
-
-  // Priority 4: GitHub Models
-  if (GITHUB_TOKEN) {
-    candidates.push(() => {
-      console.log("  🔌 Trying: GitHub Models");
-      MODEL = "gpt-4o-mini";
-      return new GitHubModelsProvider({ token: GITHUB_TOKEN! });
-    });
-  }
-
-  // Try each candidate in order
-  for (const create of candidates) {
-    const provider = create();
-    const ok = await verifyProviderConnectivity(provider);
-    if (ok) {
-      console.log("  ✅ Provider connected successfully");
-      return { provider, connected: true };
+export async function createVerifiedProvider(): Promise<{
+  provider: AIProvider;
+  connected: boolean;
+}> {
+  for (const config of providerConfigs) {
+    const model = PROVIDER_MODELS[config.type] ?? "gpt-4o-mini";
+    console.log(`  🔌 Trying: ${config.type}`);
+    try {
+      const provider = createProvider(config);
+      const ok = await verifyProvider(provider, model);
+      if (ok) {
+        MODEL = model;
+        console.log(`  ✅ Connected via ${config.type}`);
+        return { provider, connected: true };
+      }
+      console.warn(`  ⚠️  ${config.type}: auth failed, trying next...`);
+    } catch (err) {
+      console.warn(`  ⚠️  ${config.type}: ${err instanceof Error ? err.message : err}`);
     }
-    console.warn("  ⚠️  Auth failed, trying next provider...");
   }
 
   console.warn("  ⚠️  All providers failed. Skipping live provider tests.");
-  return { provider: candidates.length > 0 ? candidates[0]() : createLiveProvider(), connected: false };
+  return {
+    provider: createProvider(providerConfigs[0]),
+    connected: false,
+  };
+}
+
+/** Create provider without verification (for use in non-API tests). */
+export function createLiveProvider(): AIProvider {
+  if (providerConfigs.length === 0) {
+    throw new Error("No provider credentials found.");
+  }
+  const config = providerConfigs[0];
+  MODEL = PROVIDER_MODELS[config.type] ?? "gpt-4o-mini";
+  return createProvider(config);
 }

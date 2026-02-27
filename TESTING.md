@@ -622,7 +622,27 @@ POWERPLAY_LIVE_TESTS=true \
   pnpm test:live
 ```
 
-The tests auto-detect which provider to use: Cloudflare Gateway (if configured) or Anthropic direct.
+The tests use the same credential resolution as the CLI (env → config file) and
+auto-try providers until one connects. You can force a specific provider:
+
+```bash
+# Force a specific provider
+POWERPLAY_LIVE_PROVIDER=github-models pnpm test:live
+POWERPLAY_LIVE_PROVIDER=anthropic pnpm test:live
+POWERPLAY_LIVE_PROVIDER=cloudflare-gateway pnpm test:live
+
+# Windows (PowerShell)
+$env:POWERPLAY_LIVE_PROVIDER = "github-models"
+pnpm test:live
+```
+
+Without `POWERPLAY_LIVE_PROVIDER`, the tests try providers in this order:
+1. Configured provider (from `~/.powerplay/config.json`)
+2. Cloudflare Gateway
+3. Anthropic direct
+4. GitHub Models
+
+The first provider that connects successfully is used for all tests.
 
 You can also run them for just the core package:
 
