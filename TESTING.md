@@ -591,17 +591,36 @@ Live tests fill that gap by calling actual AI endpoints.
 ### Running live tests
 
 Live tests are **skipped by default** — `pnpm test` never runs them. To run them you
-must set the `POWERPLAY_LIVE_TESTS` environment variable and provide an API key:
+must set the `POWERPLAY_LIVE_TESTS` environment variable and provide credentials for
+at least one provider:
 
 ```bash
-# Linux / macOS
+# Option A: Anthropic direct
 POWERPLAY_LIVE_TESTS=true ANTHROPIC_API_KEY=sk-ant-... pnpm test:live
 
-# Windows (PowerShell)
+# Option B: Cloudflare Gateway (unified billing — no Anthropic key needed)
+POWERPLAY_LIVE_TESTS=true \
+  CLOUDFLARE_ACCOUNT_ID=your-account-id \
+  CLOUDFLARE_GATEWAY_ID=your-gateway-id \
+  CLOUDFLARE_API_TOKEN=your-cf-token \
+  pnpm test:live
+
+# Option C: Cloudflare Gateway (pass-through — uses your Anthropic key)
+POWERPLAY_LIVE_TESTS=true \
+  CLOUDFLARE_ACCOUNT_ID=your-account-id \
+  CLOUDFLARE_GATEWAY_ID=your-gateway-id \
+  ANTHROPIC_API_KEY=sk-ant-... \
+  pnpm test:live
+
+# Windows (PowerShell) — set vars then run
 $env:POWERPLAY_LIVE_TESTS="true"
-$env:ANTHROPIC_API_KEY="sk-ant-..."
+$env:CLOUDFLARE_ACCOUNT_ID="your-account-id"
+$env:CLOUDFLARE_GATEWAY_ID="your-gateway-id"
+$env:CLOUDFLARE_API_TOKEN="your-cf-token"
 pnpm test:live
 ```
+
+The tests auto-detect which provider to use: Cloudflare Gateway (if configured) or Anthropic direct.
 
 You can also run them for just the core package:
 
@@ -613,21 +632,25 @@ POWERPLAY_LIVE_TESTS=true pnpm --filter @powerplay/core test:live
 
 | File | Providers / features covered |
 |------|------------------------------|
-| `provider.test.ts` | Anthropic basic chat |
-| `streaming.test.ts` | Streaming responses |
-| `terminal.test.ts` | Terminal tool use |
-| `filesystem.test.ts` | Filesystem tool use |
+| `provider.test.ts` | Chat, streaming, model validation, error handling |
+| `streaming.test.ts` | Incremental chunk delivery, lifecycle events |
+| `workflow-live.test.ts` | Full E2E: plan → approve → chat with real AI |
+| `terminal.test.ts` | Terminal tool validation + real execution |
+| `filesystem.test.ts` | Filesystem tool validation + real I/O |
+| `agent-tools-e2e.test.ts` | Agent-driven file and terminal operations |
 
 ### Cost considerations
 
 - All tests use **claude-haiku-3-5** (the cheapest model) with low `maxTokens`.
 - A full run typically costs less than $0.01.
+- Cloudflare unified billing uses your Cloudflare account — no separate Anthropic bill.
 - The nightly CI workflow (`.github/workflows/live-tests.yml`) runs these once per day.
 
 ### CI integration
 
 A dedicated GitHub Actions workflow runs live tests nightly at 3 AM UTC and on manual
-dispatch. It requires the `ANTHROPIC_API_KEY` repository secret.
+dispatch. It requires provider credentials as repository secrets (either `ANTHROPIC_API_KEY`
+or `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_GATEWAY_ID` + `CLOUDFLARE_API_TOKEN`).
 
 ---
 

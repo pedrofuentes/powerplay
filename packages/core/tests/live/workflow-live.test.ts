@@ -3,17 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { AnthropicProvider } from "../../src/engine/providers/anthropic.js";
+import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider } from "./setup.js";
 import { Orchestrator } from "../../src/engine/orchestrator.js";
 import { TeamBuilder } from "../../src/team/builder.js";
 import { AgentRegistry } from "../../src/agents/registry.js";
 import { loadRoleTemplate, createAgentFromRole } from "../../src/agents/templates/loader.js";
 
-const LIVE = process.env.POWERPLAY_LIVE_TESTS === "true";
-const API_KEY = process.env.ANTHROPIC_API_KEY;
-const MODEL = "claude-haiku-3-5-20241022";
-
-describe.skipIf(!LIVE || !API_KEY)("Live E2E Workflow", () => {
+describe.skipIf(!LIVE || !HAS_PROVIDER)("Live E2E Workflow", () => {
   let tmpDir: string;
   let orchestrator: Orchestrator;
   let registry: AgentRegistry;
@@ -39,7 +35,7 @@ describe.skipIf(!LIVE || !API_KEY)("Live E2E Workflow", () => {
       .addMember(devAgent)
       .build();
 
-    const provider = new AnthropicProvider({ apiKey: API_KEY! });
+    const provider = createLiveProvider();
 
     orchestrator = new Orchestrator({
       team,
