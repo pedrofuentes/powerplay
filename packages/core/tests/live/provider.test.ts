@@ -1,15 +1,22 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider } from "./setup.js";
+import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider, verifyProviderConnectivity } from "./setup.js";
 import type { AIProvider } from "../../src/engine/providers/types.js";
 import { AnthropicProvider } from "../../src/engine/providers/anthropic.js";
 
-describe.skipIf(!LIVE || !HAS_PROVIDER)("Live Provider Tests", () => {
-  let provider: AIProvider;
+// Run connectivity check once before deciding to skip
+let provider: AIProvider | undefined;
+let connected = false;
 
-  beforeAll(() => {
-    console.log("Running live provider tests");
+if (LIVE && HAS_PROVIDER) {
+  try {
     provider = createLiveProvider();
-  });
+    connected = await verifyProviderConnectivity(provider);
+  } catch {
+    connected = false;
+  }
+}
+
+describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Provider Tests", () => {
 
   it("Anthropic basic chat", async () => {
     const result = await provider.chat({

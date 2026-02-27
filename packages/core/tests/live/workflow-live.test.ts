@@ -3,13 +3,24 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider } from "./setup.js";
+import { LIVE, HAS_PROVIDER, MODEL, createLiveProvider, verifyProviderConnectivity } from "./setup.js";
 import { Orchestrator } from "../../src/engine/orchestrator.js";
 import { TeamBuilder } from "../../src/team/builder.js";
 import { AgentRegistry } from "../../src/agents/registry.js";
 import { loadRoleTemplate, createAgentFromRole } from "../../src/agents/templates/loader.js";
 
-describe.skipIf(!LIVE || !HAS_PROVIDER)("Live E2E Workflow", () => {
+let connected = false;
+
+if (LIVE && HAS_PROVIDER) {
+  try {
+    const probe = createLiveProvider();
+    connected = await verifyProviderConnectivity(probe);
+  } catch {
+    connected = false;
+  }
+}
+
+describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live E2E Workflow", () => {
   let tmpDir: string;
   let orchestrator: Orchestrator;
   let registry: AgentRegistry;

@@ -19,7 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:live": "vitest run tests/live/",
+    "test:live": "cross-env POWERPLAY_LIVE_TESTS=true vitest run tests/live/",
     "clean": "rimraf dist"
   },
   "dependencies": {
