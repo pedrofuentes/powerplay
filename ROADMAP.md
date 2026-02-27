@@ -112,60 +112,87 @@
 
 ## Planned
 
-### Provider Expansion
-- [ ] Add remaining Cloudflare upstream providers (Cohere, HuggingFace, etc.)
-- [ ] Direct OpenAI provider (without Cloudflare gateway)
-- [ ] Ollama provider for local models
-- [ ] Provider health checks and fallback chains
+> Phases are ordered for logical implementation — each builds on the previous.
 
-### CLI Polish
-- [ ] `config set` subcommands for all new fields (cf-upstream, cf-upstream-api-key, etc.)
-- [x] `powerplay team export` / `powerplay team import` for team configurations
-- [ ] Rich terminal UI with Ink components (spinners, progress bars)
-- [ ] Agent output streaming in chat with markdown rendering
+### Phase 10: Three-Layer Learning System
+*Goal: Agents and teams get better over time, like real employees.*
 
-### Web Dashboard
+- [ ] **Agent-level learning** — each agent retains personal learnings across tasks ("I learned this codebase uses async/await")
+- [ ] **Project-level learning** — team knowledge about a specific codebase ("The auth module was refactored in task #47")
+- [ ] **Organization-level learning** — cross-project standards and patterns ("We always use conventional commits")
+- [ ] Scoped knowledge store: `scope: "agent" | "project" | "organization"` with `scopeId`
+- [ ] Knowledge compilation: when starting a task, merge relevant knowledge from all three layers into agent context
+- [ ] Post-task retrospective: agent writes brief learnings after each task, fed back to knowledge store
+- [ ] Manager learns which agents excel at what (informs future task assignment)
+
+### Phase 11: VP Directives & Quality Gates
+*Goal: The human has real leadership power, and output quality is enforced.*
+
+- [ ] **`powerplay directive`** command — VP sets standing instructions all agents receive ("We follow TDD", "All functions need docstrings")
+- [ ] Directives persist in project config and inject into all agent system prompts
+- [ ] **Automatic review routing** — completed tasks route to reviewer agent before marking done (uses existing `review` task state)
+- [ ] **Approval with feedback** — approve tasks with notes the agent should incorporate (not just approve/reject)
+- [ ] Partial approval — approve some planned tasks, send others back for replanning
+- [ ] Delegation — "Let the architect decide on this one" (route approval to another agent)
+
+### Phase 12: Agent Specialization & Growth
+*Goal: Agents develop unique strengths based on track record.*
+
+- [ ] Track agent performance per skill domain (success rate, revision count, reviewer feedback)
+- [ ] Agent skill specialization — agents get better at tasks they've succeeded at before
+- [ ] Manager uses performance data for smarter task assignment
+- [ ] Custom role creation from CLI/web (not just preset templates)
+- [ ] Agent profiles — view an agent's history, strengths, and learnings
+
+### Phase 13: Real-Time Web Dashboard
+*Goal: Watch your team work live — the "wow" moment.*
+
+- [ ] SSE/WebSocket endpoint streaming orchestrator events in real-time
+- [ ] Live task kanban board — cards move as agents work
+- [ ] Live agent activity feed — see what each agent is doing right now
+- [ ] Chat interface with streaming responses
 - [ ] Provider configuration page
 - [ ] Model selection UI
-- [ ] Real-time task execution monitoring (WebSocket/SSE)
-- [ ] Chat interface with streaming responses
 - [ ] Team creation wizard matching CLI init flow
 
-### Agent Capabilities
-- [x] Tool definitions per role (file read/write, shell via BuiltinToolExecutor)
-- [x] Agent-to-agent direct communication via `check_messages` tool
-- [x] Parallel task execution across multiple agents
-- [ ] Agent skill specialization based on project context
-- [ ] Custom role creation from CLI/web
+### Phase 14: Advanced Task System
+*Goal: Tasks behave like real project management.*
 
-### Task System
-- [x] Task dependencies and ordering (via `set_dependency` manager tool)
-- [ ] Sub-task decomposition
-- [ ] Task templates for common workflows
-- [x] Time tracking and cost estimation per task (token breakdown in execution summary)
-- [ ] Task history and audit log
+- [ ] Sub-task decomposition — agents break large tasks into smaller ones
+- [ ] Task templates for common workflows (e.g., "implement feature" = design → code → test → review)
+- [ ] Task history and audit log — full timeline of every state change, assignment, and result
+- [ ] Export to markdown reports (sprint summaries, task completion reports)
+- [ ] Multi-project portfolio view — "What are all my teams working on?"
 
-### Persistence & Data
+### Phase 15: CLI & UX Polish
+*Goal: Professional-grade developer experience.*
+
+- [ ] Rich terminal UI with Ink components (spinners, progress bars, live task tracker)
+- [ ] Agent output streaming in chat with markdown rendering
+- [ ] `config set` subcommands for all provider fields
+- [ ] `powerplay.yaml` per-project configuration (alternative to `.powerplay.json`)
+- [ ] Git safety patterns in command validator (block `push --force`, `reset --hard`)
+
+### Phase 16: Provider & Infrastructure
+*Goal: Run anywhere, with any model.*
+
+- [ ] Add remaining Cloudflare upstream providers (Cohere, HuggingFace, etc.)
+- [x] Direct OpenAI provider
+- [x] Ollama provider for local models
+- [ ] Provider health checks and fallback chains
 - [ ] SQLite backend option for better query performance
 - [ ] Team/task versioning and rollback
-- [ ] Export to markdown reports
-- [x] Usage analytics and token tracking per agent/task
-- [x] Data migration system for store versioning
 
-### Developer Experience
-- [x] Plugin system for custom providers and tools
-- [ ] Configuration file (powerplay.yaml) per project
-- [ ] Git integration (auto-commit agent outputs, PR creation)
-- [ ] VS Code extension
+### Phase 17: Developer Ecosystem
+*Goal: Powerplay becomes extensible and integratable.*
 
-### Resilience & Cost Control
-- [x] Retry/recovery on task failure with exponential backoff
-- [x] Hard budget stop (BudgetExceededError) before each API call
-- [x] Session resume for CLI (agents remember prior context)
-- [x] Agent output artifacts (structured files/code separate from conversation)
+- [ ] VS Code extension — manage teams, view tasks, chat with agents from the editor
+- [ ] Git integration as agent tool — agents use git via terminal access, safety patterns in command validator
+- [ ] Webhook/API for external integrations (Slack notifications, CI triggers)
+- [ ] Plugin marketplace — community-contributed roles, tools, and providers
 
-### Security Enhancements
-- [x] Project boundary detection (auto-detect project root via package.json, .git, Cargo.toml, etc.)
+### Security Enhancements (ongoing)
+- [x] Project boundary detection (auto-detect project root)
 - [ ] Suggest trusting entire project when running from subdirectory
 - [ ] Trust inheritance visualization in `security status`
 - [ ] Integrate protected file checks into file system validator
