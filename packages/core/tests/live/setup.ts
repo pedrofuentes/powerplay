@@ -3,13 +3,13 @@
  * available environment variables or stored credentials.
  *
  * Credential resolution order (for each key):
- *   1. Environment variable (ANTHROPIC_API_KEY, CLOUDFLARE_*, etc.)
+ *   1. Environment variable (ANTHROPIC_API_KEY, GITHUB_TOKEN, CLOUDFLARE_*, etc.)
  *   2. Stored config (~/.powerplay/config.json)
  *
- * Supports:
- *   - Anthropic direct  (ANTHROPIC_API_KEY or stored anthropic-key)
- *   - Cloudflare Gateway unified billing (CF account + gateway + token)
- *   - Cloudflare Gateway pass-through (CF account + gateway + Anthropic key)
+ * Provider priority:
+ *   1. Cloudflare Gateway (if CF account + gateway + Anthropic key available)
+ *   2. Anthropic direct (if API key available)
+ *   3. GitHub Models (if GitHub token available)
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import type { AIProvider } from "../../src/engine/providers/types.js";
 import { AnthropicProvider } from "../../src/engine/providers/anthropic.js";
 import { CloudflareGatewayProvider } from "../../src/engine/providers/cloudflare.js";
+import { GitHubModelsProvider } from "../../src/engine/providers/github-models.js";
 
 export const LIVE = process.env.POWERPLAY_LIVE_TESTS === "true";
 
@@ -42,6 +43,7 @@ function resolve(envVar: string, configKey?: string): string | undefined {
 }
 
 const ANTHROPIC_KEY = resolve("ANTHROPIC_API_KEY", "anthropicKey");
+const GITHUB_TOKEN = resolve("GITHUB_TOKEN", "githubToken");
 const CF_ACCOUNT = resolve("CLOUDFLARE_ACCOUNT_ID", "cloudflareAccountId");
 const CF_GATEWAY = resolve("CLOUDFLARE_GATEWAY_ID", "cloudflareGatewayId");
 const CF_TOKEN = resolve("CLOUDFLARE_API_TOKEN", "cloudflareApiToken");
@@ -50,17 +52,19 @@ const CF_UPSTREAM_KEY = stored.cfUpstreamApiKey;
 
 /** True when at least one provider can be constructed. */
 export const HAS_PROVIDER =
-  !!ANTHROPIC_KEY || (!!CF_ACCOUNT && !!CF_GATEWAY && (!!CF_TOKEN || !!CF_UPSTREAM_KEY));
+  !!ANTHROPIC_KEY ||
+  !!GITHUB_TOKEN ||
+  (!!CF_ACCOUNT && !!CF_GATEWAY && (!!ANTHROPIC_KEY || !!CF_UPSTREAM_KEY));
 
-/** Default cheap model — works on both Anthropic direct and Cloudflare gateway. */
-export const MODEL = "claude-haiku-3-5-20241022";
+/** Model ID — set dynamically based on provider. */
+export let MODEL = "claude-haiku-3-5-20241022";
 
-/** Create the appropriate provider from available env vars or stored config. */
+/** Create the appropriate provider from available credentials. */
 export function createLiveProvider(): AIProvider {
-  // Prefer Cloudflare if gateway is configured
-  if (CF_ACCOUNT && CF_GATEWAY && (CF_TOKEN || ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
-    const mode = CF_TOKEN ? "unified billing" : "pass-through";
-    console.log(`  🔌 Provider: Cloudflare Gateway (${mode}, upstream: ${CF_UPSTREAM})`);
+  // Cloudflare Gateway — only when upstream key is available (pass-through)
+  if (CF_ACCOUNT && CF_GATEWAY && (ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
+    console.log(`  🔌 Provider: Cloudflare Gateway (pass-through, upstream: ${CF_UPSTREAM})`);
+    MODEL = "claude-haiku-3-5-20241022";
     return new CloudflareGatewayProvider({
       accountId: CF_ACCOUNT,
       gatewayId: CF_GATEWAY,
@@ -71,15 +75,22 @@ export function createLiveProvider(): AIProvider {
     });
   }
 
-  // Fall back to direct Anthropic
+  // Direct Anthropic
   if (ANTHROPIC_KEY) {
     console.log("  🔌 Provider: Anthropic (direct)");
+    MODEL = "claude-haiku-3-5-20241022";
     return new AnthropicProvider({ apiKey: ANTHROPIC_KEY });
   }
 
+  // GitHub Models
+  if (GITHUB_TOKEN) {
+    console.log("  🔌 Provider: GitHub Models");
+    MODEL = "gpt-4o-mini";
+    return new GitHubModelsProvider({ token: GITHUB_TOKEN });
+  }
+
   throw new Error(
-    "No provider credentials found. Set ANTHROPIC_API_KEY or " +
-      "CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_GATEWAY_ID + CLOUDFLARE_API_TOKEN, " +
+    "No provider credentials found. Set ANTHROPIC_API_KEY, GITHUB_TOKEN, " +
       "or store them via: powerplay config set <key> <value>",
   );
 }
