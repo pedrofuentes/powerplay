@@ -65,16 +65,28 @@ powerplay/
 - Conventional commits: `feat(core):`, `fix(cli):`, `test(web):`, `docs:`, `chore:`.
 - Subjects must be **lowercase** (commitlint enforced). Scopes: `core`, `cli`, `web`, `ci`, `docs`, `deps`.
 - Commit atomically — one logical change per commit. Run `pnpm test` before every commit.
+- **Push to GitHub** after committing: `git push origin master`.
 
 ### Documentation
 
+**Every change must include documentation updates.** Do not consider work complete until docs are updated, committed, and pushed.
+
 | Change | Update |
 |--------|--------|
-| New CLI command | [README.md](README.md) command table |
+| New CLI command | [README.md](README.md) command table + [docs/cli-reference.md](docs/cli-reference.md) |
 | New feature | [README.md](README.md) relevant section |
 | Completed roadmap item | [ROADMAP.md](ROADMAP.md) |
-| Test count changed | [README.md](README.md) test coverage table |
+| Test count changed | [README.md](README.md) test coverage table + [TESTING.md](TESTING.md) + this file |
 | New role/preset | [README.md](README.md) roles/presets table + `templates/` |
+| New debug/test tooling | [TESTING.md](TESTING.md) + [CONTRIBUTING.md](CONTRIBUTING.md) + this file |
+| Changed package structure | Package-level `AGENTS.md` (`packages/*/AGENTS.md`) |
+
+**Completion checklist — every task must end with:**
+1. All tests pass (`pnpm test`)
+2. Lint passes (`pnpm lint`)
+3. Documentation updated in all relevant files
+4. Changes committed (`git add -A && git commit`)
+5. Pushed to GitHub (`git push origin master`)
 
 ## Domain Concepts
 
