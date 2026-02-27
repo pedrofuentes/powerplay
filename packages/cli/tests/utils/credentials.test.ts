@@ -88,9 +88,11 @@ describe("setCredential", () => {
   });
 
   it("returns false when setPassword throws", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockKeytar.setPassword.mockRejectedValueOnce(new Error("Permission denied"));
     const result = await setCredential("anthropic-key", "sk-test");
     expect(result).toBe(false);
+    spy.mockRestore();
   });
 });
 
@@ -111,9 +113,11 @@ describe("getCredential", () => {
   });
 
   it("returns null when getPassword throws", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockKeytar.getPassword.mockRejectedValueOnce(new Error("Access denied"));
     const result = await getCredential("anthropic-key");
     expect(result).toBeNull();
+    spy.mockRestore();
   });
 });
 
@@ -134,9 +138,11 @@ describe("deleteCredential", () => {
   });
 
   it("returns false when deletePassword throws", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockKeytar.deletePassword.mockRejectedValueOnce(new Error("Error"));
     const result = await deleteCredential("anthropic-key");
     expect(result).toBe(false);
+    spy.mockRestore();
   });
 });
 
@@ -171,9 +177,11 @@ describe("listCredentials", () => {
   });
 
   it("returns empty array when findCredentials throws", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockKeytar.findCredentials.mockRejectedValueOnce(new Error("Error"));
     const result = await listCredentials();
     expect(result).toEqual([]);
+    spy.mockRestore();
   });
 });
 
@@ -225,9 +233,11 @@ describe("getAllCredentials", () => {
   });
 
   it("returns empty object on error", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockKeytar.findCredentials.mockRejectedValueOnce(new Error("Error"));
     const result = await getAllCredentials();
     expect(result).toEqual({});
+    spy.mockRestore();
   });
 });
 
@@ -245,9 +255,11 @@ describe("migrateCredential", () => {
   });
 
   it("returns false when keychain storage fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockKeytar.setPassword.mockRejectedValueOnce(new Error("Failed"));
     const result = await migrateCredential("anthropic-key", "sk-test");
     expect(result).toBe(false);
+    spy.mockRestore();
   });
 });
 
