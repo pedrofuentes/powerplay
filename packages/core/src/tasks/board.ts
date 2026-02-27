@@ -235,6 +235,26 @@ export class TaskBoard {
     return updated;
   }
 
+  addDependency(taskId: string, dependsOnId: string): void {
+    const task = this.getTaskOrThrow(taskId);
+    // Verify the dependency task exists
+    this.getTaskOrThrow(dependsOnId);
+    if (!task.dependencies.includes(dependsOnId)) {
+      const updated = TaskSchema.parse({
+        ...task,
+        dependencies: [...task.dependencies, dependsOnId],
+        updatedAt: new Date(),
+      });
+      this.tasks.set(taskId, updated);
+      this.emit({
+        type: "updated",
+        taskId,
+        updates: { dependencies: updated.dependencies },
+        timestamp: new Date(),
+      });
+    }
+  }
+
   getBlockedTasks(): Task[] {
     return Array.from(this.tasks.values()).filter((task) => {
       if (task.dependencies.length === 0) return false;

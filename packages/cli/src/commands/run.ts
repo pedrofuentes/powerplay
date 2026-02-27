@@ -29,6 +29,7 @@ import {
   type OrchestratorEvent,
   SecurityManager,
   getDefaultSecurityPolicy,
+  detectProjectRoot,
 } from "@powerplay/core";
 
 // Session-level trust (cleared when CLI exits)
@@ -60,6 +61,14 @@ async function checkDirectoryTrust(dir: string = process.cwd()): Promise<boolean
   console.log();
   warn(`Directory not trusted: ${dir}`);
   info("Agents will have read/write access to files in this directory.");
+
+  // Suggest project root if different from cwd
+  const projectRoot = detectProjectRoot(dir);
+  if (projectRoot && projectRoot !== dir) {
+    console.log();
+    info(`Detected project root: ${projectRoot}. Trust this directory?`);
+  }
+
   console.log();
   
   const rl = createInterface({
@@ -235,6 +244,7 @@ export function createRunCommand(): Command {
           knowledgeStore,
           securityManager,
           workingDirectory,
+          tokenTracker,
         });
 
         if (taskId && opts.stream) {

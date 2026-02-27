@@ -511,7 +511,7 @@ describe("E2E Workflow Integration", () => {
         .mockResolvedValueOnce(makeTextResponse("Partial completion."));
 
       const summary = await orchestrator.execute();
-      expect(summary).toBe("Partial completion.");
+      expect(summary).toContain("Partial completion.");
 
       // Verify events
       expect(events.filter((e) => e.type === "task_completed")).toHaveLength(1);

@@ -69,6 +69,17 @@
 - Security warnings when credentials stored in plaintext
 - Graceful fallback when keychain unavailable
 
+### Phase 9: Orchestration & Resilience
+- Task dependencies in planning via `set_dependency` manager tool
+- Agent-to-agent communication via `check_messages` tool
+- Team export/import CLI commands (`powerplay team export`, `powerplay team import`) in JSON format
+- Project boundary detection — auto-detect project root via `package.json`, `.git`, `Cargo.toml`, etc.
+- Per-task cost estimation with token breakdown in execution summary
+- Hard budget stop (`BudgetExceededError`) before each API call when over budget
+- Retry with exponential backoff on transient API errors during task execution
+- Session resume — agents remember prior context across CLI invocations
+- Agent output artifacts — files/commands tracked as structured artifacts
+
 ### Infrastructure
 - Test coverage expanded from 653 to 1264 tests
 - Background job system with worker process
@@ -109,7 +120,7 @@
 
 ### CLI Polish
 - [ ] `config set` subcommands for all new fields (cf-upstream, cf-upstream-api-key, etc.)
-- [ ] `powerplay export` / `powerplay import` for team configurations
+- [x] `powerplay team export` / `powerplay team import` for team configurations
 - [ ] Rich terminal UI with Ink components (spinners, progress bars)
 - [ ] Agent output streaming in chat with markdown rendering
 
@@ -122,16 +133,16 @@
 
 ### Agent Capabilities
 - [x] Tool definitions per role (file read/write, shell via BuiltinToolExecutor)
-- [ ] Agent-to-agent direct communication (not just via manager)
+- [x] Agent-to-agent direct communication via `check_messages` tool
 - [x] Parallel task execution across multiple agents
 - [ ] Agent skill specialization based on project context
 - [ ] Custom role creation from CLI/web
 
 ### Task System
-- [x] Task dependencies and ordering
+- [x] Task dependencies and ordering (via `set_dependency` manager tool)
 - [ ] Sub-task decomposition
 - [ ] Task templates for common workflows
-- [ ] Time tracking and cost estimation per task
+- [x] Time tracking and cost estimation per task (token breakdown in execution summary)
 - [ ] Task history and audit log
 
 ### Persistence & Data
@@ -148,13 +159,13 @@
 - [ ] VS Code extension
 
 ### Resilience & Cost Control
-- [ ] Retry/recovery on task failure with exponential backoff
-- [ ] Hard budget stop (BudgetExceededError) before each API call
-- [ ] Session resume for CLI (agents remember prior context)
-- [ ] Agent output artifacts (structured files/code separate from conversation)
+- [x] Retry/recovery on task failure with exponential backoff
+- [x] Hard budget stop (BudgetExceededError) before each API call
+- [x] Session resume for CLI (agents remember prior context)
+- [x] Agent output artifacts (structured files/code separate from conversation)
 
 ### Security Enhancements
-- [ ] Project boundary detection (auto-detect project root via package.json, .git, Cargo.toml, etc.)
+- [x] Project boundary detection (auto-detect project root via package.json, .git, Cargo.toml, etc.)
 - [ ] Suggest trusting entire project when running from subdirectory
 - [ ] Trust inheritance visualization in `security status`
 - [ ] Integrate protected file checks into file system validator

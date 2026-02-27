@@ -170,6 +170,8 @@ powerplay status                    # 5. Monitor progress
 | `powerplay team show <name>` | Show team details |
 | `powerplay team use <name>` | Set active team |
 | `powerplay team delete <name>` | Delete a team |
+| `powerplay team export <name> [file]` | Export team configuration to JSON file |
+| `powerplay team import <file>` | Import team configuration from JSON file |
 | `powerplay plan "<objective>"` | Decompose objective into tasks |
 | `powerplay approve [taskId]` | Approve planned tasks |
 | `powerplay reject [taskId] -r <reason>` | Reject with feedback |

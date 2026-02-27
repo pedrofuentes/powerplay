@@ -151,6 +151,40 @@ export class ManagerAgent {
         },
       },
       {
+        name: "set_dependency",
+        description:
+          "Set a dependency between two tasks. The dependent task will only execute after its dependency is completed.",
+        input_schema: {
+          type: "object",
+          properties: {
+            taskId: {
+              type: "string",
+              description: "The task that depends on another",
+            },
+            dependsOn: {
+              type: "string",
+              description: "The task ID that must complete first",
+            },
+          },
+          required: ["taskId", "dependsOn"],
+        },
+      },
+      {
+        name: "check_messages",
+        description:
+          "Check for messages from other agents.",
+        input_schema: {
+          type: "object",
+          properties: {
+            agentId: {
+              type: "string",
+              description: "Your agent ID to check messages for",
+            },
+          },
+          required: ["agentId"],
+        },
+      },
+      {
         name: "mark_complete",
         description:
           "Mark a task as completed with a result summary.",
@@ -274,6 +308,28 @@ export class ManagerAgent {
           success: true,
           messageId: message.id,
           awaitingApproval: true,
+        });
+      }
+
+      case "set_dependency": {
+        const taskId = input.taskId as string;
+        const dependsOn = input.dependsOn as string;
+        this.context.taskBoard.addDependency(taskId, dependsOn);
+        return JSON.stringify({ success: true, taskId, dependsOn });
+      }
+
+      case "check_messages": {
+        const agentId = input.agentId as string;
+        const messages = this.context.messageBus.getMessagesFor(agentId);
+        return JSON.stringify({
+          success: true,
+          messages: messages.map((m) => ({
+            id: m.id,
+            from: m.from,
+            content: m.content,
+            type: m.type,
+            timestamp: m.timestamp,
+          })),
         });
       }
 

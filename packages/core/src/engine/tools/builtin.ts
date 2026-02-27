@@ -101,10 +101,17 @@ export interface ToolResult {
   error?: string;
 }
 
+export interface Artifact {
+  type: "file_created" | "file_modified" | "file_deleted" | "command_output";
+  path?: string;
+  content?: string;
+}
+
 export class BuiltinToolExecutor {
   private readonly workingDir: string;
   private readonly security?: SecurityManager;
   private readonly maxOutputSize: number;
+  private artifacts: Artifact[] = [];
 
   constructor(options: BuiltinToolExecutorOptions) {
     this.workingDir = resolve(options.workingDirectory);
@@ -118,6 +125,12 @@ export class BuiltinToolExecutor {
 
   isBuiltinTool(name: string): boolean {
     return BUILTIN_TOOL_DEFINITIONS.some((t) => t.name === name);
+  }
+
+  getAndClearArtifacts(): Artifact[] {
+    const result = this.artifacts;
+    this.artifacts = [];
+    return result;
   }
 
   async execute(
@@ -210,6 +223,7 @@ export class BuiltinToolExecutor {
       }
 
       writeFileSync(fullPath, content, "utf-8");
+      this.artifacts.push({ type: "file_created", path });
       return { success: true, output: `Written ${content.length} bytes to ${path}` };
     } catch (err) {
       return { success: false, output: "", error: String(err) };
@@ -238,6 +252,7 @@ export class BuiltinToolExecutor {
       }
 
       unlinkSync(fullPath);
+      this.artifacts.push({ type: "file_deleted", path });
       return { success: true, output: `Deleted ${path}` };
     } catch (err) {
       return { success: false, output: "", error: String(err) };
@@ -301,7 +316,9 @@ export class BuiltinToolExecutor {
         maxBuffer: this.maxOutputSize,
       });
 
-      return { success: true, output: output.trim() };
+      const trimmed = output.trim();
+      this.artifacts.push({ type: "command_output", content: trimmed });
+      return { success: true, output: trimmed };
     } catch (err: unknown) {
       const execErr = err as { status?: number; stdout?: string; stderr?: string };
       return {

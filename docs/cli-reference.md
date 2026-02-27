@@ -154,6 +154,28 @@ powerplay team use "My Team"
 powerplay team delete "My Team"
 ```
 
+### `team export <name> [file]`
+
+Export a team configuration to a JSON file for sharing or backup.
+
+```bash
+powerplay team export "My Team"                    # Export to my-team.json
+powerplay team export "My Team" team-backup.json   # Export to specific file
+```
+
+The exported JSON includes the full team configuration: agents, roles, and settings.
+
+### `team import <file>`
+
+Import a team configuration from a JSON file.
+
+```bash
+powerplay team import team-backup.json
+powerplay team import shared-team.json
+```
+
+Imports the team and makes it available for `team use`. If a team with the same name already exists, you'll be prompted to overwrite or rename.
+
 ---
 
 ## `powerplay plan`

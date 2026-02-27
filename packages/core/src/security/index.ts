@@ -59,3 +59,6 @@ export {
   createDevSecurityManager,
   createStrictSecurityManager,
 } from "./manager.js";
+
+// Project Boundary
+export { detectProjectRoot, getProjectMarkers } from "./project-boundary.js";
