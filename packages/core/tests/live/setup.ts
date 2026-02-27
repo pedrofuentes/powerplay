@@ -61,9 +61,10 @@ export let MODEL = "claude-haiku-3-5-20241022";
 
 /** Create the appropriate provider from available credentials. */
 export function createLiveProvider(): AIProvider {
-  // Cloudflare Gateway — only when upstream key is available (pass-through)
+  // Cloudflare Gateway with upstream API key (pass-through)
   if (CF_ACCOUNT && CF_GATEWAY && (ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
-    console.log(`  🔌 Provider: Cloudflare Gateway (pass-through, upstream: ${CF_UPSTREAM})`);
+    const mode = ANTHROPIC_KEY ? "pass-through" : "pass-through (upstream key)";
+    console.log(`  🔌 Provider: Cloudflare Gateway (${mode}, upstream: ${CF_UPSTREAM})`);
     MODEL = "claude-haiku-3-5-20241022";
     return new CloudflareGatewayProvider({
       accountId: CF_ACCOUNT,
@@ -72,6 +73,18 @@ export function createLiveProvider(): AIProvider {
       apiKey: ANTHROPIC_KEY,
       upstream: CF_UPSTREAM,
       upstreamApiKey: CF_UPSTREAM_KEY,
+    });
+  }
+
+  // Cloudflare Gateway unified billing (CF token only, no upstream key)
+  if (CF_ACCOUNT && CF_GATEWAY && CF_TOKEN) {
+    console.log(`  🔌 Provider: Cloudflare Gateway (unified billing, upstream: ${CF_UPSTREAM})`);
+    MODEL = "claude-haiku-3-5-20241022";
+    return new CloudflareGatewayProvider({
+      accountId: CF_ACCOUNT,
+      gatewayId: CF_GATEWAY,
+      cfApiToken: CF_TOKEN,
+      upstream: CF_UPSTREAM,
     });
   }
 
@@ -113,10 +126,74 @@ export async function verifyProviderConnectivity(provider: AIProvider): Promise<
     const message = err instanceof Error ? err.message : String(err);
     const status = (err as { status?: number }).status;
     if (status === 401 || status === 403 || message.includes("authentication")) {
-      console.warn(`  ⚠️  Provider auth failed: ${message.slice(0, 100)}`);
-      console.warn("  ⚠️  Skipping live provider tests. Check your API key or gateway config.");
       return false;
     }
     throw err;
   }
+}
+
+/**
+ * Create a provider and verify it works. Tries providers in priority order,
+ * falling back to the next one if auth fails.
+ * Returns { provider, connected } — connected is false only when ALL providers fail.
+ */
+export async function createVerifiedProvider(): Promise<{ provider: AIProvider; connected: boolean }> {
+  const candidates: Array<() => AIProvider> = [];
+
+  // Priority 1: Cloudflare with upstream key
+  if (CF_ACCOUNT && CF_GATEWAY && (ANTHROPIC_KEY || CF_UPSTREAM_KEY)) {
+    candidates.push(() => {
+      console.log(`  🔌 Trying: Cloudflare Gateway (pass-through, upstream: ${CF_UPSTREAM})`);
+      MODEL = "claude-haiku-3-5-20241022";
+      return new CloudflareGatewayProvider({
+        accountId: CF_ACCOUNT!, gatewayId: CF_GATEWAY!,
+        cfApiToken: CF_TOKEN, apiKey: ANTHROPIC_KEY,
+        upstream: CF_UPSTREAM, upstreamApiKey: CF_UPSTREAM_KEY,
+      });
+    });
+  }
+
+  // Priority 2: Cloudflare unified billing
+  if (CF_ACCOUNT && CF_GATEWAY && CF_TOKEN) {
+    candidates.push(() => {
+      console.log(`  🔌 Trying: Cloudflare Gateway (unified billing, upstream: ${CF_UPSTREAM})`);
+      MODEL = "claude-haiku-3-5-20241022";
+      return new CloudflareGatewayProvider({
+        accountId: CF_ACCOUNT!, gatewayId: CF_GATEWAY!,
+        cfApiToken: CF_TOKEN, upstream: CF_UPSTREAM,
+      });
+    });
+  }
+
+  // Priority 3: Direct Anthropic
+  if (ANTHROPIC_KEY) {
+    candidates.push(() => {
+      console.log("  🔌 Trying: Anthropic (direct)");
+      MODEL = "claude-haiku-3-5-20241022";
+      return new AnthropicProvider({ apiKey: ANTHROPIC_KEY! });
+    });
+  }
+
+  // Priority 4: GitHub Models
+  if (GITHUB_TOKEN) {
+    candidates.push(() => {
+      console.log("  🔌 Trying: GitHub Models");
+      MODEL = "gpt-4o-mini";
+      return new GitHubModelsProvider({ token: GITHUB_TOKEN! });
+    });
+  }
+
+  // Try each candidate in order
+  for (const create of candidates) {
+    const provider = create();
+    const ok = await verifyProviderConnectivity(provider);
+    if (ok) {
+      console.log("  ✅ Provider connected successfully");
+      return { provider, connected: true };
+    }
+    console.warn("  ⚠️  Auth failed, trying next provider...");
+  }
+
+  console.warn("  ⚠️  All providers failed. Skipping live provider tests.");
+  return { provider: candidates.length > 0 ? candidates[0]() : createLiveProvider(), connected: false };
 }
