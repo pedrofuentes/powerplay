@@ -22,7 +22,7 @@ powerplay/
 ## Prerequisites
 
 - Node.js >= 22.0.0
-- pnpm >= 9.0.0
+- pnpm >= 9.0.0 (used to install dependencies and build; not needed at runtime)
 - An API key for one of the supported providers (Anthropic, Cloudflare AI Gateway, GitHub Models, or a GitHub Copilot subscription)
 
 ## Installation
