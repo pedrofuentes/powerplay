@@ -18,13 +18,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typed error taxonomy (`PowerplayError`, `TaskNotFoundError`, `ProviderAuthError`, etc.)
 - Zod-based config schema validation for `powerplay.json`
 - Data migration system for JSON store versioning
-- Coverage reporting with thresholds (core: 70%, cli: 50%)
+- Coverage reporting with thresholds (core: 70%, cli: 50%, web: 40%)
 - Structured logging via `pino`
 - Token usage tracking and cost controls with budget limits
 - `--dry-run` flag for `powerplay run` to preview plans without AI calls
+- `--verbose` / `-v` global CLI flag for debug-level logging
 - API stability markers (`@public`, `@internal`, `@experimental`) in JSDoc
 - Plugin architecture interfaces for custom providers and tools
 - Security warnings for API key file permissions
+- Web error boundaries (`error.tsx`, `global-error.tsx`) for crash recovery
+- Tailwind CSS migration for web dashboard (replacing inline styles)
+- WCAG 2.1 AA accessibility improvements (color contrast, aria-labels, heading hierarchy)
+- `eslint-plugin-jsx-a11y` for web accessibility linting
+- VS Code debug configurations (`.vscode/launch.json`) for CLI, tests, and web
+- Shared test helpers: `makeAgent()`, `makeTask()`, `makeMockProvider()`, `mockConfig()`
+- Automated E2E smoke tests for CLI (spawn binary in isolated temp dir)
+- Live integration tests for providers, filesystem, and terminal (opt-in via `POWERPLAY_LIVE_TESTS`)
+- Nightly CI workflow for live tests (`.github/workflows/live-tests.yml`)
+- Atomic `AGENTS.md` documentation (root + package-level files)
+- `CLAUDE.md` and `.github/copilot-instructions.md` for cross-tool agent support
+- `powerplay update` command with channels (stable, beta, edge)
 
 ### Fixed
 
