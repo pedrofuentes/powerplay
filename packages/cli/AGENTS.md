@@ -52,3 +52,6 @@ src/
 - Mock `@powerplay/core` modules (Orchestrator, TeamStore, etc.)
 - Mock filesystem and process operations
 - Test both success and error paths for every command
+- `--verbose` / `-v` flag enables debug logging in tests and CLI commands
+- E2E smoke tests in `tests/e2e/cli-smoke.test.ts` (spawns real CLI binary)
+- Shared test helpers in `tests/helpers/`

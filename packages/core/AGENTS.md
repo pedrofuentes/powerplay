@@ -24,6 +24,7 @@ pnpm --filter @powerplay/core lint     # Lint source
 | Security | `src/security/` | Command validator, filesystem validator, audit logger, trust manager |
 | Errors | `src/errors.ts` | Typed error hierarchy (`PowerplayError` base + specific classes) |
 | Logger | `src/logger.ts` | Structured logging with configurable sinks |
+| Tools | `src/engine/tools/` | Built-in tool executor (`read_file`, `write_file`, `delete_file`, `list_directory`, `run_command`) |
 | Plugins | `src/plugins.ts` | Plugin registry for custom providers, tools, roles |
 
 ## Key Patterns
@@ -56,3 +57,7 @@ $env:POWERPLAY_LIVE_TESTS="true"; $env:ANTHROPIC_API_KEY="sk-ant-..."; pnpm --fi
 
 Tests use the cheapest available model (`claude-haiku-3-5`) with low `maxTokens` to minimize cost.
 A nightly CI workflow (`.github/workflows/live-tests.yml`) runs these automatically.
+
+- Verbose mode: `POWERPLAY_LIVE_VERBOSE=true pnpm test:live` for detailed agent interaction logs
+- Force a specific provider: `POWERPLAY_LIVE_PROVIDER=<provider>` (e.g., `anthropic`, `github-models`)
+- Agent-driven E2E tests in `tests/live/agent-tools-e2e.test.ts`

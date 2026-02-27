@@ -115,6 +115,7 @@ Commitlint is enforced via a Git hook — non-conforming commits will be rejecte
 - No real API calls in tests
 - Aim for meaningful coverage, not 100% line coverage
 - Shared test helpers are in `packages/core/tests/helpers/` and `packages/cli/tests/helpers/` — use `makeAgent()`, `makeTask()`, `makeMockProvider()`, etc. instead of writing inline mocks
+- `pnpm test:live` runs live integration tests against real AI providers (requires stored credentials). See [TESTING.md](TESTING.md).
 
 ### Debugging
 

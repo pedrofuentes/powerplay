@@ -420,6 +420,15 @@ powerplay run --dry-run
 - **Debug Core/CLI Tests** — run an entire test suite with debugger attached
 - **Debug Web (Next.js)** — debug the web dashboard server-side
 
+### Testing
+
+```bash
+pnpm test              # Unit tests (1264 tests, fully offline)
+pnpm test:live         # Live integration tests (requires provider credentials)
+```
+
+Live tests use your stored credentials and auto-detect the provider. Set `POWERPLAY_LIVE_VERBOSE=true` for detailed agent interaction logs. See [TESTING.md](TESTING.md) for full details.
+
 ### Dev Mode (Sandbox Isolation)
 
 When developing Powerplay itself, enable dev mode to isolate agent file operations to a `sandbox/` directory:
