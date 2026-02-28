@@ -1,0 +1,435 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+// ── Mock config ─────────────────────────────────────────────────────────────
+
+const mockConfigData: Record<string, unknown> = {};
+
+vi.mock("../../src/utils/config.js", () => ({
+  loadConfig: vi.fn(() => ({ ...mockConfigData })),
+  saveConfig: vi.fn((cfg: Record<string, unknown>) => {
+    Object.assign(mockConfigData, cfg);
+  }),
+  resolveProviderConfig: vi.fn(() => ({
+    type: "anthropic",
+    apiKey: "test-key",
+  })),
+  getTeamStore: vi.fn(() => mockTeamStore),
+  loadProjectConfig: vi.fn(() => ({ team: "existing-team" })),
+  saveProjectConfig: vi.fn(),
+  hasProjectConfig: vi.fn(() => false),
+  getProjectConfigPath: vi.fn(() => ".powerplay.json"),
+}));
+
+// ── Mock output ─────────────────────────────────────────────────────────────
+
+const captured: Record<string, string[]> = {
+  header: [],
+  success: [],
+  error: [],
+  info: [],
+  warn: [],
+  dim: [],
+};
+
+vi.mock("../../src/utils/output.js", () => ({
+  header: vi.fn((msg: string) => captured.header.push(msg)),
+  success: vi.fn((msg: string) => captured.success.push(msg)),
+  error: vi.fn((msg: string) => captured.error.push(msg)),
+  info: vi.fn((msg: string) => captured.info.push(msg)),
+  warn: vi.fn((msg: string) => captured.warn.push(msg)),
+  dim: vi.fn((msg: string) => captured.dim.push(msg)),
+  table: vi.fn(),
+}));
+
+// ── Mock @powerplay/core ────────────────────────────────────────────────────
+
+const mockDeviceFlow = {
+  userCode: "ABCD-1234",
+  verificationUri: "https://github.com/login/device",
+  pollForToken: vi.fn(async () => "test-access-token"),
+};
+
+vi.mock("@powerplay/core", () => ({
+  CopilotProvider: Object.assign(
+    vi.fn(() => ({
+      fetchAvailableModels: vi.fn(async () => [
+        { id: "gpt-4o", description: "GPT-4o" },
+      ]),
+    })),
+    {
+      startDeviceFlow: vi.fn(async () => mockDeviceFlow),
+      MODEL_CATALOG: [{ id: "gpt-4o", description: "GPT-4o" }],
+    },
+  ),
+}));
+
+// ── Mock readline ───────────────────────────────────────────────────────────
+
+let mockRlAnswers: string[] = [];
+let rlIdx = 0;
+const mockRl = {
+  question: vi.fn(async () => mockRlAnswers[rlIdx++] ?? ""),
+  close: vi.fn(),
+};
+
+vi.mock("node:readline/promises", () => ({
+  createInterface: vi.fn(() => mockRl),
+}));
+
+// ── Mock init submodules ────────────────────────────────────────────────────
+
+vi.mock("../../src/commands/init/provider.js", () => ({
+  setupProvider: vi.fn(async () => true),
+}));
+
+vi.mock("../../src/commands/init/model.js", () => ({
+  setupModel: vi.fn(async () => true),
+}));
+
+vi.mock("../../src/commands/init/team.js", () => ({
+  setupTeam: vi.fn(async () => "test-team"),
+}));
+
+// ── Imports after mocks ─────────────────────────────────────────────────────
+
+import { createInitCommand } from "../../src/commands/init/index.js";
+import { setupProvider } from "../../src/commands/init/provider.js";
+import { setupModel } from "../../src/commands/init/model.js";
+import { setupTeam } from "../../src/commands/init/team.js";
+import {
+  saveConfig,
+  resolveProviderConfig,
+  hasProjectConfig,
+  saveProjectConfig,
+  getTeamStore,
+} from "../../src/utils/config.js";
+
+// ── Mock team store ─────────────────────────────────────────────────────────
+
+const mockTeamStore = {
+  list: vi.fn(() => [{ name: "team-a" }, { name: "team-b" }]),
+  findByName: vi.fn(),
+  save: vi.fn(),
+};
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function clearCaptured(): void {
+  for (const key of Object.keys(captured)) {
+    captured[key] = [];
+  }
+}
+
+function clearMockConfig(): void {
+  for (const key of Object.keys(mockConfigData)) {
+    delete mockConfigData[key];
+  }
+}
+
+function setRlAnswers(answers: string[]): void {
+  mockRlAnswers = answers;
+  rlIdx = 0;
+}
+
+// ── Tests ───────────────────────────────────────────────────────────────────
+
+describe("init command (index.ts)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearCaptured();
+    clearMockConfig();
+    setRlAnswers([]);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    // Reset mocks that may have their implementation changed per-test
+    vi.mocked(resolveProviderConfig).mockReturnValue({
+      type: "anthropic",
+      apiKey: "test-key",
+    } as never);
+    vi.mocked(setupTeam).mockResolvedValue("test-team");
+    vi.mocked(hasProjectConfig).mockReturnValue(false);
+    mockTeamStore.list.mockReturnValue([
+      { name: "team-a" },
+      { name: "team-b" },
+    ]);
+  });
+
+  // ── Main init action ──────────────────────────────────────────────────
+
+  describe("init (main action)", () => {
+    it("skips provider setup when already configured and user declines", async () => {
+      setRlAnswers(["n"]); // decline reconfigure
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(setupProvider).not.toHaveBeenCalled();
+      expect(setupModel).not.toHaveBeenCalled();
+      expect(setupTeam).toHaveBeenCalled();
+    });
+
+    it("runs full setup when no provider configured", async () => {
+      vi.mocked(resolveProviderConfig).mockImplementation(() => {
+        throw new Error("no provider");
+      });
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(setupProvider).toHaveBeenCalled();
+      expect(setupModel).toHaveBeenCalled();
+      expect(setupTeam).toHaveBeenCalled();
+    });
+
+    it("reconfigures provider when user says yes", async () => {
+      setRlAnswers(["y"]); // reconfigure
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(setupProvider).toHaveBeenCalled();
+      expect(setupModel).toHaveBeenCalled();
+      expect(setupTeam).toHaveBeenCalled();
+    });
+
+    it("no Setup Complete when setupTeam returns undefined", async () => {
+      setRlAnswers(["n"]);
+      vi.mocked(setupTeam).mockResolvedValueOnce(undefined as never);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(
+        captured.header.some((m) => m.includes("Setup Complete")),
+      ).toBe(false);
+    });
+
+    it("shows Setup Complete when setupTeam returns team name", async () => {
+      setRlAnswers(["n"]);
+      vi.mocked(setupTeam).mockResolvedValueOnce("my-team");
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(
+        captured.header.some((m) => m.includes("Setup Complete")),
+      ).toBe(true);
+      expect(
+        captured.success.some((m) => m.includes("my-team")),
+      ).toBe(true);
+    });
+  });
+
+  // ── init model ────────────────────────────────────────────────────────
+
+  describe("init model", () => {
+    it("calls setupModel when provider configured and user does not change", async () => {
+      setRlAnswers(["n"]); // don't change provider
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["model"], { from: "user" });
+
+      expect(setupProvider).not.toHaveBeenCalled();
+      expect(setupModel).toHaveBeenCalled();
+    });
+
+    it("calls setupProvider then setupModel when user changes provider", async () => {
+      setRlAnswers(["y"]); // change provider
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["model"], { from: "user" });
+
+      expect(setupProvider).toHaveBeenCalled();
+      expect(setupModel).toHaveBeenCalled();
+    });
+
+    it("sets up provider first when none configured", async () => {
+      vi.mocked(resolveProviderConfig).mockImplementation(() => {
+        throw new Error("no provider");
+      });
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["model"], { from: "user" });
+
+      expect(
+        captured.warn.some((m) => m.includes("No provider configured")),
+      ).toBe(true);
+      expect(setupProvider).toHaveBeenCalled();
+      expect(setupModel).toHaveBeenCalled();
+    });
+  });
+
+  // ── init team ─────────────────────────────────────────────────────────
+
+  describe("init team", () => {
+    it("calls setupTeam when no default team", async () => {
+      // no defaultTeam in config
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["team"], { from: "user" });
+
+      expect(setupTeam).toHaveBeenCalled();
+    });
+
+    it("keeps current team when user says no", async () => {
+      mockConfigData.defaultTeam = "existing-team";
+      setRlAnswers(["n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["team"], { from: "user" });
+
+      expect(setupTeam).not.toHaveBeenCalled();
+      expect(captured.dim.some((m) => m.includes("Keeping current"))).toBe(
+        true,
+      );
+    });
+
+    it("calls setupTeam when user says yes to reconfigure", async () => {
+      mockConfigData.defaultTeam = "existing-team";
+      setRlAnswers(["y"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["team"], { from: "user" });
+
+      expect(setupTeam).toHaveBeenCalled();
+    });
+
+    it("shows next steps on successful team setup", async () => {
+      vi.mocked(setupTeam).mockResolvedValueOnce("new-team");
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["team"], { from: "user" });
+
+      expect(captured.success.some((m) => m.includes("new-team"))).toBe(true);
+      expect(captured.info.some((m) => m.includes("Next steps"))).toBe(true);
+    });
+  });
+
+  // ── init copilot ──────────────────────────────────────────────────────
+
+  describe("init copilot", () => {
+    it("completes auth flow and saves token", async () => {
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["copilot"], { from: "user" });
+
+      expect(mockDeviceFlow.pollForToken).toHaveBeenCalled();
+      expect(saveConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          copilotAccessToken: "test-access-token",
+          provider: "copilot",
+        }),
+      );
+      expect(
+        captured.success.some((m) => m.includes("authenticated")),
+      ).toBe(true);
+    });
+
+    it("shows error on auth failure", async () => {
+      mockDeviceFlow.pollForToken.mockRejectedValueOnce(
+        new Error("auth timeout"),
+      );
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["copilot"], { from: "user" });
+
+      expect(captured.error.some((m) => m.includes("auth timeout"))).toBe(
+        true,
+      );
+    });
+  });
+
+  // ── init project ──────────────────────────────────────────────────────
+
+  describe("init project", () => {
+    it("shows warning when no teams exist", async () => {
+      mockTeamStore.list.mockReturnValueOnce([]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(
+        captured.warn.some((m) => m.includes("No teams found")),
+      ).toBe(true);
+    });
+
+    it("saves project config when team is selected", async () => {
+      // answers: team selection "1", override provider "n", override model "n"
+      setRlAnswers(["1", "n", "n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-a" }),
+      );
+      expect(captured.success.some((m) => m.includes(".powerplay.json"))).toBe(
+        true,
+      );
+    });
+
+    it("keeps existing config when user declines overwrite", async () => {
+      vi.mocked(hasProjectConfig).mockReturnValueOnce(true);
+      setRlAnswers(["n"]); // decline overwrite
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).not.toHaveBeenCalled();
+      expect(
+        captured.dim.some((m) => m.includes("Keeping existing")),
+      ).toBe(true);
+    });
+
+    it("shows error on invalid team selection", async () => {
+      setRlAnswers(["99", "n", "n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(captured.error.some((m) => m.includes("Invalid"))).toBe(true);
+      expect(saveProjectConfig).not.toHaveBeenCalled();
+    });
+
+    it("overwrites existing config when user confirms", async () => {
+      vi.mocked(hasProjectConfig).mockReturnValueOnce(true);
+      // answers: overwrite "y", team selection "2", provider override "n", model override "n"
+      setRlAnswers(["y", "2", "n", "n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-b" }),
+      );
+    });
+
+    it("allows provider override in project config", async () => {
+      // answers: team "1", override provider "y", select provider "1" (anthropic), model override "n"
+      setRlAnswers(["1", "y", "1", "n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          team: "team-a",
+          provider: "anthropic",
+        }),
+      );
+    });
+
+    it("allows model override in project config", async () => {
+      // answers: team "1", provider override "n", model override "y", model id
+      setRlAnswers(["1", "n", "y", "claude-haiku"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          team: "team-a",
+          defaultModel: "claude-haiku",
+        }),
+      );
+    });
+  });
+});
