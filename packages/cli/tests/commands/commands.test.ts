@@ -170,6 +170,13 @@ vi.mock("@powerplay/core", () => ({
       logPermissionRequests: true,
     },
   })),
+  TokenTracker: vi.fn(() => ({})),
+  detectProjectRoot: vi.fn(() => null),
+}));
+
+vi.mock("node:fs", () => ({
+  existsSync: vi.fn(() => true),
+  mkdirSync: vi.fn(),
 }));
 
 // ── Import commands after mocks ─────────────────────────────────────────────
@@ -179,7 +186,7 @@ import { createPlanCommand } from "../../src/commands/plan.js";
 import { createApproveCommand, createRejectCommand } from "../../src/commands/approve.js";
 import { createStatusCommand } from "../../src/commands/status.js";
 import { createRunCommand } from "../../src/commands/run.js";
-import { loadConfig, loadEffectiveConfig, getTeamStore, resolveProviderConfig } from "../../src/utils/config.js";
+import { loadConfig, loadEffectiveConfig, getTeamStore, resolveProviderConfig, isDirectoryTrusted, trustDirectory } from "../../src/utils/config.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -591,6 +598,312 @@ describe("CLI commands", () => {
       await cmd.parseAsync(["node", "test"]);
 
       expect(captured.error.some((e) => e.includes("API key"))).toBe(true);
+    });
+  });
+
+  // ── run - dry run ───────────────────────────────────────────────────────
+
+  describe("run command - dry run", () => {
+    it("shows approved tasks in dry-run mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1" },
+        { id: "t-2", title: "Task Two", status: "pending" },
+      ]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run"]);
+
+      expect(captured.info.some((i) => i.includes("DRY RUN"))).toBe(true);
+      expect(captured.info.some((i) => i.includes("Approved tasks ready to execute: 1"))).toBe(true);
+      expect(captured.info.some((i) => i.includes("Task One"))).toBe(true);
+      expect(captured.warn.some((w) => w.includes("1 tasks still pending approval"))).toBe(true);
+      expect(captured.success.some((s) => s.includes("Dry run complete"))).toBe(true);
+      // Should NOT call orchestrator.execute in dry-run
+      expect(mockOrchestrator.execute).not.toHaveBeenCalled();
+    });
+
+    it("shows specific task in dry-run mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1", description: "Build the API" },
+      ]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run", "t-1"]);
+
+      expect(captured.info.some((i) => i.includes("Would execute"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("Assignee: dev-1"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("Description: Build the API"))).toBe(true);
+    });
+
+    it("shows error for unknown task in dry-run mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run", "unknown-id"]);
+
+      expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+    });
+
+    it("shows budget in dry-run mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        { id: "t-1", title: "Task One", status: "approved" },
+      ]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run", "--budget", "5000"]);
+
+      expect(captured.dim.some((d) => d.includes("Token budget:"))).toBe(true);
+      expect(captured.success.some((s) => s.includes("Dry run complete"))).toBe(true);
+    });
+
+    it("shows no pending warning when all tasks approved", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1" },
+        { id: "t-2", title: "Task Two", status: "approved", assignee: "dev-1" },
+      ]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run"]);
+
+      expect(captured.info.some((i) => i.includes("Approved tasks ready to execute: 2"))).toBe(true);
+      expect(captured.warn.some((w) => w.includes("pending approval"))).toBe(false);
+    });
+  });
+
+  // ── run - trust handling ──────────────────────────────────────────────
+
+  describe("run command - trust handling", () => {
+    it("calls trustDirectory with --trust-always when not yet trusted", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValueOnce(false);
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--trust-always"]);
+
+      expect(trustDirectory).toHaveBeenCalled();
+      expect(captured.success.some((s) => s.includes("Permanently trusted"))).toBe(true);
+    });
+
+    it("skips trustDirectory with --trust-always when already trusted", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--trust-always"]);
+
+      // isDirectoryTrusted returns true by default, so trustDirectory should not be called
+      expect(trustDirectory).not.toHaveBeenCalled();
+    });
+
+    it("proceeds with --trust flag", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--trust"]);
+
+      expect(mockOrchestrator.execute).toHaveBeenCalled();
+      expect(captured.success.some((s) => s.includes("complete"))).toBe(true);
+    });
+  });
+
+  // ── run - budget ──────────────────────────────────────────────────────
+
+  describe("run command - budget", () => {
+    it("creates token tracker when --budget is specified", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const { TokenTracker } = await import("@powerplay/core");
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--budget", "10000"]);
+
+      expect(TokenTracker).toHaveBeenCalledWith(10000);
+      expect(captured.dim.some((d) => d.includes("Token budget:"))).toBe(true);
+    });
+  });
+
+  // ── run - dev mode ────────────────────────────────────────────────────
+
+  describe("run command - dev mode", () => {
+    it("uses sandbox directory in dev mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+        devMode: true,
+        sandboxPath: "./test-sandbox",
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(captured.dim.some((d) => d.includes("Dev mode: file operations sandboxed"))).toBe(true);
+      expect(mockOrchestrator.execute).toHaveBeenCalled();
+    });
+
+    it("creates sandbox directory if it does not exist", async () => {
+      const { existsSync, mkdirSync } = await import("node:fs");
+      vi.mocked(existsSync).mockReturnValueOnce(false);
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+        devMode: true,
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(mkdirSync).toHaveBeenCalled();
+    });
+
+    it("skips trust check in dev mode", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+        devMode: true,
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      // Should proceed despite directory not being trusted (dev mode skips trust check)
+      expect(mockOrchestrator.execute).toHaveBeenCalled();
+    });
+  });
+
+  // ── run - project config source ───────────────────────────────────────
+
+  describe("run command - project config", () => {
+    it("shows project config message when teamSource is project", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "project" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(captured.dim.some((d) => d.includes(".powerplay.json"))).toBe(true);
+    });
+  });
+
+  // ── run - delegate ────────────────────────────────────────────────────
+
+  describe("run command - delegate", () => {
+    it("delegates to worker with --delegate flag", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      mockTeams["alpha"] = sampleTeam;
+
+      const { delegateToWorker } = await import("../../src/utils/jobs.js");
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--delegate"]);
+
+      expect(delegateToWorker).toHaveBeenCalledWith("run", { taskId: undefined, teamName: "alpha" });
+    });
+  });
+
+  // ── status - displayStatus details ────────────────────────────────────
+
+  describe("status command - displayStatus details", () => {
+    it("displays agent table with computed statuses", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.getAgentStatuses.mockReturnValue(
+        new Map([
+          ["manager-1", { status: "active", waitingOn: null, currentTask: null }],
+          ["dev-1", { status: "busy", waitingOn: null, currentTask: "Working on task-1" }],
+        ]),
+      );
+      mockTaskStoreInstance.list.mockReturnValue([]);
+
+      const { table } = await import("../../src/utils/output.js");
+      const cmd = createStatusCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(captured.header.some((h) => h.includes("Agents"))).toBe(true);
+      expect(table).toHaveBeenCalled();
+    });
+
+    it("displays task table with status counts", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
+        { id: "t2", title: "Write tests", status: "in_progress", assignee: "dev-1", priority: "medium" },
+        { id: "t3", title: "Deploy", status: "pending", priority: "low" },
+      ]);
+
+      const { table } = await import("../../src/utils/output.js");
+      const cmd = createStatusCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(captured.info.some((i) => i.includes("Total: 3"))).toBe(true);
+      expect(captured.info.some((i) => i.includes("Completed: 1"))).toBe(true);
+      expect(table).toHaveBeenCalled();
+    });
+
+    it("shows no tasks message when task list is empty", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([]);
+
+      const cmd = createStatusCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(captured.dim.some((d) => d.includes("No active tasks"))).toBe(true);
+    });
+
+    it("displays agent with waiting-on-agent status", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.getAgentStatuses.mockReturnValue(
+        new Map([
+          ["manager-1", { status: "active", waitingOn: null, currentTask: null }],
+          ["dev-1", { status: "waiting-on-agent", waitingOn: "manager-1", currentTask: null }],
+        ]),
+      );
+      mockTaskStoreInstance.list.mockReturnValue([]);
+
+      const { table } = await import("../../src/utils/output.js");
+      const cmd = createStatusCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      // Agent table should be rendered with waiting status
+      expect(table).toHaveBeenCalled();
+      expect(captured.header.some((h) => h.includes("Agents"))).toBe(true);
+    });
+
+    it("displays member count including manager", async () => {
+      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([]);
+
+      const cmd = createStatusCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      // sampleTeam has 1 member + 1 manager = 2 agents
+      expect(captured.info.some((i) => i.includes("Agents: 2"))).toBe(true);
     });
   });
 });
