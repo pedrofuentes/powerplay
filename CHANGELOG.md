@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typed error taxonomy (`PowerplayError`, `TaskNotFoundError`, `ProviderAuthError`, etc.)
 - Zod-based config schema validation for `powerplay.json`
 - Data migration system for JSON store versioning
-- Coverage reporting with thresholds (core: 70%, cli: 50%, web: 40%)
+- Coverage reporting with thresholds (core: 70%, cli: 80%, web: 40%)
+- CLI test coverage expanded from 306 to 621 tests (86% statement coverage)
 - Structured logging via `pino`
 - Token usage tracking and cost controls with budget limits
 - `--dry-run` flag for `powerplay run` to preview plans without AI calls
