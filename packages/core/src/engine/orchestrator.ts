@@ -116,6 +116,7 @@ export class Orchestrator {
   private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
   private executingTasks: Set<string> = new Set();
   private tokenTracker?: TokenTracker;
+  private correlationId: string = nanoid();
 
   // Cost safeguard limits (0 = unlimited)
   private maxManagerIterations: number;
@@ -291,6 +292,20 @@ export class Orchestrator {
     }
   }
 
+  // ── Correlation Logging ──────────────────────────────────────────────
+
+  get traceId(): string {
+    return this.correlationId;
+  }
+
+  private log(msg: string, ctx?: Record<string, unknown>): void {
+    logger.info(msg, { correlationId: this.correlationId, ...ctx });
+  }
+
+  private logDebug(msg: string, ctx?: Record<string, unknown>): void {
+    logger.debug(msg, { correlationId: this.correlationId, ...ctx });
+  }
+
   // ── Retry / Recovery ───────────────────────────────────────────────
 
   private async runTaskWithRetry(taskId: string, maxRetries = 3): Promise<AgentRunResult> {
@@ -330,6 +345,8 @@ export class Orchestrator {
           delayMs: delay,
           error: lastError.message,
         });
+
+        this.logDebug("Retrying task", { taskId, attempt: attempt + 1, maxRetries, delayMs: delay });
 
         await new Promise((r) => setTimeout(r, delay));
       }
@@ -647,6 +664,7 @@ export class Orchestrator {
   // ── Plan ──────────────────────────────────────────────────────────────
 
   async plan(objective: string): Promise<Task[]> {
+    this.log("Planning started", { objective });
     // Compress manager context if re-planning (prevents context accumulation)
     if (this.plannedTasks.length > 0) {
       await this.manager.prepareForReplan();
@@ -655,6 +673,7 @@ export class Orchestrator {
     this.plannedTasks = tasks;
     this.persistAllPlannedTasks();
     this.emit({ type: "plan_created", tasks });
+    this.log("Plan created", { taskCount: this.plannedTasks.length });
     return tasks;
   }
 
@@ -752,6 +771,7 @@ export class Orchestrator {
   // ── Execute ───────────────────────────────────────────────────────────
 
   async execute(): Promise<string> {
+    this.log("Execution started", { taskCount: this.plannedTasks.length });
     // Assign tasks via the manager
     const approvedTasks = this.taskBoard.listTasks({ status: "approved" });
     if (approvedTasks.length > 0) {
@@ -811,6 +831,7 @@ export class Orchestrator {
             this.setAgentStatus(task.assignee, "busy", task.id);
             this.emit({ type: "task_started", taskId: task.id });
 
+            const taskStartTime = Date.now();
             const result = await this.runTaskWithRetry(task.id);
 
             // Accumulate per-task token costs
@@ -820,6 +841,15 @@ export class Orchestrator {
               existing.outputTokens += result.usage.outputTokens;
               this.taskCosts.set(task.id, existing);
             }
+
+            const taskDurationMs = Date.now() - taskStartTime;
+            this.logDebug("Task completed", {
+              taskId: task.id,
+              assignee: task.assignee,
+              durationMs: taskDurationMs,
+              inputTokens: result.usage?.inputTokens,
+              outputTokens: result.usage?.outputTokens,
+            });
 
             // Complete the task, routing through review if a reviewer agent exists
             const reviewer = this.team.members.find(
@@ -911,6 +941,7 @@ export class Orchestrator {
       summary += `\n\nToken usage per task:\n${costLines.join("\n")}\n  Total: ${totalInput} input / ${totalOutput} output`;
     }
 
+    this.log("Execution completed", { completedTaskCount: completedTasks.length });
     this.emit({ type: "execution_complete", summary });
     return summary;
   }
