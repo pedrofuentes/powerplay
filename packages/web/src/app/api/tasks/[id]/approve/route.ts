@@ -1,14 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getTaskStore } from "@/lib/store";
+import { requireAuth } from "@/lib/auth";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(
-  _request: Request,
-  context: RouteContext,
-): Promise<NextResponse> {
+export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  const authError = requireAuth(request);
+  if (authError) return authError;
+
   const { id } = await context.params;
   const store = getTaskStore();
   const task = store.get(id);
@@ -19,7 +20,9 @@ export async function POST(
 
   if (task.status !== "planned") {
     return NextResponse.json(
-      { error: `Cannot approve task with status "${task.status}". Only "planned" tasks can be approved.` },
+      {
+        error: `Cannot approve task with status "${task.status}". Only "planned" tasks can be approved.`,
+      },
       { status: 400 },
     );
   }
