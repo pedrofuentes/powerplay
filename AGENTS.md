@@ -44,12 +44,71 @@ powerplay/
 
 ## Rules
 
-### Tests
+### Test-Driven Development (Mandatory)
 
-- Every change must pass `pnpm test`. Every new feature must include tests.
+Every change must follow this TDD workflow. No exceptions.
+
+**Project conventions:**
 - All tests use mocks — no real API calls. The suite runs fully offline.
 - Test files live in `packages/<pkg>/tests/` mirroring `src/`.
 - Use `vi.mock()` for modules, `vi.fn()` for functions.
+- Use test factories: `makeAgent()`, `makeTask()`, `makeTeam()`, `makeMember()` from `packages/core/tests/helpers/`.
+- Use provider mocks: `makeMockProvider()`, `mockAnthropicResponse()` from test helpers.
+
+#### Step 1: Analyze Before Anything
+- Before writing ANY code, list every behavior the change must exhibit
+- Define the contract for each function/module:
+  - Preconditions: what must be true of inputs
+  - Postconditions: what will be true of outputs
+  - Error conditions: what can go wrong and how it should be handled
+- Identify edge cases, boundary values, error paths, and failure modes
+- If any requirement is ambiguous, ask for clarification — do not assume
+
+#### Step 2: Write Tests FIRST
+- Write tests BEFORE any implementation code exists
+- Tests must be runnable and must FAIL before implementation (red phase)
+- Run `pnpm test` to confirm they fail for the right reasons
+
+Cover all of the following categories:
+- **Happy path**: expected inputs produce expected outputs
+- **Edge cases**: empty inputs, nulls, zero values, single-element collections, boundary values, max/min limits
+- **Error handling**: invalid inputs, malformed data, timeouts — throw typed errors from `core/src/errors.ts`
+- **State and side effects**: state transitions, concurrent access, resource cleanup
+- **Type boundaries**: wrong types, `undefined`, `NaN`, overflow, underflow
+- **Zod schemas**: invalid data against schemas, missing required fields, backward compatibility with persisted data
+
+**Critical — Write Adversarial Tests:**
+Write tests that CHALLENGE the implementation, not tests that CONFIRM it. For every function, ask: "How could this break?" — then write a test for each answer. Tests exist to find bugs, not to prove correctness. If every test passes on the first try, your tests are too weak.
+
+#### Step 3: Implement Minimally
+- Write the MINIMUM code to make all tests pass (green phase)
+- Do NOT add behavior that isn't covered by a test
+- If you need new behavior, go back to Step 2 and add a test first
+- Run `pnpm test` — every test must pass
+
+#### Step 4: Mandatory Self-Review
+After implementation, assume the code is broken and try to prove it:
+
+- Are there any input combinations not tested?
+- Are there error/exception paths without test coverage?
+- Are there assumptions in the code not validated by a test?
+- Could any `null`, `undefined`, or unexpected value reach unguarded code?
+- Are there race conditions or concurrency issues?
+- Does the code handle resource cleanup in all paths (including error paths)?
+- Are return types and API contracts fully tested?
+- Mentally mutate the code: if you changed an operator, deleted a line, or swapped a condition — would a test catch it? If not, there is a gap.
+
+If ANY of the above reveals a gap: write the missing test FIRST, confirm it fails, then fix the implementation.
+
+#### TDD Rules
+- When modifying existing code, run `pnpm test` FIRST to establish a passing baseline before making any changes.
+- NEVER write implementation and tests simultaneously
+- NEVER write implementation first and backfill tests
+- NEVER modify an existing test to make it pass. If an existing test fails after your change, your implementation is wrong — fix the code, not the test. The only exception is when a test is genuinely outdated or incorrect (document why in the commit message).
+- When refactoring (no new behavior), ALL existing tests must pass WITHOUT modification. If a test breaks, your refactoring changed behavior — fix the refactoring, not the test.
+- NEVER consider a task complete until this entire workflow is followed
+- If you realize mid-implementation you are missing a test, STOP, write the test, confirm it fails, then continue
+- Break large features into the smallest possible increments. For each: test → implement → run → verify. Do not move on until the current increment is fully tested and passing.
 
 ### Code Style
 
@@ -82,13 +141,32 @@ powerplay/
 | New role/preset | [README.md](README.md) roles/presets table + `templates/` |
 | New debug/test tooling | [TESTING.md](TESTING.md) + [CONTRIBUTING.md](CONTRIBUTING.md) + this file |
 | Changed package structure | Package-level `AGENTS.md` (`packages/*/AGENTS.md`) |
+| Security-sensitive change | [SECURITY-REVIEW.md](SECURITY-REVIEW.md) |
 
 **Completion checklist — every task must end with:**
-1. All tests pass (`pnpm test`)
-2. Lint passes (`pnpm lint`)
-3. Documentation updated in all relevant files
-4. Changes committed (`git add -A && git commit`)
-5. Pushed to GitHub (`git push origin master`)
+1. TDD workflow completed (Steps 1–4 above)
+2. `pnpm build` passes
+3. `pnpm test` passes (no skipped tests)
+4. `pnpm lint` passes
+5. `pnpm format:check` passes (or run `pnpm format` to fix)
+6. No `any` types introduced
+7. Exports added to `index.ts` for new public APIs
+8. Documentation updated in all relevant files
+9. Changes committed (`git add -A && git commit`)
+10. Pushed to GitHub (`git push origin master`)
+
+## Common Pitfalls
+
+1. **Cross-session state:** CLI creates a new `Orchestrator` per command. Use `TaskStore` for persistence across CLI calls.
+2. **Provider is optional for reads:** `Orchestrator` works without an API key for read-only operations (status, listing).
+3. **Zod on load:** Adding a required field to a schema? Add `.default()` or `.optional()` to avoid breaking persisted data.
+4. **Template backward compat:** Role/team YAML templates load at runtime. Schema changes need backward compatibility.
+5. **Cross-package imports:** `core` must never import from `cli` or `web`. After changes to core, verify no imports from `@powerplay/cli` or `@powerplay/web` were introduced. The build will catch this, but check proactively.
+
+## Domain Concepts
+
+- **Task lifecycle:** `pending → planned → approved → in_progress → review → completed` (`rejected` as side state)
+- **Agent statuses:** `idle`, `active`, `busy`, `waiting-on-user`, `waiting-on-agent`, `blocked`, `offline`
 
 ## Orchestrator Capabilities
 
@@ -102,11 +180,6 @@ powerplay/
 - **Output artifacts:** Files created/deleted and command outputs are tracked as structured artifacts on each task result.
 - **Project boundary detection:** The orchestrator auto-detects the project root (via `package.json`, `.git`, etc.) for security trust and file scoping.
 - **Cost safeguards:** All manager loops are bounded (`maxManagerIterations`), task creation is capped (`maxTasksPerPlan`), per-task tokens are limited (`maxTokensPerTask`), parallel execution is throttled (`maxConcurrentTasks`), agent messages are rate-limited (`maxMessagesPerAgentPerTask`), and disk usage is budgeted (`maxDiskUsageMB`). All limits support `0` = unlimited with a startup warning.
-
-## Domain Concepts
-
-- **Task lifecycle:** `pending → planned → approved → in_progress → review → completed` (`rejected` as side state)
-- **Agent statuses:** `idle`, `active`, `busy`, `waiting-on-user`, `waiting-on-agent`, `blocked`, `offline`
 
 ## Debugging
 
@@ -142,19 +215,3 @@ POWERPLAY_LIVE_TESTS=true pnpm test:live
 - `BuiltinToolExecutor` (`read_file`, `write_file`, `delete_file`, `list_directory`, `run_command`) in `engine/tools/`
 
 **E2E tests:** CLI smoke tests in `cli/tests/e2e/`, agent-driven tool tests in `core/tests/live/agent-tools-e2e.test.ts`.
-
-## Common Pitfalls
-
-1. **Cross-session state:** CLI creates a new `Orchestrator` per command. Use `TaskStore` for persistence across CLI calls.
-2. **Provider is optional for reads:** `Orchestrator` works without an API key for read-only operations (status, listing).
-3. **Zod on load:** Adding a required field to a schema? Add `.default()` or `.optional()` to avoid breaking persisted data.
-4. **Template backward compat:** Role/team YAML templates load at runtime. Schema changes need backward compatibility.
-
-## Checklist
-
-- [ ] `pnpm build` passes
-- [ ] `pnpm test` passes (no skipped tests)
-- [ ] New code has tests
-- [ ] No `any` types introduced
-- [ ] Exports added to `index.ts` for new public APIs
-- [ ] Documentation updated
