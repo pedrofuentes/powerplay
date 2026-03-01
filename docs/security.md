@@ -360,6 +360,7 @@ powerplay security audit --format json > audit.json
 4. **Keep denylist minimal but strong** - Focus on truly dangerous commands
 5. **Allowlist specific commands** - `git commit -m` not just `git`
 6. **Sandbox per-project** - Different projects may need different permissions
+7. **Secure the web dashboard** - Set `POWERPLAY_API_TOKEN` when the dashboard is network-accessible (see [Configuration > Web Dashboard Authentication](configuration.md#web-dashboard-authentication))
 
 ## Escape Hatches
 

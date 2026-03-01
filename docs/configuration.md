@@ -326,3 +326,30 @@ To disable:
 ```bash
 powerplay config set dev-mode false
 ```
+
+---
+
+## Web Dashboard Authentication
+
+The web dashboard API is unauthenticated by default for local development. To secure it (recommended when exposing the dashboard on a network), set the `POWERPLAY_API_TOKEN` environment variable:
+
+```bash
+# Set a secret token (use a strong random value)
+export POWERPLAY_API_TOKEN="my-secret-token-here"
+
+# Start the web dashboard
+pnpm --filter @powerplay/web dev
+```
+
+When `POWERPLAY_API_TOKEN` is set:
+
+- All API requests must include `Authorization: Bearer <token>` in the header
+- Requests without a valid token receive `401 Unauthorized` or `403 Forbidden`
+- This protects task approval/rejection, task creation, and agent chat endpoints
+
+When `POWERPLAY_API_TOKEN` is **not set** (default):
+
+- All API requests are allowed without authentication
+- Suitable for local-only development (`localhost:3000`)
+
+**When to enable:** Any time the dashboard is accessible beyond localhost — e.g., on a LAN, behind a reverse proxy, or in a shared environment.
