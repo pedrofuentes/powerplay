@@ -132,9 +132,7 @@ describe("models command", () => {
   it("uses provider name from resolved provider", () => {
     vi.mocked(createProvider).mockReturnValueOnce({
       name: "github-models",
-      models: [
-        { id: "gpt-4o", apiId: "gpt-4o", description: "OpenAI GPT-4o" },
-      ],
+      models: [{ id: "gpt-4o", apiId: "gpt-4o", description: "OpenAI GPT-4o" }],
     } as ReturnType<typeof createProvider>);
 
     const cmd = createModelsCommand();

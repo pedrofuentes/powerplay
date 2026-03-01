@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { MemoryManager, SUMMARY_MARKER } from "../../src/engine/memory.js";
 import type { ConversationMessage } from "../../src/engine/types.js";
-import type { AIProvider, ModelInfo, ProviderChatResult } from "../../src/engine/providers/types.js";
+import type {
+  AIProvider,
+  ModelInfo,
+  ProviderChatResult,
+} from "../../src/engine/providers/types.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -74,7 +78,7 @@ describe("MemoryManager", () => {
   describe("estimateHistoryTokens", () => {
     it("sums message tokens plus system prompt and overhead", () => {
       const history: ConversationMessage[] = [
-        { role: "user", content: "x".repeat(40) },     // 10 tokens + 4 overhead
+        { role: "user", content: "x".repeat(40) }, // 10 tokens + 4 overhead
         { role: "assistant", content: "x".repeat(80) }, // 20 tokens + 4 overhead
       ];
       const systemPrompt = "x".repeat(20); // 5 tokens
@@ -134,18 +138,18 @@ describe("MemoryManager", () => {
     it("returns false when under threshold", () => {
       const provider = makeMockProvider(200_000);
       const history = makeHistory(5); // very small
-      expect(
-        manager.shouldCompress(history, "system prompt", "claude-sonnet", provider),
-      ).toBe(false);
+      expect(manager.shouldCompress(history, "system prompt", "claude-sonnet", provider)).toBe(
+        false,
+      );
     });
 
     it("returns true when estimated tokens exceed threshold", () => {
       // Use a tiny context window to trigger compression easily
       const provider = makeMockProvider(100); // 100 tokens context
       const history = makeHistory(5); // ~5 * (28 + 4) = ~160 tokens
-      expect(
-        manager.shouldCompress(history, "system prompt", "claude-sonnet", provider),
-      ).toBe(true);
+      expect(manager.shouldCompress(history, "system prompt", "claude-sonnet", provider)).toBe(
+        true,
+      );
     });
 
     it("uses lastKnownInputTokens when higher than estimate (hybrid)", () => {
@@ -153,9 +157,7 @@ describe("MemoryManager", () => {
       const history = makeHistory(2); // small estimate
       // But report huge actual usage
       manager.updateActualUsage(900);
-      expect(
-        manager.shouldCompress(history, "sys", "claude-sonnet", provider),
-      ).toBe(true); // 900 > 1000 * 0.7 = 700
+      expect(manager.shouldCompress(history, "sys", "claude-sonnet", provider)).toBe(true); // 900 > 1000 * 0.7 = 700
     });
   });
 
@@ -167,13 +169,7 @@ describe("MemoryManager", () => {
       const history = makeHistory(20); // 20 messages
       const originalLength = history.length;
 
-      const result = await manager.compress(
-        history,
-        "system",
-        "claude-sonnet",
-        provider,
-        4096,
-      );
+      const result = await manager.compress(history, "system", "claude-sonnet", provider, 4096);
 
       expect(result.compressed).toBe(true);
       expect(result.summary).toBe("Key decisions were made.");
@@ -210,13 +206,7 @@ describe("MemoryManager", () => {
         ...makeHistory(20),
       ];
 
-      const result = await manager.compress(
-        history,
-        "system",
-        "claude-sonnet",
-        provider,
-        4096,
-      );
+      const result = await manager.compress(history, "system", "claude-sonnet", provider, 4096);
 
       expect(result.compressed).toBe(true);
       expect(result.summary).toBe("Updated merged summary.");
@@ -230,13 +220,7 @@ describe("MemoryManager", () => {
       const provider = makeMockProvider();
       const history = makeHistory(5); // less than keepRecentMessages + 1
 
-      const result = await manager.compress(
-        history,
-        "system",
-        "claude-sonnet",
-        provider,
-        4096,
-      );
+      const result = await manager.compress(history, "system", "claude-sonnet", provider, 4096);
 
       expect(result.compressed).toBe(false);
       expect(history).toHaveLength(5); // unchanged
@@ -321,9 +305,7 @@ describe("MemoryManager", () => {
       const provider = makeMockProvider(1_000);
       const history = makeHistory(5);
       // With 0.1 threshold: 1000 * 0.1 = 100. History ~160 tokens > 100.
-      expect(
-        custom.shouldCompress(history, "sys", "claude-sonnet", provider),
-      ).toBe(true);
+      expect(custom.shouldCompress(history, "sys", "claude-sonnet", provider)).toBe(true);
     });
   });
 

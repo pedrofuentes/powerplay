@@ -241,9 +241,7 @@ describe("TeamManager", () => {
     });
 
     it("throws when disbanding a non-existent team", () => {
-      expect(() => manager.disbandTeam("nonexistent")).toThrow(
-        'Team "nonexistent" not found',
-      );
+      expect(() => manager.disbandTeam("nonexistent")).toThrow('Team "nonexistent" not found');
     });
   });
 
@@ -271,9 +269,7 @@ describe("TeamManager", () => {
     });
 
     it("removeMember throws for missing team", () => {
-      expect(() => manager.removeMember("missing", "a-1")).toThrow(
-        'Team "missing" not found',
-      );
+      expect(() => manager.removeMember("missing", "a-1")).toThrow('Team "missing" not found');
     });
 
     it("setMemberStatus throws for missing team", () => {
@@ -317,11 +313,12 @@ describe("TeamManager", () => {
       manager.createTeam(makeTeamInput({ name: "Team C" }));
 
       expect(manager.size).toBe(3);
-      expect(manager.listTeams().map((t) => t.name).sort()).toEqual([
-        "Team A",
-        "Team B",
-        "Team C",
-      ]);
+      expect(
+        manager
+          .listTeams()
+          .map((t) => t.name)
+          .sort(),
+      ).toEqual(["Team A", "Team B", "Team C"]);
     });
 
     it("preserves team id and createdAt across updates", () => {

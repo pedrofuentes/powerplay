@@ -80,9 +80,7 @@ describe("Error taxonomy", () => {
 
     it("works with teamId", () => {
       const err = new MemberNotFoundError("agent-1", "team-1");
-      expect(err.message).toBe(
-        'Member with agent id "agent-1" not found in team "team-1"',
-      );
+      expect(err.message).toBe('Member with agent id "agent-1" not found in team "team-1"');
       expect(err.teamId).toBe("team-1");
     });
   });
@@ -107,9 +105,7 @@ describe("Error taxonomy", () => {
       expect(err.code).toBe(ErrorCode.INVALID_TRANSITION);
       expect(err.from).toBe("pending");
       expect(err.to).toBe("completed");
-      expect(err.message).toContain(
-        'Invalid transition from "pending" to "completed"',
-      );
+      expect(err.message).toContain('Invalid transition from "pending" to "completed"');
       expect(err.suggestions).toBeDefined();
       expect(err.suggestions.length).toBeGreaterThan(0);
     });
@@ -118,9 +114,7 @@ describe("Error taxonomy", () => {
   describe("ProviderAuthError", () => {
     it("uses default message", () => {
       const err = new ProviderAuthError("anthropic");
-      expect(err.message).toContain(
-        'Authentication failed for provider "anthropic"',
-      );
+      expect(err.message).toContain('Authentication failed for provider "anthropic"');
       expect(err.provider).toBe("anthropic");
       expect(err.suggestions).toBeDefined();
       expect(err.suggestions.length).toBeGreaterThan(0);
@@ -202,9 +196,7 @@ describe("Error taxonomy", () => {
 
     it("works without detail", () => {
       const err = new MigrationError(3, 4);
-      expect(err.message).toBe(
-        "Failed to migrate data from version 3 to 4",
-      );
+      expect(err.message).toBe("Failed to migrate data from version 3 to 4");
     });
   });
 });

@@ -11,18 +11,14 @@ const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeMessage(
-  overrides: Partial<ConversationMessage> = {},
-): ConversationMessage {
+function makeMessage(overrides: Partial<ConversationMessage> = {}): ConversationMessage {
   return {
     role: overrides.role ?? "user",
     content: overrides.content ?? "Hello",
   };
 }
 
-function makeSession(
-  overrides: Partial<PersistedSession> = {},
-): PersistedSession {
+function makeSession(overrides: Partial<PersistedSession> = {}): PersistedSession {
   return {
     id: overrides.id ?? "session-1",
     agentId: overrides.agentId ?? "agent-1",

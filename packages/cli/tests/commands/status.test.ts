@@ -86,10 +86,18 @@ const sampleTeam = {
   id: "team-1",
   name: "alpha",
   description: "Alpha team",
-  manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+  manager: {
+    id: "m-1",
+    name: "Manager",
+    role: { id: "mgr", title: "Manager", domain: "leadership" },
+  },
   members: [
     {
-      agent: { id: "dev-1", name: "Developer", role: { id: "dev", title: "Developer", domain: "code" } },
+      agent: {
+        id: "dev-1",
+        name: "Developer",
+        role: { id: "dev", title: "Developer", domain: "code" },
+      },
       status: "idle",
     },
   ],
@@ -150,7 +158,13 @@ describe("status command", () => {
     mockTeams["alpha"] = sampleTeam;
     mockTaskStoreInstance.list.mockReturnValue([
       { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
-      { id: "t2", title: "Write tests", status: "in_progress", assignee: "dev-1", priority: "medium" },
+      {
+        id: "t2",
+        title: "Write tests",
+        status: "in_progress",
+        assignee: "dev-1",
+        priority: "medium",
+      },
     ]);
 
     const cmd = createStatusCommand();

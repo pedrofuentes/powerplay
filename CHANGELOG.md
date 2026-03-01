@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Replace `execSync` with `spawnSync` for safer command execution in builtin tools
+- Add Zod input validation to all builtin tool handlers (replaces unsafe type casts)
+- Add token-based API authentication to all web API routes (`POWERPLAY_API_TOKEN`)
+- Add Zod request body validation to web API POST endpoints
+- Add TOCTOU-safe file path validation improvements
+
+### Reliability
+
+- Add jitter to exponential backoff retry logic (prevents thundering herd)
+- Atomic task execution state transitions (prevents double execution)
+- Message bus now caps messages at 10,000 (prevents unbounded memory growth)
+- Message bus listener errors now logged instead of silently swallowed
+- Extract CircuitBreaker into standalone reusable class
+- Add graceful shutdown handlers (SIGINT/SIGTERM) to CLI
+- Add async I/O methods to JsonStore (`saveAsync`, `getAsync`, `listAsync`)
+
+### Performance
+
+- Add in-memory cache to JsonStore persistence layer (eliminates N+1 reads)
+- Add query result caching to KnowledgeStore (30-second TTL)
+
+### Observability
+
+- Migrate all `console.warn`/`console.error` in core to structured Logger
+- Add correlation IDs (traceId) to Orchestrator for operation tracing
+- Add per-task timing metrics (duration, token usage) logged at DEBUG level
+- Log message bus listener errors with channel context
+
+### Code Quality
+
+- Extract shared provider error handling into `error-utils.ts` (~200 LOC deduplication)
+- Replace generic `Error` throws with typed errors (ValidationError, WorkerError)
+- Add JSDoc documentation to top 20 exported functions/classes
+- Update API reference with TokenTracker, BuiltinToolExecutor, SecurityManager docs
+
+### Testing
+
+- Web package: 18 → 89 tests (component tests, auth tests, integration tests)
+- Core package: 1010 → 1077 tests (circuit breaker, error utils, store integration)
+- CLI package: 621 → 625 tests (worker error messages)
+- Total: 1649 → 1791 tests
+- Add cross-package integration tests with real store behavior
+- Add integration-style web tests with in-memory backed stores
+
 ### Added
 
 - Task dependencies in planning via `set_dependency` manager tool

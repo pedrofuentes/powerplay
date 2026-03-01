@@ -46,6 +46,7 @@ powerplay config set anthropic-key sk-ant-...
 Default model: `claude-sonnet-4-20250514`
 
 Available models:
+
 - `claude-sonnet-4-20250514` — Best balance of speed and capability
 - `claude-opus-4-20250514` — Most capable
 - `claude-haiku-3-20250307` — Fastest
@@ -64,25 +65,27 @@ powerplay config set cloudflare-gateway-id <your-gateway-id>
 
 Cloudflare AI Gateway can route to any of these upstream providers:
 
-| Upstream | Models | Auth |
-|----------|--------|------|
-| Anthropic | Claude family | API key or Cloudflare billing |
-| OpenAI | GPT-4, GPT-3.5 | API key or Cloudflare billing |
-| Groq | Llama, Mixtral | API key or Cloudflare billing |
-| Mistral | Mistral family | API key or Cloudflare billing |
-| DeepSeek | DeepSeek family | API key or Cloudflare billing |
-| xAI (Grok) | Grok family | API key or Cloudflare billing |
-| Google AI Studio | Gemini family | API key or Cloudflare billing |
+| Upstream         | Models          | Auth                          |
+| ---------------- | --------------- | ----------------------------- |
+| Anthropic        | Claude family   | API key or Cloudflare billing |
+| OpenAI           | GPT-4, GPT-3.5  | API key or Cloudflare billing |
+| Groq             | Llama, Mixtral  | API key or Cloudflare billing |
+| Mistral          | Mistral family  | API key or Cloudflare billing |
+| DeepSeek         | DeepSeek family | API key or Cloudflare billing |
+| xAI (Grok)       | Grok family     | API key or Cloudflare billing |
+| Google AI Studio | Gemini family   | API key or Cloudflare billing |
 
 #### Authentication Methods
 
 **Pass-through API key** (use the upstream provider's key):
+
 ```bash
 powerplay config set cf-upstream anthropic
 powerplay config set cf-upstream-api-key sk-ant-...
 ```
 
 **Cloudflare unified billing** (pay through Cloudflare):
+
 ```bash
 powerplay config set cf-upstream openai
 powerplay config set cf-api-token cf-...
@@ -106,6 +109,7 @@ powerplay init copilot
 ```
 
 This starts a device code authentication flow:
+
 1. Opens a URL to authorize Powerplay
 2. You enter the displayed code on GitHub
 3. Once authorized, fetches your available models
@@ -208,13 +212,13 @@ When you run `powerplay plan` or `powerplay run`, the CLI automatically detects 
 
 ### Available Project Config Fields
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `team` | string (required) | Team name to use for this project |
-| `provider` | string | Override global provider |
-| `defaultModel` | string | Override global model |
-| `sandboxPath` | string | Custom sandbox directory |
-| `devMode` | boolean | Enable dev mode for this project |
+| Field          | Type              | Description                       |
+| -------------- | ----------------- | --------------------------------- |
+| `team`         | string (required) | Team name to use for this project |
+| `provider`     | string            | Override global provider          |
+| `defaultModel` | string            | Override global model             |
+| `sandboxPath`  | string            | Custom sandbox directory          |
+| `devMode`      | boolean           | Enable dev mode for this project  |
 
 ---
 
@@ -224,11 +228,11 @@ API keys and tokens can be stored securely in the system keychain instead of pla
 
 ### Supported Keystores
 
-| Platform | Keystore |
-|----------|----------|
-| Windows | Credential Manager |
-| macOS | Keychain |
-| Linux | Secret Service (libsecret) |
+| Platform | Keystore                   |
+| -------- | -------------------------- |
+| Windows  | Credential Manager         |
+| macOS    | Keychain                   |
+| Linux    | Secret Service (libsecret) |
 
 ### Migration
 
@@ -269,10 +273,10 @@ Before agents can operate in a directory, it must be explicitly trusted. This pr
 
 ### Trust Modes
 
-| Mode | Access |
-|------|--------|
-| `full` (default) | Read, write, and delete |
-| `read-only` | Read only, no modifications |
+| Mode             | Access                      |
+| ---------------- | --------------------------- |
+| `full` (default) | Read, write, and delete     |
+| `read-only`      | Read only, no modifications |
 
 ### Automatic Trust
 

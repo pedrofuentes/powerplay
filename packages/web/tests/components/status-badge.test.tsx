@@ -96,7 +96,15 @@ describe("getStatusBadgeInfo", () => {
 
 describe("class map completeness", () => {
   it("taskStatusClasses covers all task lifecycle states", () => {
-    const expected = ["pending", "planned", "approved", "in_progress", "review", "completed", "rejected"];
+    const expected = [
+      "pending",
+      "planned",
+      "approved",
+      "in_progress",
+      "review",
+      "completed",
+      "rejected",
+    ];
     for (const status of expected) {
       expect(taskStatusClasses[status]).toBeDefined();
     }

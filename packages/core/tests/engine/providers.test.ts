@@ -58,12 +58,20 @@ vi.mock("openai", () => {
 
 // Must import after vi.mock
 import { AnthropicProvider } from "../../src/engine/providers/anthropic.js";
-import { CloudflareGatewayProvider, CF_UPSTREAM_PROVIDERS } from "../../src/engine/providers/cloudflare.js";
+import {
+  CloudflareGatewayProvider,
+  CF_UPSTREAM_PROVIDERS,
+} from "../../src/engine/providers/cloudflare.js";
 import { GitHubModelsProvider } from "../../src/engine/providers/github-models.js";
 import { OpenAICompatibleProvider } from "../../src/engine/providers/openai-compatible.js";
 import { createProvider } from "../../src/engine/providers/factory.js";
 import type { ProviderConfig } from "../../src/engine/providers/types.js";
-import { ProviderError, ProviderAuthError, ProviderRateLimitError, ModelTokenLimitError } from "../../src/errors.js";
+import {
+  ProviderError,
+  ProviderAuthError,
+  ProviderRateLimitError,
+  ModelTokenLimitError,
+} from "../../src/errors.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -167,9 +175,7 @@ describe("AnthropicProvider", () => {
     });
 
     it("returns tool calls when present", async () => {
-      mockCreate.mockResolvedValue(
-        makeToolUseResponse("read_file", { path: "/src/index.ts" }),
-      );
+      mockCreate.mockResolvedValue(makeToolUseResponse("read_file", { path: "/src/index.ts" }));
 
       const provider = new AnthropicProvider({ apiKey: "sk-test" });
       const result = await provider.chat({
@@ -238,12 +244,14 @@ describe("AnthropicProvider", () => {
       mockCreate.mockRejectedValue(err);
 
       const provider = new AnthropicProvider({ apiKey: "sk-test" });
-      await expect(provider.chat({
-        model: "claude-sonnet-4-6",
-        maxTokens: 1024,
-        system: "test",
-        messages: [{ role: "user", content: "hi" }],
-      })).rejects.toThrow(ProviderRateLimitError);
+      await expect(
+        provider.chat({
+          model: "claude-sonnet-4-6",
+          maxTokens: 1024,
+          system: "test",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      ).rejects.toThrow(ProviderRateLimitError);
     });
 
     it("wraps 413 errors as ModelTokenLimitError", async () => {
@@ -251,12 +259,14 @@ describe("AnthropicProvider", () => {
       mockCreate.mockRejectedValue(err);
 
       const provider = new AnthropicProvider({ apiKey: "sk-test" });
-      await expect(provider.chat({
-        model: "claude-sonnet-4-6",
-        maxTokens: 1024,
-        system: "test",
-        messages: [{ role: "user", content: "hi" }],
-      })).rejects.toThrow(ModelTokenLimitError);
+      await expect(
+        provider.chat({
+          model: "claude-sonnet-4-6",
+          maxTokens: 1024,
+          system: "test",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      ).rejects.toThrow(ModelTokenLimitError);
     });
 
     it("wraps 401 errors as ProviderAuthError", async () => {
@@ -264,12 +274,14 @@ describe("AnthropicProvider", () => {
       mockCreate.mockRejectedValue(err);
 
       const provider = new AnthropicProvider({ apiKey: "sk-test" });
-      await expect(provider.chat({
-        model: "claude-sonnet-4-6",
-        maxTokens: 1024,
-        system: "test",
-        messages: [{ role: "user", content: "hi" }],
-      })).rejects.toThrow(ProviderAuthError);
+      await expect(
+        provider.chat({
+          model: "claude-sonnet-4-6",
+          maxTokens: 1024,
+          system: "test",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      ).rejects.toThrow(ProviderAuthError);
     });
 
     it("wraps unknown errors as ProviderError", async () => {
@@ -277,12 +289,14 @@ describe("AnthropicProvider", () => {
       mockCreate.mockRejectedValue(err);
 
       const provider = new AnthropicProvider({ apiKey: "sk-test" });
-      await expect(provider.chat({
-        model: "claude-sonnet-4-6",
-        maxTokens: 1024,
-        system: "test",
-        messages: [{ role: "user", content: "hi" }],
-      })).rejects.toThrow(ProviderError);
+      await expect(
+        provider.chat({
+          model: "claude-sonnet-4-6",
+          maxTokens: 1024,
+          system: "test",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+      ).rejects.toThrow(ProviderError);
     });
   });
 
@@ -415,7 +429,7 @@ describe("CloudflareGatewayProvider", () => {
     expect(constructorCalls).toHaveLength(1);
     expect(constructorCalls[0].defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer my-cf-token",
-      "Authorization": "Bearer my-cf-token",
+      Authorization: "Bearer my-cf-token",
     });
   });
 
@@ -435,7 +449,7 @@ describe("CloudflareGatewayProvider", () => {
     expect(replacementCall.apiKey).toBe("cf-unified-billing");
     expect(replacementCall.defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer cf-unified-token",
-      "Authorization": "Bearer cf-unified-token",
+      Authorization: "Bearer cf-unified-token",
     });
   });
 
@@ -591,7 +605,7 @@ describe("createProvider (factory)", () => {
     expect(constructorCalls).toHaveLength(1);
     expect(constructorCalls[0].defaultHeaders).toEqual({
       "cf-aig-authorization": "Bearer cf-token-xyz",
-      "Authorization": "Bearer cf-token-xyz",
+      Authorization: "Bearer cf-token-xyz",
     });
   });
 
@@ -610,9 +624,9 @@ describe("createProvider (factory)", () => {
   });
 
   it("throws for unknown provider type", () => {
-    expect(() =>
-      createProvider({ type: "nonexistent" } as unknown as ProviderConfig),
-    ).toThrow("Unknown provider type");
+    expect(() => createProvider({ type: "nonexistent" } as unknown as ProviderConfig)).toThrow(
+      "Unknown provider type",
+    );
   });
 
   it("creates GitHubModelsProvider for 'github-models' type", () => {

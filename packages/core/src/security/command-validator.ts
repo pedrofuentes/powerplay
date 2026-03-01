@@ -62,10 +62,7 @@ export class CommandValidator {
     }
 
     // Check permanently approved
-    const permanentMatch = this.matchesPattern(
-      normalizedCommand,
-      this.policy.permanentlyApproved,
-    );
+    const permanentMatch = this.matchesPattern(normalizedCommand, this.policy.permanentlyApproved);
     if (permanentMatch) {
       return {
         allowed: true,
@@ -76,10 +73,7 @@ export class CommandValidator {
     }
 
     // Check if approval is required
-    const approvalMatch = this.matchesPattern(
-      normalizedCommand,
-      this.policy.requireApproval,
-    );
+    const approvalMatch = this.matchesPattern(normalizedCommand, this.policy.requireApproval);
     if (approvalMatch) {
       return {
         allowed: false,
@@ -275,9 +269,7 @@ export class CommandValidator {
   /**
    * Determine severity based on the matched rule.
    */
-  private getSeverity(
-    rule: string,
-  ): "low" | "medium" | "high" | "critical" {
+  private getSeverity(rule: string): "low" | "medium" | "high" | "critical" {
     const criticalPatterns = [
       "rm -rf /",
       "rm -rf ~",
@@ -288,21 +280,9 @@ export class CommandValidator {
       "shutdown",
     ];
 
-    const highPatterns = [
-      "rm -rf",
-      "chmod 777",
-      "kill",
-      "curl | sh",
-      "wget | sh",
-      "nc -l",
-    ];
+    const highPatterns = ["rm -rf", "chmod 777", "kill", "curl | sh", "wget | sh", "nc -l"];
 
-    const mediumPatterns = [
-      "git push --force",
-      "git reset --hard",
-      "chown",
-      "chgrp",
-    ];
+    const mediumPatterns = ["git push --force", "git reset --hard", "chown", "chgrp"];
 
     const lowerRule = rule.toLowerCase();
 

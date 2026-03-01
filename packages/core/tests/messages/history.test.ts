@@ -5,9 +5,7 @@ import type { CreateMessageInput } from "../../src/messages/types.js";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function makeInput(
-  overrides: Partial<CreateMessageInput> = {},
-): CreateMessageInput {
+function makeInput(overrides: Partial<CreateMessageInput> = {}): CreateMessageInput {
   return {
     from: "user",
     to: "agent-1",
@@ -34,12 +32,8 @@ describe("ConversationHistory", () => {
   describe("getConversation", () => {
     it("returns messages exchanged between two participants", () => {
       bus.publish(makeInput({ from: "user", to: "agent-1", content: "Hi agent" }));
-      bus.publish(
-        makeInput({ from: "agent-1", to: "user", content: "Hi user" }),
-      );
-      bus.publish(
-        makeInput({ from: "agent-2", to: "user", content: "Hi from agent-2" }),
-      );
+      bus.publish(makeInput({ from: "agent-1", to: "user", content: "Hi user" }));
+      bus.publish(makeInput({ from: "agent-2", to: "user", content: "Hi from agent-2" }));
 
       const convo = history.getConversation("user", "agent-1");
       expect(convo).toHaveLength(2);
@@ -64,12 +58,8 @@ describe("ConversationHistory", () => {
 
     it("includes broadcast messages (to: 'all') from either participant", () => {
       bus.publish(makeInput({ from: "user", to: "all", content: "broadcast" }));
-      bus.publish(
-        makeInput({ from: "agent-1", to: "all", content: "agent broadcast" }),
-      );
-      bus.publish(
-        makeInput({ from: "agent-2", to: "all", content: "other broadcast" }),
-      );
+      bus.publish(makeInput({ from: "agent-1", to: "all", content: "agent broadcast" }));
+      bus.publish(makeInput({ from: "agent-2", to: "all", content: "other broadcast" }));
 
       const convo = history.getConversation("user", "agent-1");
       expect(convo).toHaveLength(2);
@@ -101,9 +91,7 @@ describe("ConversationHistory", () => {
 
     it("is symmetric (same results regardless of argument order)", () => {
       bus.publish(makeInput({ from: "user", to: "agent-1", content: "Hi" }));
-      bus.publish(
-        makeInput({ from: "agent-1", to: "user", content: "Hello" }),
-      );
+      bus.publish(makeInput({ from: "agent-1", to: "user", content: "Hello" }));
 
       const convo1 = history.getConversation("user", "agent-1");
       const convo2 = history.getConversation("agent-1", "user");
@@ -142,9 +130,7 @@ describe("ConversationHistory", () => {
     });
 
     it("includes messages from multiple senders", () => {
-      bus.publish(
-        makeInput({ channel: "chan-1", from: "user", content: "from user" }),
-      );
+      bus.publish(makeInput({ channel: "chan-1", from: "user", content: "from user" }));
       bus.publish(
         makeInput({
           channel: "chan-1",
@@ -234,15 +220,9 @@ describe("ConversationHistory", () => {
     });
 
     it("searches across all channels", () => {
-      bus.publish(
-        makeInput({ channel: "chan-1", content: "needle in chan-1" }),
-      );
-      bus.publish(
-        makeInput({ channel: "chan-2", content: "needle in chan-2" }),
-      );
-      bus.publish(
-        makeInput({ channel: "chan-3", content: "no match" }),
-      );
+      bus.publish(makeInput({ channel: "chan-1", content: "needle in chan-1" }));
+      bus.publish(makeInput({ channel: "chan-2", content: "needle in chan-2" }));
+      bus.publish(makeInput({ channel: "chan-3", content: "no match" }));
 
       const results = history.search("needle");
       expect(results).toHaveLength(2);

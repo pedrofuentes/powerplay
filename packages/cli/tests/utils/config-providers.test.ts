@@ -21,9 +21,8 @@ vi.mock("../../src/utils/credentials.js", () => ({
 }));
 
 // Must import AFTER setting up mocks
-const { resolveProviderConfig, resolveProviderConfigAsync } = await import(
-  "../../src/utils/config/providers.js"
-);
+const { resolveProviderConfig, resolveProviderConfigAsync } =
+  await import("../../src/utils/config/providers.js");
 
 // ── Env helpers ─────────────────────────────────────────────────────────────
 
@@ -128,9 +127,7 @@ describe("resolveProviderConfig", () => {
 
   it("throws when copilot has no access token", () => {
     mockLoadConfig.mockReturnValue({ provider: "copilot" });
-    expect(() => resolveProviderConfig()).toThrow(
-      "GitHub Copilot requires authentication",
-    );
+    expect(() => resolveProviderConfig()).toThrow("GitHub Copilot requires authentication");
   });
 
   // ── Cloudflare Gateway ──────────────────────────────────────────────────
@@ -232,9 +229,7 @@ describe("resolveProviderConfig", () => {
 
   it("throws when openai has no key", () => {
     mockLoadConfig.mockReturnValue({ provider: "openai" });
-    expect(() => resolveProviderConfig()).toThrow(
-      "OpenAI provider requires an API key",
-    );
+    expect(() => resolveProviderConfig()).toThrow("OpenAI provider requires an API key");
   });
 
   // ── Ollama ──────────────────────────────────────────────────────────────

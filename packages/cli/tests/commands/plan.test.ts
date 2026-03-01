@@ -86,10 +86,18 @@ const sampleTeam = {
   id: "team-1",
   name: "alpha",
   description: "Alpha team",
-  manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+  manager: {
+    id: "m-1",
+    name: "Manager",
+    role: { id: "mgr", title: "Manager", domain: "leadership" },
+  },
   members: [
     {
-      agent: { id: "dev-1", name: "Developer", role: { id: "dev", title: "Developer", domain: "code" } },
+      agent: {
+        id: "dev-1",
+        name: "Developer",
+        role: { id: "dev", title: "Developer", domain: "code" },
+      },
       status: "idle",
     },
   ],
@@ -117,7 +125,10 @@ describe("plan command", () => {
 
   it("shows error when team not found", async () => {
     mockConfig["defaultTeam"] = "missing";
-    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "missing", teamSource: "global" });
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "missing",
+      teamSource: "global",
+    });
 
     const cmd = createPlanCommand();
     await cmd.parseAsync(["node", "test", "Build auth"]);
@@ -139,7 +150,10 @@ describe("plan command", () => {
   it("calls streamPlan by default", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
 
     mockOrchestrator.listAllTasks.mockReturnValue([
       { id: "t-1", title: "Design schema", status: "planned", assignee: "dev-1", priority: "high" },
@@ -155,7 +169,10 @@ describe("plan command", () => {
   it("calls plan with --no-stream flag", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
 
     mockOrchestrator.plan.mockResolvedValue([]);
     mockOrchestrator.listAllTasks.mockReturnValue([
@@ -171,7 +188,10 @@ describe("plan command", () => {
   it("warns when plan returns empty tasks", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
     mockOrchestrator.listAllTasks.mockReturnValue([]);
 
     const cmd = createPlanCommand();
@@ -183,7 +203,10 @@ describe("plan command", () => {
   it("displays planning header with objective", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
     mockOrchestrator.listAllTasks.mockReturnValue([
       { id: "t-1", title: "Task A", status: "planned", assignee: "dev-1", priority: "medium" },
     ]);
@@ -197,7 +220,10 @@ describe("plan command", () => {
   it("catches and reports unexpected errors from non-streaming plan", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
     mockOrchestrator.plan.mockRejectedValue(new Error("Network timeout"));
 
     const cmd = createPlanCommand();

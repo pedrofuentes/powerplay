@@ -39,9 +39,7 @@ export function createProvider(config: ProviderConfig): AIProvider {
       return new OllamaProvider({ baseURL: config.baseURL });
 
     default: {
-      throw new Error(
-        `Unknown provider type: ${(config as { type: string }).type}`,
-      );
+      throw new Error(`Unknown provider type: ${(config as { type: string }).type}`);
     }
   }
 }

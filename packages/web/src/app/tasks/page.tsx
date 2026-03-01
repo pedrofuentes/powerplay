@@ -25,9 +25,7 @@ const columns: ColumnDef[] = [
 function TaskCard({ task }: { task: Task }): React.JSX.Element {
   return (
     <div className="bg-white rounded-lg py-3 px-3 shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-slate-200 text-[0.85rem]">
-      <h2 className="mb-[0.4rem] mt-0 text-[0.85rem] text-slate-900">
-        {task.title}
-      </h2>
+      <h2 className="mb-[0.4rem] mt-0 text-[0.85rem] text-slate-900">{task.title}</h2>
       {task.description && (
         <p className="mb-2 mt-0 text-xs text-slate-500 leading-[1.4] line-clamp-2">
           {task.description}
@@ -35,13 +33,9 @@ function TaskCard({ task }: { task: Task }): React.JSX.Element {
       )}
       <div className="flex justify-between items-center gap-2">
         {task.assignee ? (
-          <span className="text-[0.7rem] text-slate-500">
-            {task.assignee}
-          </span>
+          <span className="text-[0.7rem] text-slate-500">{task.assignee}</span>
         ) : (
-          <span className="text-[0.7rem] text-slate-300 italic">
-            Unassigned
-          </span>
+          <span className="text-[0.7rem] text-slate-300 italic">Unassigned</span>
         )}
         {task.priority && <StatusBadge status={task.priority} variant="priority" />}
       </div>
@@ -71,9 +65,7 @@ export default function TasksPage(): React.JSX.Element {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 mb-1">Task Board</h1>
         <div className="bg-white rounded-xl py-12 px-8 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-slate-200 text-center max-w-[500px] mx-auto mt-16">
-          <h2 className="text-xl text-slate-700 mb-4 mt-0">
-            No tasks yet
-          </h2>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">No tasks yet</h2>
           <p className="text-slate-500 mb-4 mt-0 leading-[1.6]">
             Tasks will appear here once created through the CLI or the API.
           </p>
@@ -101,13 +93,14 @@ export default function TasksPage(): React.JSX.Element {
 
       <div className="grid grid-cols-[repeat(6,minmax(200px,1fr))] gap-3 overflow-x-auto pb-4">
         {columns.map((col) => (
-          <div key={col.status} className="bg-slate-100 rounded-[10px] p-3 min-h-[300px] flex flex-col gap-2">
+          <div
+            key={col.status}
+            className="bg-slate-100 rounded-[10px] p-3 min-h-[300px] flex flex-col gap-2"
+          >
             <div className="flex justify-between items-center mb-2 px-1">
               <div className="flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full inline-block ${col.dotClass}`} />
-                <span className="font-semibold text-[0.8rem] text-slate-700">
-                  {col.label}
-                </span>
+                <span className="font-semibold text-[0.8rem] text-slate-700">{col.label}</span>
               </div>
               <span className="bg-slate-200 py-[0.1rem] px-2 rounded-[10px] text-[0.7rem] font-semibold text-slate-500">
                 {grouped[col.status].length}

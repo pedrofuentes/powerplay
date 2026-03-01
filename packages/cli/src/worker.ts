@@ -74,7 +74,8 @@ async function main(): Promise<void> {
     switch (command) {
       case "plan": {
         const objective = args.objective as string;
-        if (!objective) throw new WorkerError("MISSING_OBJECTIVE", "No objective specified for plan");
+        if (!objective)
+          throw new WorkerError("MISSING_OBJECTIVE", "No objective specified for plan");
         log(`Planning: ${objective}`);
         log("");
         await renderStream(orchestrator.streamPlan(objective), {

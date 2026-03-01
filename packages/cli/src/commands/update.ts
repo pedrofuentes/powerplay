@@ -1,14 +1,7 @@
 import { Command } from "commander";
 import { execSync, spawn } from "node:child_process";
 import { loadConfig, saveConfig } from "../utils/config.js";
-import {
-  header,
-  success,
-  error,
-  info,
-  warn,
-  dim,
-} from "../utils/output.js";
+import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { VERSION } from "@powerplay/core";
 
 // ── Release Channels ────────────────────────────────────────────────────────

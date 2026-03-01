@@ -25,10 +25,7 @@ export {
   getTeamStore,
 } from "./loader.js";
 
-export {
-  resolveProviderConfig,
-  resolveProviderConfigAsync,
-} from "./providers.js";
+export { resolveProviderConfig, resolveProviderConfigAsync } from "./providers.js";
 
 export {
   checkConfigSecurity,

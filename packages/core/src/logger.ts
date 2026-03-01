@@ -51,13 +51,11 @@ export class Logger {
   private sink: LogSink;
   private context: Record<string, unknown>;
 
-  constructor(
-    options?: {
-      level?: LogLevelName;
-      sink?: LogSink;
-      context?: Record<string, unknown>;
-    },
-  ) {
+  constructor(options?: {
+    level?: LogLevelName;
+    sink?: LogSink;
+    context?: Record<string, unknown>;
+  }) {
     this.level = LogLevel[options?.level ?? "INFO"];
     this.sink = options?.sink ?? consoleSink;
     this.context = options?.context ?? {};
@@ -106,9 +104,8 @@ export class Logger {
       level,
       msg,
       timestamp: new Date().toISOString(),
-      context: Object.keys(this.context).length > 0 || ctx
-        ? { ...this.context, ...ctx }
-        : undefined,
+      context:
+        Object.keys(this.context).length > 0 || ctx ? { ...this.context, ...ctx } : undefined,
     };
 
     this.sink(entry);

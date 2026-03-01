@@ -224,7 +224,9 @@ describe("security command", () => {
     vi.mocked(trustDirectory).mockReturnValue(true);
     vi.mocked(untrustDirectory).mockReturnValue(true);
     vi.mocked(wouldTrustHomeDirectory).mockReturnValue(false);
-    vi.mocked(getDirectoryTrustInfo).mockReturnValue({ trusted: false } as ReturnType<typeof getDirectoryTrustInfo>);
+    vi.mocked(getDirectoryTrustInfo).mockReturnValue({ trusted: false } as ReturnType<
+      typeof getDirectoryTrustInfo
+    >);
     vi.mocked(cleanupExpiredTrust).mockReturnValue(0);
     vi.mocked(isFileProtected).mockReturnValue(true);
     vi.mocked(protectFile).mockReturnValue(true);
@@ -249,7 +251,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Security Configuration");
       expect(output).toContain("Command Policy");
       expect(output).toContain("File System Policy");
@@ -266,7 +270,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("unlimited");
     });
 
@@ -278,7 +284,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("10.0 MB");
     });
 
@@ -288,7 +296,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Security Configuration");
     });
 
@@ -302,7 +312,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Trusted");
       expect(output).toContain("explicitly trusted");
     });
@@ -317,7 +329,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("read-only");
     });
 
@@ -331,7 +345,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("system temp directory");
     });
 
@@ -345,7 +361,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("has .powerplay.json");
     });
 
@@ -359,7 +377,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("sandbox (dev mode)");
     });
 
@@ -373,7 +393,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("unknown");
     });
 
@@ -388,17 +410,23 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Expires");
     });
 
     it("shows not trusted when directory is untrusted", async () => {
-      vi.mocked(getDirectoryTrustInfo).mockReturnValue({ trusted: false } as ReturnType<typeof getDirectoryTrustInfo>);
+      vi.mocked(getDirectoryTrustInfo).mockReturnValue({ trusted: false } as ReturnType<
+        typeof getDirectoryTrustInfo
+      >);
 
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Not trusted");
     });
 
@@ -411,7 +439,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("/project/a");
       expect(output).toContain("/project/b");
       expect(output).toContain("[R]");
@@ -430,7 +460,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("/a");
       expect(output).toContain("/c");
       expect(output).toContain("... and 3 more");
@@ -444,7 +476,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Yes");
     });
 
@@ -456,7 +490,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("No");
     });
   });
@@ -468,7 +504,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Command Rules");
       expect(output).toContain("File Rules");
     });
@@ -477,7 +515,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions", "--type", "command"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Command Rules");
       expect(output).not.toContain("File Rules");
     });
@@ -486,7 +526,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions", "--type", "file"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).not.toContain("Command Rules");
       expect(output).toContain("File Rules");
     });
@@ -495,7 +537,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Permanently Approved");
       expect(output).toContain("git status");
     });
@@ -504,7 +548,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("rm -rf /");
     });
 
@@ -512,7 +558,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Require Approval");
       expect(output).toContain("sudo *");
     });
@@ -525,7 +573,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("... and 2 more");
     });
 
@@ -537,7 +587,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions", "--type", "file"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("... and 5 more");
     });
 
@@ -549,7 +601,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions", "--type", "command"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).not.toContain("Permanently Approved");
     });
 
@@ -561,7 +615,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "permissions", "--type", "command"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).not.toContain("Denied (sample)");
     });
   });
@@ -574,7 +630,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "allow", "npm install"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Added "npm install" to permanent allowlist');
     });
 
@@ -583,7 +641,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "allow", "git status"]);
 
       expect(saveConfig).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('"git status" is already in the allowlist');
     });
   });
@@ -596,7 +656,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "deny", "wget malware.com"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Added "wget malware.com" to denylist');
     });
 
@@ -605,7 +667,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "deny", "rm -rf /"]);
 
       expect(saveConfig).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('"rm -rf /" is already in the denylist');
     });
   });
@@ -618,7 +682,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "remove", "git status"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Removed "git status"');
     });
 
@@ -627,7 +693,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "remove", "rm -rf /"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Removed "rm -rf /"');
     });
 
@@ -636,7 +704,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "remove", "nonexistent-rule"]);
 
       expect(saveConfig).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Rule "nonexistent-rule" not found');
     });
   });
@@ -648,7 +718,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "mode"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Current mode");
       expect(output).toContain("interactive");
       expect(output).toContain("Available modes");
@@ -659,7 +731,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "mode", "strict"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Security mode set to "strict"');
     });
 
@@ -669,9 +743,13 @@ describe("security command", () => {
       });
 
       const cmd = createSecurityCommand();
-      await expect(cmd.parseAsync(["node", "test", "mode", "banana"])).rejects.toThrow("process.exit");
+      await expect(cmd.parseAsync(["node", "test", "mode", "banana"])).rejects.toThrow(
+        "process.exit",
+      );
 
-      const errOutput = (console.error as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const errOutput = (console.error as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(errOutput).toContain("Invalid mode");
     });
   });
@@ -685,7 +763,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "audit"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("No audit entries found");
     });
 
@@ -695,7 +775,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "audit"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Audit Log");
       // table() should be called with headers and rows
       expect(captured.table.length).toBeGreaterThan(0);
@@ -735,7 +817,9 @@ describe("security command", () => {
 
     it("outputs CSV format", async () => {
       mockSecurityManager.getAuditLog.mockReturnValue(mockAuditEntries);
-      mockSecurityManager.exportAuditLog.mockReturnValue("timestamp,action,target\n2025-01-01,run_command,npm test");
+      mockSecurityManager.exportAuditLog.mockReturnValue(
+        "timestamp,action,target\n2025-01-01,run_command,npm test",
+      );
 
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "audit", "--format", "csv"]);
@@ -776,7 +860,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "audit", "--agent", "nonexistent"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("No audit entries found");
     });
   });
@@ -796,7 +882,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "summary"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Audit Summary");
       expect(output).toContain("Total events: 10");
     });
@@ -813,7 +901,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "summary"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("By Action");
       expect(output).toContain("run_command: 3");
     });
@@ -830,7 +920,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "summary"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("By Agent");
       expect(output).toContain("agent-1: 3");
     });
@@ -874,7 +966,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "reset"]);
 
       expect(saveConfig).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("reset all security settings");
       expect(output).toContain("--yes");
     });
@@ -884,7 +978,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "reset", "--yes"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Security policy reset to defaults");
     });
   });
@@ -897,7 +993,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "preset", "dev"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Applied "dev" security preset');
     });
 
@@ -906,7 +1004,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "preset", "development"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Applied "development" security preset');
     });
 
@@ -915,7 +1015,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "preset", "strict"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Applied "strict" security preset');
     });
 
@@ -924,7 +1026,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "preset", "production"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Applied "production" security preset');
     });
 
@@ -934,9 +1038,13 @@ describe("security command", () => {
       });
 
       const cmd = createSecurityCommand();
-      await expect(cmd.parseAsync(["node", "test", "preset", "banana"])).rejects.toThrow("process.exit");
+      await expect(cmd.parseAsync(["node", "test", "preset", "banana"])).rejects.toThrow(
+        "process.exit",
+      );
 
-      const errOutput = (console.error as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const errOutput = (console.error as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(errOutput).toContain("Unknown preset: banana");
     });
   });
@@ -949,7 +1057,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "block-path", "/secret"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Added "/secret" to blocked paths');
     });
 
@@ -958,7 +1068,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "block-path", "/etc/shadow"]);
 
       expect(saveConfig).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('"/etc/shadow" is already blocked');
     });
   });
@@ -971,7 +1083,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "read-only", "*.config.js"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('Added "*.config.js" as read-only');
     });
 
@@ -980,7 +1094,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "read-only", "*.lock"]);
 
       expect(saveConfig).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain('"*.lock" is already read-only');
     });
   });
@@ -998,7 +1114,9 @@ describe("security command", () => {
         mode: "full",
         expiresInHours: undefined,
       });
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Trusted: /my/project");
     });
 
@@ -1012,7 +1130,9 @@ describe("security command", () => {
         mode: "read-only",
         expiresInHours: undefined,
       });
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("read-only");
     });
 
@@ -1026,7 +1146,9 @@ describe("security command", () => {
         mode: "full",
         expiresInHours: 24,
       });
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Expires");
     });
 
@@ -1037,7 +1159,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "trust", "/home/user"]);
 
       expect(trustDirectory).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("WARNING");
       expect(output).toContain("home directory");
     });
@@ -1048,7 +1172,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "trust", "/already/trusted"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Directory already trusted");
     });
 
@@ -1063,7 +1189,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "trust", "/my/project", "--read-only"]);
 
       expect(trustDirectory).not.toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("already has full trust");
       expect(output).toContain("untrust");
     });
@@ -1090,7 +1218,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "untrust", "/my/project"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Untrusted: /my/project");
     });
 
@@ -1100,7 +1230,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "untrust", "/not/trusted"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Directory not in trust list");
     });
   });
@@ -1114,7 +1246,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "list-trusted"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("No directories are permanently trusted");
     });
 
@@ -1127,7 +1261,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "list-trusted"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Trusted Directories");
       expect(output).toContain("/project/a");
       expect(output).toContain("/project/b");
@@ -1142,7 +1278,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "list-trusted", "--cleanup"]);
 
       expect(cleanupExpiredTrust).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Removed 3 expired trust entries");
     });
 
@@ -1152,7 +1290,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "list-trusted", "--cleanup"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("No expired entries to remove");
     });
 
@@ -1165,7 +1305,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "list-trusted", "--all"]);
 
       expect(getAllTrustedDirectories).toHaveBeenCalled();
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("[EXPIRED]");
     });
 
@@ -1177,7 +1319,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "list-trusted"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("(current)");
     });
   });
@@ -1191,7 +1335,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "unprotect", ".env"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Unprotected: .env");
       expect(output).toContain("Be careful");
     });
@@ -1202,7 +1348,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "unprotect", "readme.md"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("File is not protected: readme.md");
     });
   });
@@ -1216,7 +1364,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "protect", ".env"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Re-protected: .env");
     });
 
@@ -1226,7 +1376,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "protect", "readme.md"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("File is not in the unprotected list: readme.md");
     });
   });
@@ -1240,7 +1392,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "protected-files"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Protected File Patterns");
       expect(output).toContain(".env");
       expect(output).toContain("*.pem");
@@ -1252,7 +1406,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "protected-files"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Unprotected Overrides");
       expect(output).toContain(".env.example");
       expect(output).toContain("test.key");
@@ -1264,7 +1420,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "protected-files"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).not.toContain("Unprotected Overrides");
     });
   });
@@ -1279,7 +1437,9 @@ describe("security command", () => {
       await cmd.parseAsync(["node", "test", "git-protect", "--on"]);
 
       expect(saveConfig).toHaveBeenCalledWith(expect.objectContaining({ protectGitTracked: true }));
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Git-tracked file protection enabled");
     });
 
@@ -1289,8 +1449,12 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "git-protect", "--off"]);
 
-      expect(saveConfig).toHaveBeenCalledWith(expect.objectContaining({ protectGitTracked: false }));
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      expect(saveConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ protectGitTracked: false }),
+      );
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Git-tracked file protection disabled");
     });
 
@@ -1300,7 +1464,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "git-protect"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Git-Tracked File Protection");
       expect(output).toContain("Enabled");
     });
@@ -1311,7 +1477,9 @@ describe("security command", () => {
       const cmd = createSecurityCommand();
       await cmd.parseAsync(["node", "test", "git-protect"]);
 
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls.map((c: unknown[]) => c[0]).join("\n");
+      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
+        .map((c: unknown[]) => c[0])
+        .join("\n");
       expect(output).toContain("Disabled");
     });
   });

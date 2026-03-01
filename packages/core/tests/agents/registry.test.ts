@@ -16,9 +16,7 @@ function makeAgent(
       responsibilities: ["write code", "review PRs"],
       systemPrompt: "You are a developer agent.",
     },
-    skills: [
-      { name: "typescript", level: "senior", description: "TypeScript expertise" },
-    ],
+    skills: [{ name: "typescript", level: "senior", description: "TypeScript expertise" }],
     personality: "Helpful and thorough",
     tools: ["read_file", "write_file"],
     model: "claude-sonnet" as const,
@@ -87,9 +85,7 @@ describe("AgentRegistry", () => {
     });
 
     it("throws when the agent is not found", () => {
-      expect(() => registry.getOrThrow("missing")).toThrow(
-        'Agent "missing" not found',
-      );
+      expect(() => registry.getOrThrow("missing")).toThrow('Agent "missing" not found');
     });
   });
 
@@ -163,9 +159,7 @@ describe("AgentRegistry", () => {
       registry.add(
         makeAgent({
           id: "a2",
-          skills: [
-            { name: "python", level: "mid", description: "Python scripting" },
-          ],
+          skills: [{ name: "python", level: "mid", description: "Python scripting" }],
         }),
       );
       registry.add(
@@ -230,9 +224,7 @@ describe("AgentRegistry", () => {
     });
 
     it("throws when updating a non-existent agent", () => {
-      expect(() => registry.update("ghost", { name: "nope" })).toThrow(
-        'Agent "ghost" not found',
-      );
+      expect(() => registry.update("ghost", { name: "nope" })).toThrow('Agent "ghost" not found');
     });
 
     it("validates the merged result (rejects invalid updates)", () => {
@@ -301,9 +293,9 @@ describe("AgentRegistry", () => {
 
   describe("validation", () => {
     it("rejects an agent with missing required name", () => {
-      expect(() =>
-        registry.add(makeAgent({ name: undefined as unknown as string })),
-      ).toThrow(ZodError);
+      expect(() => registry.add(makeAgent({ name: undefined as unknown as string }))).toThrow(
+        ZodError,
+      );
     });
 
     it("rejects an agent with an empty name", () => {
@@ -311,9 +303,7 @@ describe("AgentRegistry", () => {
     });
 
     it("rejects an agent with an empty model string", () => {
-      expect(() =>
-        registry.add(makeAgent({ model: "" })),
-      ).toThrow(ZodError);
+      expect(() => registry.add(makeAgent({ model: "" }))).toThrow(ZodError);
     });
 
     it("rejects an agent with an invalid skill level", () => {
@@ -333,15 +323,11 @@ describe("AgentRegistry", () => {
     });
 
     it("rejects temperature below 0", () => {
-      expect(() => registry.add(makeAgent({ temperature: -0.1 }))).toThrow(
-        ZodError,
-      );
+      expect(() => registry.add(makeAgent({ temperature: -0.1 }))).toThrow(ZodError);
     });
 
     it("rejects temperature above 2", () => {
-      expect(() => registry.add(makeAgent({ temperature: 2.1 }))).toThrow(
-        ZodError,
-      );
+      expect(() => registry.add(makeAgent({ temperature: 2.1 }))).toThrow(ZodError);
     });
 
     it("rejects a role with an empty id", () => {
@@ -403,9 +389,9 @@ describe("AgentRegistry", () => {
     });
 
     it("rejects invalid types for tools (not an array)", () => {
-      expect(() =>
-        registry.add(makeAgent({ tools: "read_file" as unknown as string[] })),
-      ).toThrow(ZodError);
+      expect(() => registry.add(makeAgent({ tools: "read_file" as unknown as string[] }))).toThrow(
+        ZodError,
+      );
     });
   });
 
@@ -416,7 +402,7 @@ describe("AgentRegistry", () => {
       const agent = registry.add(
         makeAgent({ id: "special", name: "agent-@#$%^&*()_+=[]{}|\\:\"'<>,./?" }),
       );
-      expect(agent.name).toBe("agent-@#$%^&*()_+=[]{}|\\:\"'<>,./?" );
+      expect(agent.name).toBe("agent-@#$%^&*()_+=[]{}|\\:\"'<>,./?");
     });
 
     it("handles very long strings", () => {

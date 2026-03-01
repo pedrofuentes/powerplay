@@ -1,16 +1,10 @@
 import { describe, it, expect } from "vitest";
 import type { StreamEvent } from "../../src/engine/types.js";
-import {
-  streamToSSE,
-  formatSSEData,
-  collectStream,
-} from "../../src/engine/streaming.js";
+import { streamToSSE, formatSSEData, collectStream } from "../../src/engine/streaming.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-async function* yieldEvents(
-  events: StreamEvent[],
-): AsyncGenerator<StreamEvent> {
+async function* yieldEvents(events: StreamEvent[]): AsyncGenerator<StreamEvent> {
   for (const event of events) {
     yield event;
   }
@@ -52,9 +46,7 @@ describe("streaming", () => {
       const event: StreamEvent = { type: "text_delta", text: "Hello" };
       const result = formatSSEData(event);
 
-      expect(result).toBe(
-        `event: text_delta\ndata: ${JSON.stringify(event)}\n\n`,
-      );
+      expect(result).toBe(`event: text_delta\ndata: ${JSON.stringify(event)}\n\n`);
     });
 
     it("formats a message_start event as SSE", () => {
@@ -73,9 +65,7 @@ describe("streaming", () => {
       const event: StreamEvent = { type: "message_stop" };
       const result = formatSSEData(event);
 
-      expect(result).toBe(
-        `event: message_stop\ndata: ${JSON.stringify(event)}\n\n`,
-      );
+      expect(result).toBe(`event: message_stop\ndata: ${JSON.stringify(event)}\n\n`);
     });
 
     it("formats a tool_use event as SSE", () => {
@@ -172,7 +162,9 @@ describe("streaming", () => {
       }));
 
       const result = await collectStream(yieldEvents(events));
-      expect(result).toHaveLength(events.reduce((acc, e) => acc + (e as { text: string }).text.length, 0));
+      expect(result).toHaveLength(
+        events.reduce((acc, e) => acc + (e as { text: string }).text.length, 0),
+      );
     });
   });
 

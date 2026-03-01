@@ -106,7 +106,7 @@ describe("credentials command", () => {
 
       expect(isKeychainAvailable).toHaveBeenCalled();
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("System keychain is available")
+        expect.stringContaining("System keychain is available"),
       );
     });
 
@@ -116,12 +116,8 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("not available")
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("plain text")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("not available"));
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("plain text"));
     });
 
     it("shows credential from environment variable", async () => {
@@ -132,9 +128,7 @@ describe("credentials command", () => {
         const cmd = createCredentialsCommand();
         await cmd.parseAsync(["node", "test", "status"]);
 
-        expect(consoleSpy).toHaveBeenCalledWith(
-          expect.stringContaining("environment variable")
-        );
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("environment variable"));
       } finally {
         if (origKey === undefined) {
           delete process.env["ANTHROPIC_API_KEY"];
@@ -150,9 +144,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("keychain")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("keychain"));
     });
 
     it("shows credential from config (plaintext)", async () => {
@@ -161,18 +153,14 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("config (plaintext)")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("config (plaintext)"));
     });
 
     it("shows credential as not set", async () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "status"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("not set")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("not set"));
     });
   });
 
@@ -184,9 +172,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "set", "anthropic-key", "sk-abc123"]);
 
       expect(setCredential).toHaveBeenCalledWith("anthropic-key", "sk-abc123");
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Stored in keychain")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Stored in keychain"));
     });
 
     it("removes plaintext config after keychain store", async () => {
@@ -196,21 +182,15 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "set", "anthropic-key", "sk-new"]);
 
       expect(saveConfig).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Removed plaintext copy")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Removed plaintext copy"));
     });
 
     it("shows error for unknown key", async () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "set", "unknown-key", "val"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Unknown credential")
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Valid keys")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Unknown credential"));
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Valid keys"));
     });
 
     it("falls back to config when keychain not available", async () => {
@@ -221,7 +201,7 @@ describe("credentials command", () => {
 
       expect(saveConfig).toHaveBeenCalled();
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Stored in config file (plaintext)")
+        expect.stringContaining("Stored in config file (plaintext)"),
       );
     });
 
@@ -236,9 +216,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "set", "anthropic-key"]);
 
-      expect(mockQuestion).toHaveBeenCalledWith(
-        expect.stringContaining("Anthropic API Key")
-      );
+      expect(mockQuestion).toHaveBeenCalledWith(expect.stringContaining("Anthropic API Key"));
       expect(mockClose).toHaveBeenCalled();
       expect(setCredential).toHaveBeenCalledWith("anthropic-key", "prompted-value");
     });
@@ -269,9 +247,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "set", "anthropic-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("No value provided")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("No value provided"));
       expect(setCredential).not.toHaveBeenCalled();
     });
 
@@ -286,9 +262,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "set", "anthropic-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("No value provided")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("No value provided"));
       expect(saveConfig).not.toHaveBeenCalled();
     });
 
@@ -299,7 +273,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "set", "anthropic-key", "sk-abc"]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Failed to store credential")
+        expect.stringContaining("Failed to store credential"),
       );
     });
 
@@ -329,12 +303,8 @@ describe("credentials command", () => {
         const cmd = createCredentialsCommand();
         await cmd.parseAsync(["node", "test", "get", "anthropic-key"]);
 
-        expect(consoleSpy).toHaveBeenCalledWith(
-          expect.stringContaining("environment variable")
-        );
-        expect(consoleSpy).toHaveBeenCalledWith(
-          expect.stringContaining("ANTHROPIC_API_KEY")
-        );
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("environment variable"));
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("ANTHROPIC_API_KEY"));
       } finally {
         if (origKey === undefined) {
           delete process.env["ANTHROPIC_API_KEY"];
@@ -350,9 +320,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "anthropic-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("system keychain")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("system keychain"));
     });
 
     it("shows source as config when credential in config", async () => {
@@ -361,18 +329,14 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "anthropic-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("config file (plaintext)")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("config file (plaintext)"));
     });
 
     it("shows not set when credential not found anywhere", async () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "anthropic-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Not set")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Not set"));
     });
 
     it("shows masked value with --show from env", async () => {
@@ -384,9 +348,7 @@ describe("credentials command", () => {
         await cmd.parseAsync(["node", "test", "get", "anthropic-key", "--show"]);
 
         // maskValue: "sk-1...cdef"
-        expect(consoleSpy).toHaveBeenCalledWith(
-          expect.stringContaining("sk-1...cdef")
-        );
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("sk-1...cdef"));
       } finally {
         if (origKey === undefined) {
           delete process.env["ANTHROPIC_API_KEY"];
@@ -402,9 +364,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "anthropic-key", "--show"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("sk-a...mnop")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("sk-a...mnop"));
     });
 
     it("shows masked value with --show from config", async () => {
@@ -413,9 +373,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "anthropic-key", "--show"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("sk-c...5678")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("sk-c...5678"));
     });
 
     it("masks short values (<=8 chars) as ****", async () => {
@@ -424,9 +382,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "anthropic-key", "--show"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("****")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("****"));
     });
 
     it("does not show value without --show flag", async () => {
@@ -443,9 +399,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "invalid-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Unknown credential")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Unknown credential"));
     });
 
     it("handles github-token env var (GITHUB_TOKEN)", async () => {
@@ -456,9 +410,7 @@ describe("credentials command", () => {
         const cmd = createCredentialsCommand();
         await cmd.parseAsync(["node", "test", "get", "github-token"]);
 
-        expect(consoleSpy).toHaveBeenCalledWith(
-          expect.stringContaining("GITHUB_TOKEN")
-        );
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("GITHUB_TOKEN"));
       } finally {
         if (origKey === undefined) {
           delete process.env["GITHUB_TOKEN"];
@@ -476,9 +428,7 @@ describe("credentials command", () => {
         const cmd = createCredentialsCommand();
         await cmd.parseAsync(["node", "test", "get", "cloudflare-api-token"]);
 
-        expect(consoleSpy).toHaveBeenCalledWith(
-          expect.stringContaining("CLOUDFLARE_API_TOKEN")
-        );
+        expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("CLOUDFLARE_API_TOKEN"));
       } finally {
         if (origKey === undefined) {
           delete process.env["CLOUDFLARE_API_TOKEN"];
@@ -493,9 +443,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "get", "copilot-access-token"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Not set")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Not set"));
     });
   });
 
@@ -507,9 +455,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "delete", "anthropic-key"]);
 
       expect(deleteCredential).toHaveBeenCalledWith("anthropic-key");
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Deleted from keychain")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Deleted from keychain"));
     });
 
     it("shows not found when credential not in keychain", async () => {
@@ -518,9 +464,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "delete", "anthropic-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Not found in keychain")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Not found in keychain"));
     });
 
     it("also deletes from config with --all flag", async () => {
@@ -531,9 +475,7 @@ describe("credentials command", () => {
 
       expect(deleteCredential).toHaveBeenCalledWith("anthropic-key");
       expect(saveConfig).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Deleted from config file")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Deleted from config file"));
     });
 
     it("with --all does not call saveConfig when no config value", async () => {
@@ -550,9 +492,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "delete", "bad-key"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Unknown credential")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Unknown credential"));
       expect(deleteCredential).not.toHaveBeenCalled();
     });
   });
@@ -572,9 +512,7 @@ describe("credentials command", () => {
       expect(setCredential).toHaveBeenCalledWith("anthropic-key", "sk-abc");
       expect(setCredential).toHaveBeenCalledWith("github-token", "ghp-123");
       expect(saveConfig).toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Migrated 2 credential(s)")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Migrated 2 credential(s)"));
     });
 
     it("skips credentials already in keychain", async () => {
@@ -585,9 +523,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "migrate"]);
 
       expect(setCredential).not.toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("already in keychain")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("already in keychain"));
     });
 
     it("shows dry-run output without making changes", async () => {
@@ -596,9 +532,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "migrate", "--dry-run"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Would migrate")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Would migrate"));
       expect(setCredential).not.toHaveBeenCalled();
       expect(saveConfig).not.toHaveBeenCalled();
     });
@@ -609,12 +543,8 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "migrate"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("keychain is not available")
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Cannot migrate")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("keychain is not available"));
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Cannot migrate"));
     });
 
     it("shows no credentials to migrate when config is empty", async () => {
@@ -624,7 +554,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "migrate"]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("No credentials found in config.json")
+        expect.stringContaining("No credentials found in config.json"),
       );
     });
 
@@ -636,7 +566,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "migrate"]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("All credentials already in keychain")
+        expect.stringContaining("All credentials already in keychain"),
       );
     });
 
@@ -647,9 +577,7 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "migrate"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Failed")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Failed"));
     });
 
     it("shows skipped count alongside migrated count", async () => {
@@ -658,16 +586,12 @@ describe("credentials command", () => {
         githubToken: "ghp-123",
       });
       // First call: getCredential for anthropic-key returns existing, second: null
-      vi.mocked(getCredential)
-        .mockResolvedValueOnce("existing")
-        .mockResolvedValueOnce(null);
+      vi.mocked(getCredential).mockResolvedValueOnce("existing").mockResolvedValueOnce(null);
 
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "migrate"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Skipped 1")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Skipped 1"));
     });
 
     it("dry-run shows count of would-be-migrated credentials", async () => {
@@ -681,7 +605,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "migrate", "--dry-run"]);
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Would migrate 3 credential(s)")
+        expect.stringContaining("Would migrate 3 credential(s)"),
       );
     });
   });
@@ -695,29 +619,18 @@ describe("credentials command", () => {
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "list"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("No credentials stored")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("No credentials stored"));
     });
 
     it("lists credentials stored in keychain", async () => {
-      vi.mocked(listCredentials).mockResolvedValue([
-        "anthropic-key",
-        "github-token",
-      ] as never);
+      vi.mocked(listCredentials).mockResolvedValue(["anthropic-key", "github-token"] as never);
 
       const cmd = createCredentialsCommand();
       await cmd.parseAsync(["node", "test", "list"]);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Credentials in keychain")
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Anthropic API Key")
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("GitHub Token")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Credentials in keychain"));
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Anthropic API Key"));
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("GitHub Token"));
     });
   });
 
@@ -757,9 +670,7 @@ describe("credentials command", () => {
       await cmd.parseAsync(["node", "test", "set", "not-a-real-key", "val"]);
 
       expect(setCredential).not.toHaveBeenCalled();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Unknown credential")
-      );
+      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("Unknown credential"));
     });
   });
 });

@@ -161,7 +161,7 @@ describe("FileSystemValidator", () => {
       const blockedResult = validator.validate("blocked-file.secret", "read");
       // It may or may not be blocked depending on pattern matching
       // The important thing is the remove function works
-      
+
       validator.removeBlockedPath("blocked-file.secret");
       // Verify policy was updated
       const policy = validator.getPolicy();
@@ -202,9 +202,7 @@ describe("FileSystemValidator", () => {
 
       it("throws on path traversal", () => {
         const base = "/project";
-        expect(() => safeJoin(base, "..", "..", "etc", "passwd")).toThrow(
-          /traversal/,
-        );
+        expect(() => safeJoin(base, "..", "..", "etc", "passwd")).toThrow(/traversal/);
       });
     });
   });

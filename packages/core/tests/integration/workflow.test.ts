@@ -182,9 +182,7 @@ describe("E2E Workflow Integration", () => {
             },
           ]),
         )
-        .mockResolvedValueOnce(
-          makeTextResponse("I have decomposed the objective into 3 tasks."),
-        );
+        .mockResolvedValueOnce(makeTextResponse("I have decomposed the objective into 3 tasks."));
 
       const tasks = await orchestrator.plan("Build user management API");
       expect(tasks).toHaveLength(3);
@@ -206,17 +204,13 @@ describe("E2E Workflow Integration", () => {
         // Manager assigns tasks
         .mockResolvedValueOnce(makeTextResponse("Tasks have been assigned."))
         // Agent 1 executes task 1
-        .mockResolvedValueOnce(
-          makeTextResponse("API schema designed: Users, Sessions, Roles."),
-        )
+        .mockResolvedValueOnce(makeTextResponse("API schema designed: Users, Sessions, Roles."))
         // Agent 2 executes task 2
         .mockResolvedValueOnce(
           makeTextResponse("Endpoints implemented: GET/POST/PUT/DELETE /users."),
         )
         // Agent 3 executes task 3
-        .mockResolvedValueOnce(
-          makeTextResponse("15 integration tests written, all passing."),
-        )
+        .mockResolvedValueOnce(makeTextResponse("15 integration tests written, all passing."))
         // Manager synthesizes
         .mockResolvedValueOnce(
           makeTextResponse(
@@ -591,9 +585,7 @@ describe("E2E Workflow Integration", () => {
       await orchestrator.approvePlan();
 
       // Execute on empty should not crash
-      mockCreate.mockResolvedValueOnce(
-        makeTextResponse("Nothing to execute."),
-      );
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Nothing to execute."));
       const summary = await orchestrator.execute();
       expect(summary).toBe("Nothing to execute.");
     });

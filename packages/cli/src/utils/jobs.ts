@@ -76,10 +76,7 @@ export class JobStore {
       }
     }
     // Sort by startedAt descending
-    jobs.sort(
-      (a, b) =>
-        new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
-    );
+    jobs.sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
     return jobs;
   }
 

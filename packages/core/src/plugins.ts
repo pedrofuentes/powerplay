@@ -52,9 +52,7 @@ export type ProviderFactory = (config: Record<string, unknown>) => AIProvider;
  *
  * @public
  */
-export type ToolHandler = (
-  input: Record<string, unknown>,
-) => Promise<string> | string;
+export type ToolHandler = (input: Record<string, unknown>) => Promise<string> | string;
 
 /**
  * Plugin interface that third-party extensions implement.

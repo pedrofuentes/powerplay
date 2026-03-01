@@ -242,10 +242,7 @@ export class FileSystemValidator {
   /**
    * Check if a path matches any blocked pattern.
    */
-  private matchesBlockedPath(
-    resolvedPath: string,
-    originalPath: string,
-  ): string | null {
+  private matchesBlockedPath(resolvedPath: string, originalPath: string): string | null {
     const home = homedir();
     const fileName = basename(resolvedPath);
     for (const pattern of this.policy.blockedPaths) {
@@ -288,10 +285,7 @@ export class FileSystemValidator {
   /**
    * Check if a path matches any read-only pattern.
    */
-  private matchesReadOnlyPattern(
-    resolvedPath: string,
-    originalPath: string,
-  ): string | null {
+  private matchesReadOnlyPattern(resolvedPath: string, originalPath: string): string | null {
     const fileName = basename(resolvedPath);
 
     for (const pattern of this.policy.readOnlyPatterns) {
@@ -347,9 +341,7 @@ export class FileSystemValidator {
   /**
    * Determine severity based on the blocked pattern.
    */
-  private getBlockSeverity(
-    pattern: string,
-  ): "low" | "medium" | "high" | "critical" {
+  private getBlockSeverity(pattern: string): "low" | "medium" | "high" | "critical" {
     const criticalPatterns = [".ssh", ".gnupg", ".aws", ".azure", ".gcloud"];
     const highPatterns = [".env", "*.key", "*.pem", "*secret*", "*password*"];
     const mediumPatterns = [".npmrc", ".pypirc", ".netrc"];

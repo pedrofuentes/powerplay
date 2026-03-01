@@ -5,12 +5,17 @@ import {
   MessageSchema,
   CreateMessageInputSchema,
 } from "./types.js";
+import { logger } from "../logger.js";
 
 export class MessageBus {
   private messages: Message[] = [];
-  private channelListeners: Map<string, Set<(msg: Message) => void>> =
-    new Map();
+  private channelListeners: Map<string, Set<(msg: Message) => void>> = new Map();
   private globalListeners: Set<(msg: Message) => void> = new Set();
+  private readonly maxMessages: number;
+
+  constructor(options?: { maxMessages?: number }) {
+    this.maxMessages = options?.maxMessages ?? 10_000;
+  }
 
   publish(input: CreateMessageInput): Message {
     const validated = CreateMessageInputSchema.parse(input);
@@ -27,14 +32,17 @@ export class MessageBus {
     });
 
     this.messages.push(message);
+
+    // Prune oldest messages if over capacity
+    if (this.maxMessages > 0 && this.messages.length > this.maxMessages) {
+      this.messages = this.messages.slice(-this.maxMessages);
+    }
+
     this.notifyListeners(message);
     return message;
   }
 
-  subscribe(
-    channel: string,
-    listener: (msg: Message) => void,
-  ): () => void {
+  subscribe(channel: string, listener: (msg: Message) => void): () => void {
     let listeners = this.channelListeners.get(channel);
     if (!listeners) {
       listeners = new Set();
@@ -58,9 +66,7 @@ export class MessageBus {
   }
 
   getHistory(channel: string, limit?: number): Message[] {
-    const channelMessages = this.messages.filter(
-      (m) => m.channel === channel,
-    );
+    const channelMessages = this.messages.filter((m) => m.channel === channel);
     if (limit !== undefined && limit >= 0) {
       if (limit === 0) return [];
       return channelMessages.slice(-limit).reverse();
@@ -69,9 +75,7 @@ export class MessageBus {
   }
 
   getMessagesFor(recipientId: string, limit?: number): Message[] {
-    const matching = this.messages.filter(
-      (m) => m.to === recipientId || m.to === "all",
-    );
+    const matching = this.messages.filter((m) => m.to === recipientId || m.to === "all");
     if (limit !== undefined && limit >= 0) {
       return matching.slice(-limit);
     }
@@ -109,8 +113,11 @@ export class MessageBus {
       for (const listener of channelSet) {
         try {
           listener(message);
-        } catch {
-          // A listener throwing should not break other listeners
+        } catch (err) {
+          logger.warn("Message listener threw an error", {
+            channel: message.channel,
+            error: err instanceof Error ? err.message : String(err),
+          });
         }
       }
     }
@@ -119,8 +126,11 @@ export class MessageBus {
     for (const listener of this.globalListeners) {
       try {
         listener(message);
-      } catch {
-        // A listener throwing should not break other listeners
+      } catch (err) {
+        logger.warn("Message listener threw an error", {
+          channel: message.channel,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
   }

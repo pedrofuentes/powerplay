@@ -6,14 +6,14 @@ Powerplay implements defense-in-depth security to ensure AI agents operate safel
 
 ### Risks Addressed
 
-| Threat | Impact | Mitigation |
-|--------|--------|------------|
-| **Arbitrary command execution** | System compromise | Command allowlist/denylist with user approval |
-| **File system access** | Data exfiltration, corruption | Working directory sandbox |
-| **Path traversal** | Access to sensitive files | Path validation, sandbox enforcement |
-| **Credential exposure** | API key theft | Environment isolation, audit logging |
-| **Resource exhaustion** | DoS, cost overruns | Token budgets, rate limiting |
-| **Malicious tool injection** | Arbitrary code execution | Tool validation, sandbox mode |
+| Threat                          | Impact                        | Mitigation                                    |
+| ------------------------------- | ----------------------------- | --------------------------------------------- |
+| **Arbitrary command execution** | System compromise             | Command allowlist/denylist with user approval |
+| **File system access**          | Data exfiltration, corruption | Working directory sandbox                     |
+| **Path traversal**              | Access to sensitive files     | Path validation, sandbox enforcement          |
+| **Credential exposure**         | API key theft                 | Environment isolation, audit logging          |
+| **Resource exhaustion**         | DoS, cost overruns            | Token budgets, rate limiting                  |
+| **Malicious tool injection**    | Arbitrary code execution      | Tool validation, sandbox mode                 |
 
 ## Security Layers
 
@@ -23,22 +23,22 @@ Agents may need to execute shell commands. The security policy controls what's a
 
 ```typescript
 interface CommandPolicy {
-  /** 
-   * Mode: 'strict' requires explicit allowlist, 
+  /**
+   * Mode: 'strict' requires explicit allowlist,
    * 'permissive' allows all except denylist,
    * 'interactive' prompts for unknown commands
    */
-  mode: 'strict' | 'permissive' | 'interactive';
-  
+  mode: "strict" | "permissive" | "interactive";
+
   /** Commands that are always allowed (in strict mode) */
   allowlist: string[];
-  
+
   /** Commands that are always blocked */
   denylist: string[];
-  
+
   /** Commands that require user approval each time */
   requireApproval: string[];
-  
+
   /** Commands permanently approved by the user */
   permanentlyApproved: string[];
 }
@@ -49,27 +49,32 @@ interface CommandPolicy {
 These commands are blocked by default as they pose significant risk:
 
 **Destructive Operations:**
+
 - `rm -rf /`, `rm -rf ~`, `rm -rf *` (recursive delete of root/home/all)
 - `format`, `mkfs`, `fdisk` (disk formatting)
 - `dd` (raw disk access)
 
 **Privilege Escalation:**
+
 - `sudo`, `su`, `runas` (running as different user)
 - `chmod 777`, `chmod -R 777` (world-writable permissions)
 - `chown`, `chgrp` (ownership changes)
 
 **Network/Remote Access:**
+
 - `curl | sh`, `wget | sh` (remote code execution)
 - `nc`, `netcat`, `ncat` (network backdoors)
 - `ssh`, `scp` (remote access)
 - `ftp`, `sftp` (file transfer)
 
 **System Modification:**
+
 - `shutdown`, `reboot`, `halt`, `poweroff`
 - `kill -9`, `killall`, `pkill`
 - Environment variable exports with sensitive names
 
 **Git Dangerous Operations:**
+
 - `git push --force`
 - `git reset --hard` on non-working-directory repos
 - `git clean -fdx` (deletes untracked files)
@@ -82,16 +87,16 @@ Agents are restricted to operate within a defined sandbox:
 interface FileSystemPolicy {
   /** Root directory for agent operations (defaults to cwd) */
   workingDirectory: string;
-  
+
   /** Whether to allow operations above workingDirectory */
-  allowParentAccess: boolean;  // default: false
-  
+  allowParentAccess: boolean; // default: false
+
   /** Paths that are always blocked (absolute or relative patterns) */
   blockedPaths: string[];
-  
+
   /** File patterns that are read-only */
   readOnlyPatterns: string[];
-  
+
   /** Maximum file size agents can create (bytes) */
   maxFileSize: number;
 }
@@ -111,6 +116,7 @@ interface FileSystemPolicy {
 Before agents can operate in a directory, it must be explicitly trusted. This adds an extra layer of confirmation to prevent accidental file modifications.
 
 **Trust prompt** (shown on first `powerplay run` in a directory):
+
 ```
 ⚠️  Directory not trusted: /home/user/projects/my-app
 Agents will have read/write access to files in this directory.
@@ -123,6 +129,7 @@ Trust this directory? [y]es / [a]lways / [n]o:
 - `n` (no) — Abort the command
 
 **Managing trust:**
+
 ```bash
 powerplay security trust              # Trust current directory (full access)
 powerplay security trust --read-only  # Trust with read-only access
@@ -134,16 +141,19 @@ powerplay security list-trusted --cleanup  # Remove expired entries
 ```
 
 **Trust modes:**
+
 - `full` (default) — Read, write, and delete access
 - `read-only` — Read access only, no modifications
 
 **Automatic trust:**
 The following directories are implicitly trusted:
+
 - **System temp directories** — `$TEMP`, `$TMPDIR`, `/tmp` (full access)
 - **Directories with `.powerplay.json`** — Project configs indicate trusted workspace (full access)
 - **Sandbox directories** — When dev mode is enabled
 
 **Trust storage** — `~/.powerplay/config.json`:
+
 ```json
 {
   "trustedDirectories": [
@@ -161,6 +171,7 @@ The following directories are implicitly trusted:
 Certain sensitive files are protected even within trusted directories. Agents cannot read or modify these files unless explicitly unprotected.
 
 **Default protected patterns:**
+
 - `.env`, `.env.*` — Environment secrets
 - `*.pem`, `*.key`, `*.p12`, `*.pfx` — Certificates/keys
 - `id_rsa*`, `id_ed25519*`, `id_ecdsa*` — SSH keys
@@ -170,6 +181,7 @@ Certain sensitive files are protected even within trusted directories. Agents ca
 - `**/.aws/credentials`, `**/.kube/config` — Cloud configs
 
 **Managing protected files:**
+
 ```bash
 powerplay security protected-files     # List all patterns
 powerplay security unprotect file.env  # Allow agent access
@@ -177,11 +189,10 @@ powerplay security protect file.env    # Re-protect a file
 ```
 
 **Config override** — `~/.powerplay/config.json`:
+
 ```json
 {
-  "unprotectedFiles": [
-    "/path/to/explicitly/allowed.env"
-  ]
+  "unprotectedFiles": ["/path/to/explicitly/allowed.env"]
 }
 ```
 
@@ -203,15 +214,17 @@ When an agent needs to perform a restricted action:
 
 1. **Check policy** - Is this explicitly allowed/denied?
 2. **If unknown in interactive mode** - Prompt user:
+
    ```
    ⚠️  Agent "developer" wants to execute: npm install lodash
-   
+
    [a] Allow once
    [p] Allow permanently (add to allowlist)
-   [d] Deny once  
+   [d] Deny once
    [b] Block permanently (add to denylist)
    [?] Show full command details
    ```
+
 3. **Log decision** - Record what was allowed/denied for audit
 
 ### 4. Tool Validation
@@ -222,13 +235,13 @@ Plugins and tools are validated before execution:
 interface ToolPolicy {
   /** Whether to allow loading external plugins */
   allowExternalPlugins: boolean;
-  
+
   /** Trusted plugin sources (npm scopes, git repos) */
   trustedSources: string[];
-  
+
   /** Whether tools can access network */
   allowNetworkAccess: boolean;
-  
+
   /** Whether tools can spawn subprocesses */
   allowSubprocesses: boolean;
 }
@@ -242,11 +255,17 @@ All security-relevant events are logged:
 interface AuditEntry {
   timestamp: Date;
   agentId: string;
-  action: 'command_exec' | 'file_read' | 'file_write' | 'file_delete' | 
-          'tool_call' | 'permission_request' | 'permission_denied';
-  target: string;  // command, path, or tool name
+  action:
+    | "command_exec"
+    | "file_read"
+    | "file_write"
+    | "file_delete"
+    | "tool_call"
+    | "permission_request"
+    | "permission_denied";
+  target: string; // command, path, or tool name
   allowed: boolean;
-  approvedBy?: 'policy' | 'user' | 'permanent';
+  approvedBy?: "policy" | "user" | "permanent";
   details?: Record<string, unknown>;
 }
 ```
@@ -307,7 +326,7 @@ powerplay security permissions
 # Add to allowlist
 powerplay security allow "npm install"
 
-# Add to denylist  
+# Add to denylist
 powerplay security deny "rm -rf"
 
 # Remove a rule

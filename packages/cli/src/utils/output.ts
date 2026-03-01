@@ -39,9 +39,7 @@ export function table(headers: string[], rows: string[][]): void {
   });
 
   // Print header row
-  const headerLine = headers
-    .map((h, i) => padCell(h, widths[i]))
-    .join("  ");
+  const headerLine = headers.map((h, i) => padCell(h, widths[i])).join("  ");
   console.log(chalk.bold(headerLine));
 
   // Print separator
@@ -50,20 +48,14 @@ export function table(headers: string[], rows: string[][]): void {
 
   // Print data rows
   for (const row of rows) {
-    const line = row
-      .map((cell, i) => padCell(cell ?? "", widths[i]))
-      .join("  ");
+    const line = row.map((cell, i) => padCell(cell ?? "", widths[i])).join("  ");
     console.log(line);
   }
 }
 
 // ── Agent status indicator ──────────────────────────────────────────────────
 
-export function agentStatus(
-  name: string,
-  status: string,
-  task?: string,
-): string {
+export function agentStatus(name: string, status: string, task?: string): string {
   const statusColors: Record<string, (s: string) => string> = {
     idle: chalk.dim,
     busy: chalk.yellow,
@@ -108,18 +100,13 @@ export function taskStatus(status: string): string {
 
 // ── Progress bar ────────────────────────────────────────────────────────────
 
-export function progressBar(
-  current: number,
-  total: number,
-  width: number = 30,
-): string {
+export function progressBar(current: number, total: number, width: number = 30): string {
   if (total <= 0) return chalk.dim("░".repeat(width)) + " 0%";
 
   const ratio = Math.min(current / total, 1);
   const filled = Math.round(ratio * width);
   const empty = width - filled;
-  const bar =
-    chalk.green("█".repeat(filled)) + chalk.dim("░".repeat(empty));
+  const bar = chalk.green("█".repeat(filled)) + chalk.dim("░".repeat(empty));
   const pct = Math.round(ratio * 100);
   return `${bar} ${pct}%`;
 }

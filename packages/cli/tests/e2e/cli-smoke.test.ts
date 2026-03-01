@@ -19,9 +19,7 @@ function run(args: string[], env?: Record<string, string>) {
 describe("CLI smoke tests", () => {
   beforeAll(() => {
     if (!existsSync(CLI_PATH)) {
-      throw new Error(
-        `CLI binary not found at ${CLI_PATH}. Run 'pnpm build' first.`,
-      );
+      throw new Error(`CLI binary not found at ${CLI_PATH}. Run 'pnpm build' first.`);
     }
     tempHome = mkdtempSync(join(tmpdir(), "powerplay-e2e-"));
   });

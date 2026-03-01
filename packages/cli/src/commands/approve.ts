@@ -1,14 +1,8 @@
 import { Command } from "commander";
 import { loadConfig } from "../utils/config.js";
-import {
-  success,
-  error,
-} from "../utils/output.js";
+import { success, error } from "../utils/output.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
-import {
-  Orchestrator,
-  TaskStore,
-} from "@powerplay/core";
+import { Orchestrator, TaskStore } from "@powerplay/core";
 
 // ── Approve command ─────────────────────────────────────────────────────────
 // Note: approve/reject don't need an AI provider - they're just task state changes

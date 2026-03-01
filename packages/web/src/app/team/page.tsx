@@ -17,9 +17,7 @@ export default function TeamPage(): React.JSX.Element {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 mb-1">Team</h1>
         <div className={`${card} text-center py-12 px-8 max-w-[500px] mx-auto mt-16`}>
-          <h2 className="text-xl text-slate-700 mb-4 mt-0">
-            No team configured
-          </h2>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">No team configured</h2>
           <p className="text-slate-500 mb-6 mt-0 leading-[1.6]">
             Create a team using the CLI to see its composition here.
           </p>
@@ -39,16 +37,12 @@ export default function TeamPage(): React.JSX.Element {
       <p className="text-slate-500 mb-8 mt-0">{team.description}</p>
 
       {/* Manager Card */}
-      <h2 className="text-[1.1rem] font-semibold text-slate-700 mb-4 mt-0">
-        Team Manager
-      </h2>
+      <h2 className="text-[1.1rem] font-semibold text-slate-700 mb-4 mt-0">Team Manager</h2>
       <div className={`${card} border-l-4 border-l-amber-500 mb-8`}>
         <div className="flex justify-between items-start">
           <div>
             <div className="flex items-center gap-3 mb-2">
-              <h3 className="m-0 text-slate-900 text-[1.1rem]">
-                {team.manager.name}
-              </h3>
+              <h3 className="m-0 text-slate-900 text-[1.1rem]">{team.manager.name}</h3>
               <StatusBadge status="active" variant="member" />
             </div>
             <p className="mb-1 mt-0 text-slate-600 text-[0.9rem]">
@@ -67,7 +61,10 @@ export default function TeamPage(): React.JSX.Element {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {team.manager.skills.map((skill) => (
-            <span key={skill.name} className="inline-flex items-center gap-[0.35rem] py-[0.2rem] px-2 rounded-md bg-slate-100 text-xs text-slate-600">
+            <span
+              key={skill.name}
+              className="inline-flex items-center gap-[0.35rem] py-[0.2rem] px-2 rounded-md bg-slate-100 text-xs text-slate-600"
+            >
               {skill.name}
               <StatusBadge status={skill.level} variant="skill" />
             </span>
@@ -90,9 +87,7 @@ export default function TeamPage(): React.JSX.Element {
               <div className="flex justify-between items-start">
                 <div>
                   <div className="flex items-center gap-3 mb-2">
-                    <h3 className="m-0 text-slate-900">
-                      {member.agent.name}
-                    </h3>
+                    <h3 className="m-0 text-slate-900">{member.agent.name}</h3>
                     <StatusBadge status={member.status} variant="member" />
                   </div>
                   <p className="mb-1 mt-0 text-slate-600 text-[0.85rem]">
@@ -107,13 +102,14 @@ export default function TeamPage(): React.JSX.Element {
                 </Link>
               </div>
               {member.currentTask && (
-                <p className="mt-2 mb-0 text-xs text-amber-500">
-                  Working on: {member.currentTask}
-                </p>
+                <p className="mt-2 mb-0 text-xs text-amber-500">Working on: {member.currentTask}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-[0.4rem]">
                 {member.agent.skills.map((skill) => (
-                  <span key={skill.name} className="inline-flex items-center gap-[0.35rem] py-[0.2rem] px-2 rounded-md bg-slate-100 text-xs text-slate-600">
+                  <span
+                    key={skill.name}
+                    className="inline-flex items-center gap-[0.35rem] py-[0.2rem] px-2 rounded-md bg-slate-100 text-xs text-slate-600"
+                  >
                     {skill.name}
                     <StatusBadge status={skill.level} variant="skill" />
                   </span>

@@ -42,10 +42,7 @@ describe("POST /api/tasks/[id]/reject", () => {
     };
     mockGet.mockReturnValue(task);
 
-    const response = await POST(
-      makeRequest({ reason: "Not relevant" }),
-      makeContext("task-1"),
-    );
+    const response = await POST(makeRequest({ reason: "Not relevant" }), makeContext("task-1"));
 
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -54,7 +51,7 @@ describe("POST /api/tasks/[id]/reject", () => {
     expect(mockSave).toHaveBeenCalledOnce();
   });
 
-  it("uses default reason when no body is provided", async () => {
+  it("returns 400 when no body is provided", async () => {
     const task = {
       id: "task-1",
       title: "Review PR",
@@ -68,9 +65,9 @@ describe("POST /api/tasks/[id]/reject", () => {
     });
     const response = await POST(request, makeContext("task-1"));
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(400);
     const body = await response.json();
-    expect(body.result).toBe("Rejected by user");
+    expect(body.error).toContain("reason is required");
   });
 
   it("returns 404 when task does not exist", async () => {

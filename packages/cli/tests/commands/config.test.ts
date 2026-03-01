@@ -23,9 +23,7 @@ vi.mock("node:fs", () => ({
   existsSync: vi.fn((path: string) => mockFs[path.replace(/\\/g, "/")] !== undefined),
   readdirSync: vi.fn((dirPath: string) => {
     const normalizedDir = dirPath.replace(/\\/g, "/");
-    const prefix = normalizedDir.endsWith("/")
-      ? normalizedDir
-      : normalizedDir + "/";
+    const prefix = normalizedDir.endsWith("/") ? normalizedDir : normalizedDir + "/";
     return Object.keys(mockFs)
       .filter((p) => {
         if (!p.startsWith(prefix)) return false;
@@ -451,17 +449,13 @@ describe("config command", () => {
   });
 
   it("should import createConfigCommand without error", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
     const cmd = createConfigCommand();
     expect(cmd.name()).toBe("config");
   });
 
   it("should have set, get, list, and path subcommands", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
     const cmd = createConfigCommand();
     const subcommands = cmd.commands.map((c) => c.name());
     expect(subcommands).toContain("set");
@@ -471,9 +465,7 @@ describe("config command", () => {
   });
 
   it("should execute config path without error", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
     const cmd = createConfigCommand();
     await cmd.parseAsync(["path"], { from: "user" });
     expect(consoleLogs.length).toBeGreaterThan(0);
@@ -482,9 +474,7 @@ describe("config command", () => {
   });
 
   it("should set and get a config value", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const setCmd = createConfigCommand();
     await setCmd.parseAsync(["set", "default-team", "my-team"], {
@@ -500,31 +490,21 @@ describe("config command", () => {
   });
 
   it("should reject unknown config keys on set", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
     const cmd = createConfigCommand();
     await cmd.parseAsync(["set", "unknown-key", "value"], { from: "user" });
-    expect(
-      consoleErrors.some((l) => l.includes("Unknown config key")),
-    ).toBe(true);
+    expect(consoleErrors.some((l) => l.includes("Unknown config key"))).toBe(true);
   });
 
   it("should reject unknown config keys on get", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
     const cmd = createConfigCommand();
     await cmd.parseAsync(["get", "bad-key"], { from: "user" });
-    expect(
-      consoleErrors.some((l) => l.includes("Unknown config key")),
-    ).toBe(true);
+    expect(consoleErrors.some((l) => l.includes("Unknown config key"))).toBe(true);
   });
 
   it("should list all config values", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const setCmd = createConfigCommand();
     await setCmd.parseAsync(["set", "default-team", "listed-team"], {
@@ -541,15 +521,12 @@ describe("config command", () => {
   });
 
   it("should mask API key in output", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const setCmd = createConfigCommand();
-    await setCmd.parseAsync(
-      ["set", "anthropic-key", "sk-ant-api-1234567890abcdef"],
-      { from: "user" },
-    );
+    await setCmd.parseAsync(["set", "anthropic-key", "sk-ant-api-1234567890abcdef"], {
+      from: "user",
+    });
 
     const allOutput = consoleLogs.join("\n");
     expect(allOutput).not.toContain("sk-ant-api-1234567890abcdef");
@@ -558,9 +535,7 @@ describe("config command", () => {
   });
 
   it("should show not set for missing values", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const cmd = createConfigCommand();
     await cmd.parseAsync(["get", "default-team"], { from: "user" });
@@ -569,9 +544,7 @@ describe("config command", () => {
   });
 
   it("should set default-model with valid model name", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const cmd = createConfigCommand();
     await cmd.parseAsync(["set", "default-model", "claude-haiku"], {
@@ -584,9 +557,7 @@ describe("config command", () => {
   });
 
   it("should reject invalid model name without dashes for default-model", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const cmd = createConfigCommand();
     // Use a model name without dashes to trigger the "Invalid model" error
@@ -598,9 +569,7 @@ describe("config command", () => {
   });
 
   it("should attempt validation for custom model IDs with dashes", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const cmd = createConfigCommand();
     // Custom model IDs with dashes trigger validation via API test call
@@ -609,20 +578,20 @@ describe("config command", () => {
     await cmd.parseAsync(["set", "default-model", "gpt-4o-custom"], {
       from: "user",
     });
-    
+
     // Should NOT see the "Invalid model" error - custom models are validated, not rejected outright
-    expect(consoleErrors.some((l) => l.includes("Invalid model") && !l.includes("custom"))).toBe(false);
+    expect(consoleErrors.some((l) => l.includes("Invalid model") && !l.includes("custom"))).toBe(
+      false,
+    );
     // Should see validation-related messages (info or error about validation)
-    const hasValidationMessage = 
+    const hasValidationMessage =
       consoleLogs.some((l) => l.includes("Validating")) ||
       consoleErrors.some((l) => l.includes("validation"));
     expect(hasValidationMessage).toBe(true);
   });
 
   it("should include default-model in config list", async () => {
-    const { createConfigCommand } = await import(
-      "../../src/commands/config.js"
-    );
+    const { createConfigCommand } = await import("../../src/commands/config.js");
 
     const cmd = createConfigCommand();
     await cmd.parseAsync(["list"], { from: "user" });

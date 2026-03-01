@@ -108,15 +108,39 @@ vi.mock("@powerplay/core", () => ({
   createProvider: vi.fn(() => ({
     name: "anthropic",
     models: [
-      { id: "claude-sonnet", apiId: "claude-sonnet-4-6", description: "Best balance of speed and intelligence (default)" },
-      { id: "claude-opus", apiId: "claude-opus-4-6", description: "Highest intelligence, best for complex reasoning" },
-      { id: "claude-haiku", apiId: "claude-haiku-4-5-20251001", description: "Fastest and most cost-effective" },
+      {
+        id: "claude-sonnet",
+        apiId: "claude-sonnet-4-6",
+        description: "Best balance of speed and intelligence (default)",
+      },
+      {
+        id: "claude-opus",
+        apiId: "claude-opus-4-6",
+        description: "Highest intelligence, best for complex reasoning",
+      },
+      {
+        id: "claude-haiku",
+        apiId: "claude-haiku-4-5-20251001",
+        description: "Fastest and most cost-effective",
+      },
     ],
   })),
   SUPPORTED_MODELS: [
-    { id: "claude-sonnet", apiId: "claude-sonnet-4-6", description: "Best balance of speed and intelligence (default)" },
-    { id: "claude-opus", apiId: "claude-opus-4-6", description: "Highest intelligence, best for complex reasoning" },
-    { id: "claude-haiku", apiId: "claude-haiku-4-5-20251001", description: "Fastest and most cost-effective" },
+    {
+      id: "claude-sonnet",
+      apiId: "claude-sonnet-4-6",
+      description: "Best balance of speed and intelligence (default)",
+    },
+    {
+      id: "claude-opus",
+      apiId: "claude-opus-4-6",
+      description: "Highest intelligence, best for complex reasoning",
+    },
+    {
+      id: "claude-haiku",
+      apiId: "claude-haiku-4-5-20251001",
+      description: "Fastest and most cost-effective",
+    },
   ],
   TeamBuilder: vi.fn(() => ({
     setName: vi.fn().mockReturnThis(),
@@ -186,7 +210,14 @@ import { createPlanCommand } from "../../src/commands/plan.js";
 import { createApproveCommand, createRejectCommand } from "../../src/commands/approve.js";
 import { createStatusCommand } from "../../src/commands/status.js";
 import { createRunCommand } from "../../src/commands/run.js";
-import { loadConfig, loadEffectiveConfig, getTeamStore, resolveProviderConfig, isDirectoryTrusted, trustDirectory } from "../../src/utils/config.js";
+import {
+  loadConfig,
+  loadEffectiveConfig,
+  getTeamStore,
+  resolveProviderConfig,
+  isDirectoryTrusted,
+  trustDirectory,
+} from "../../src/utils/config.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -341,7 +372,10 @@ describe("CLI commands", () => {
     });
 
     it("shows error when team not found", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "missing-team", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "missing-team",
+        teamSource: "global",
+      });
 
       const cmd = createPlanCommand();
       await cmd.parseAsync(["node", "test", "Build auth"]);
@@ -350,7 +384,10 @@ describe("CLI commands", () => {
     });
 
     it("calls orchestrator.streamPlan with objective (streaming default)", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.listAllTasks.mockReturnValue([
         {
@@ -370,7 +407,10 @@ describe("CLI commands", () => {
     });
 
     it("calls orchestrator.plan with --no-stream", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.plan.mockResolvedValue([]);
       mockOrchestrator.listAllTasks.mockReturnValue([
@@ -390,7 +430,10 @@ describe("CLI commands", () => {
     });
 
     it("warns when plan returns empty tasks", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.listAllTasks.mockReturnValue([]);
 
@@ -512,7 +555,13 @@ describe("CLI commands", () => {
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
         { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
-        { id: "t2", title: "Write tests", status: "in_progress", assignee: "dev-1", priority: "medium" },
+        {
+          id: "t2",
+          title: "Write tests",
+          status: "in_progress",
+          assignee: "dev-1",
+          priority: "medium",
+        },
       ]);
 
       const cmd = createStatusCommand();
@@ -535,7 +584,10 @@ describe("CLI commands", () => {
     });
 
     it("shows error when team not found", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "missing", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "missing",
+        teamSource: "global",
+      });
 
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test"]);
@@ -544,7 +596,10 @@ describe("CLI commands", () => {
     });
 
     it("executes all approved tasks", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -556,7 +611,10 @@ describe("CLI commands", () => {
     });
 
     it("streams specific task by ID (default)", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
 
       const cmd = createRunCommand();
@@ -566,7 +624,10 @@ describe("CLI commands", () => {
     });
 
     it("runs specific task by ID with --no-stream", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.runTask.mockResolvedValue(undefined);
 
@@ -577,7 +638,10 @@ describe("CLI commands", () => {
     });
 
     it("subscribes to events for live progress", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -588,7 +652,10 @@ describe("CLI commands", () => {
     });
 
     it("shows error when no API key", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       vi.mocked(resolveProviderConfig).mockImplementationOnce(() => {
         throw new Error("No API key");
@@ -605,7 +672,10 @@ describe("CLI commands", () => {
 
   describe("run command - dry run", () => {
     it("shows approved tasks in dry-run mode", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
         { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1" },
@@ -616,7 +686,9 @@ describe("CLI commands", () => {
       await cmd.parseAsync(["node", "test", "--dry-run"]);
 
       expect(captured.info.some((i) => i.includes("DRY RUN"))).toBe(true);
-      expect(captured.info.some((i) => i.includes("Approved tasks ready to execute: 1"))).toBe(true);
+      expect(captured.info.some((i) => i.includes("Approved tasks ready to execute: 1"))).toBe(
+        true,
+      );
       expect(captured.info.some((i) => i.includes("Task One"))).toBe(true);
       expect(captured.warn.some((w) => w.includes("1 tasks still pending approval"))).toBe(true);
       expect(captured.success.some((s) => s.includes("Dry run complete"))).toBe(true);
@@ -625,10 +697,19 @@ describe("CLI commands", () => {
     });
 
     it("shows specific task in dry-run mode", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
-        { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1", description: "Build the API" },
+        {
+          id: "t-1",
+          title: "Task One",
+          status: "approved",
+          assignee: "dev-1",
+          description: "Build the API",
+        },
       ]);
 
       const cmd = createRunCommand();
@@ -640,7 +721,10 @@ describe("CLI commands", () => {
     });
 
     it("shows error for unknown task in dry-run mode", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([]);
 
@@ -651,7 +735,10 @@ describe("CLI commands", () => {
     });
 
     it("shows budget in dry-run mode", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
         { id: "t-1", title: "Task One", status: "approved" },
@@ -665,7 +752,10 @@ describe("CLI commands", () => {
     });
 
     it("shows no pending warning when all tasks approved", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
         { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1" },
@@ -675,7 +765,9 @@ describe("CLI commands", () => {
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test", "--dry-run"]);
 
-      expect(captured.info.some((i) => i.includes("Approved tasks ready to execute: 2"))).toBe(true);
+      expect(captured.info.some((i) => i.includes("Approved tasks ready to execute: 2"))).toBe(
+        true,
+      );
       expect(captured.warn.some((w) => w.includes("pending approval"))).toBe(false);
     });
   });
@@ -685,7 +777,10 @@ describe("CLI commands", () => {
   describe("run command - trust handling", () => {
     it("calls trustDirectory with --trust-always when not yet trusted", async () => {
       vi.mocked(isDirectoryTrusted).mockReturnValueOnce(false);
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -697,7 +792,10 @@ describe("CLI commands", () => {
     });
 
     it("skips trustDirectory with --trust-always when already trusted", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -709,7 +807,10 @@ describe("CLI commands", () => {
     });
 
     it("proceeds with --trust flag", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -725,7 +826,10 @@ describe("CLI commands", () => {
 
   describe("run command - budget", () => {
     it("creates token tracker when --budget is specified", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -754,7 +858,9 @@ describe("CLI commands", () => {
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(captured.dim.some((d) => d.includes("Dev mode: file operations sandboxed"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("Dev mode: file operations sandboxed"))).toBe(
+        true,
+      );
       expect(mockOrchestrator.execute).toHaveBeenCalled();
     });
 
@@ -797,7 +903,10 @@ describe("CLI commands", () => {
 
   describe("run command - project config", () => {
     it("shows project config message when teamSource is project", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "project" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "project",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
@@ -812,14 +921,20 @@ describe("CLI commands", () => {
 
   describe("run command - delegate", () => {
     it("delegates to worker with --delegate flag", async () => {
-      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ defaultTeam: "alpha", teamSource: "global" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
 
       const { delegateToWorker } = await import("../../src/utils/jobs.js");
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test", "--delegate"]);
 
-      expect(delegateToWorker).toHaveBeenCalledWith("run", { taskId: undefined, teamName: "alpha" });
+      expect(delegateToWorker).toHaveBeenCalledWith("run", {
+        taskId: undefined,
+        teamName: "alpha",
+      });
     });
   });
 
@@ -850,7 +965,13 @@ describe("CLI commands", () => {
       mockTeams["alpha"] = sampleTeam;
       mockTaskStoreInstance.list.mockReturnValue([
         { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
-        { id: "t2", title: "Write tests", status: "in_progress", assignee: "dev-1", priority: "medium" },
+        {
+          id: "t2",
+          title: "Write tests",
+          status: "in_progress",
+          assignee: "dev-1",
+          priority: "medium",
+        },
         { id: "t3", title: "Deploy", status: "pending", priority: "low" },
       ]);
 

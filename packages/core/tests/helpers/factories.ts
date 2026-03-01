@@ -19,9 +19,7 @@ export function makeAgent(
       responsibilities: ["write code", "review PRs"],
       systemPrompt: "You are a developer agent.",
     },
-    skills: [
-      { name: "typescript", level: "senior", description: "TypeScript expertise" },
-    ],
+    skills: [{ name: "typescript", level: "senior", description: "TypeScript expertise" }],
     personality: "Helpful and thorough",
     tools: ["read_file", "write_file"],
     model: "claude-sonnet",

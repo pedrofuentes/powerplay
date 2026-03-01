@@ -3,6 +3,7 @@
 ## Completed
 
 ### Phase 1: Core Domain (MVP)
+
 - Agent registry with role-based identity (name, domain, capabilities, system prompt)
 - Team builder with manager/member hierarchy
 - Task board with state machine lifecycle (pending -> planned -> approved -> in_progress -> review -> completed)
@@ -14,10 +15,12 @@
 - 653 tests with full mocking (no real API calls)
 
 ### Phase 2: Domain Rename
+
 - Renamed from "copilot-leader" to "powerplay" across all packages
 - Renamed "leader" role to "manager" in domain model, templates, and tests
 
 ### Phase 3: Multi-Provider AI Engine
+
 - Extracted `OpenAICompatibleProvider` base class for reuse across OpenAI-format APIs
 - Refactored `GitHubModelsProvider` to extend `OpenAICompatibleProvider`
 - Refactored `CloudflareGatewayProvider` from inheritance to inner provider delegation
@@ -28,12 +31,14 @@
 - Full streaming support for both Anthropic and OpenAI-compatible formats
 
 ### Phase 4: Role & Team Expansion
+
 - 19 role templates across 5 categories (Engineering, Research, Design, Content, Marketing) plus General
 - 8 team presets covering all categories
 - Full Stack Team preset: 9 agents spanning engineering, design, and product management
 - Category-based filtering for presets and roles
 
 ### Phase 5: Init Wizard & CLI Enhancements
+
 - Interactive provider selection (Anthropic, Cloudflare AI Gateway, GitHub Models)
 - Upstream provider picker for Cloudflare with auth method choice
 - Model selection from provider's catalog
@@ -43,11 +48,13 @@
 - Streaming output renderer for real-time agent responses
 
 ### Phase 6: Memory & Knowledge
+
 - Agent memory system for cross-session context retention
 - Knowledge persistence layer
 - Memory-aware workflow integration
 
 ### Phase 7: Directory Trust & Security Enhancements
+
 - Directory trust system with prompt-based workflow (y/a/n)
 - Trust modes: `full` (read/write/delete) and `read-only`
 - Time-limited trust with `--expires <hours>` option
@@ -62,6 +69,7 @@
 - Security commands: `trust`, `untrust`, `list-trusted`, `protected-files`, `unprotect`, `protect`, `git-protect`
 
 ### Phase 8: Secure Credential Storage
+
 - System keychain integration via `keytar` (Windows Credential Manager, macOS Keychain, Linux libsecret)
 - `credentials` command: `status`, `set`, `get`, `delete`, `list`, `migrate`
 - Async credential resolution with priority: environment > keychain > config file
@@ -70,6 +78,7 @@
 - Graceful fallback when keychain unavailable
 
 ### Phase 9: Orchestration & Resilience
+
 - Task dependencies in planning via `set_dependency` manager tool
 - Agent-to-agent communication via `check_messages` tool
 - Team export/import CLI commands (`powerplay team export`, `powerplay team import`) in JSON format
@@ -81,6 +90,7 @@
 - Agent output artifacts — files/commands tracked as structured artifacts
 
 ### Phase 10: Cost Safeguards
+
 - Bounded manager loops — `decompose`, `streamDecompose`, `assignTasks`, `chat` capped at configurable `maxManagerIterations` (default: 20)
 - Budget re-check in all loops — `isOverBudget()` enforced after every API call in manager and orchestrator tool loops
 - Agent message rate limiting — `send_message` capped at `maxMessagesPerAgentPerTask` (default: 10) to prevent agent conversation loops
@@ -94,6 +104,7 @@
 - 9 new tests covering all safeguards
 
 ### Infrastructure
+
 - Test coverage expanded from 653 to 1264 tests
 - Background job system with worker process
 - `TESTING.md` documentation
@@ -128,7 +139,8 @@
 > Phases are ordered for logical implementation — each builds on the previous.
 
 ### Phase 10: Three-Layer Learning & Memory Architecture
-*Goal: Agents and teams get better over time, like real employees. Memory is structured, relevance-driven, and sustainable at scale.*
+
+_Goal: Agents and teams get better over time, like real employees. Memory is structured, relevance-driven, and sustainable at scale._
 
 #### Learning Scopes
 
@@ -184,7 +196,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Memory pruning: when a tier exceeds its size limit, lowest-relevance entries are archived or forgotten
 
 ### Phase 11: Agent Collaboration & Awareness
-*Goal: Agents work together like real teammates — consulting, waiting, unblocking each other.*
+
+_Goal: Agents work together like real teammates — consulting, waiting, unblocking each other._
 
 - [ ] **Inject pending messages into task context** — before `runTask()`, check MessageBus for unread messages and prepend them to the agent's prompt
 - [ ] **Mid-task help requests** — agent sends `send_message` to another agent, orchestrator routes the question, runs the recipient agent, returns the answer, and lets the original agent continue
@@ -198,7 +211,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting
 
 ### Phase 12: VP Directives & Quality Gates
-*Goal: The human has real leadership power, and output quality is enforced.*
+
+_Goal: The human has real leadership power, and output quality is enforced._
 
 - [ ] **`powerplay directive`** command — VP sets standing instructions all agents receive ("We follow TDD", "All functions need docstrings")
 - [ ] Directives persist in project config and inject into all agent system prompts
@@ -209,7 +223,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] **VP as unblock authority** — when agents are stuck waiting on each other, VP can intervene and provide direction
 
 ### Phase 13: Agent Specialization & Growth
-*Goal: Agents develop unique strengths based on track record.*
+
+_Goal: Agents develop unique strengths based on track record._
 
 - [ ] Track agent performance per skill domain (success rate, revision count, reviewer feedback)
 - [ ] Agent skill specialization — agents get better at tasks they've succeeded at before
@@ -218,7 +233,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Agent profiles — view an agent's history, strengths, and learnings
 
 ### Phase 14: Real-Time Web Dashboard
-*Goal: Watch your team work live — the "wow" moment.*
+
+_Goal: Watch your team work live — the "wow" moment._
 
 - [ ] SSE/WebSocket endpoint streaming orchestrator events in real-time
 - [ ] Live task kanban board — cards move as agents work
@@ -229,7 +245,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Team creation wizard matching CLI init flow
 
 ### Phase 15: Advanced Task System
-*Goal: Tasks behave like real project management.*
+
+_Goal: Tasks behave like real project management._
 
 - [ ] Sub-task decomposition — agents break large tasks into smaller ones
 - [ ] Task templates for common workflows (e.g., "implement feature" = design → code → test → review)
@@ -238,7 +255,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Multi-project portfolio view — "What are all my teams working on?"
 
 ### Phase 16: CLI & UX Polish
-*Goal: Professional-grade developer experience.*
+
+_Goal: Professional-grade developer experience._
 
 - [ ] Rich terminal UI with Ink components (spinners, progress bars, live task tracker)
 - [ ] Agent output streaming in chat with markdown rendering
@@ -247,7 +265,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Git safety patterns in command validator (block `push --force`, `reset --hard`)
 
 ### Phase 17: Provider & Infrastructure
-*Goal: Run anywhere, with any model.*
+
+_Goal: Run anywhere, with any model._
 
 - [ ] Add remaining Cloudflare upstream providers (Cohere, HuggingFace, etc.)
 - [x] Direct OpenAI provider
@@ -257,7 +276,8 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Team/task versioning and rollback
 
 ### Phase 18: Developer Ecosystem
-*Goal: Powerplay becomes extensible and integratable.*
+
+_Goal: Powerplay becomes extensible and integratable._
 
 - [ ] VS Code extension — manage teams, view tasks, chat with agents from the editor
 - [ ] Git integration as agent tool — agents use git via terminal access, safety patterns in command validator
@@ -265,6 +285,7 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Plugin marketplace — community-contributed roles, tools, and providers
 
 ### Security Enhancements (ongoing)
+
 - [x] Project boundary detection (auto-detect project root)
 - [ ] Suggest trusting entire project when running from subdirectory
 - [ ] Trust inheritance visualization in `security status`
@@ -272,38 +293,45 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Integrate git-tracked protection into file operations
 
 ### Technical Debt & Hardening (ongoing)
-*Issues identified during code audit — fix as encountered or before v1.0.*
+
+_Issues identified during code audit — fix as encountered or before v1.0._
 
 #### Data Integrity
+
 - [x] Atomic JSON writes (temp file + rename pattern) — prevents data corruption
 - [x] Dependency cycle detection — prevents silent infinite hangs
 - [x] Idempotency tracking — prevent duplicate task execution on crash/retry
 - [x] Transactional task transitions — validate dependencies before state changes
 
 #### Performance & Scale
+
 - [ ] Manager bottleneck — decompose tasks in bulk (JSON output) instead of sequential tool calls
 - [ ] System prompt optimization — summarize skills/responsibilities to reduce per-call token waste
 - [ ] Knowledge context summarization — compress related entries instead of sending raw text
 - [x] Manager team description caching — don't rebuild member list on every decompose call
 
 #### Error Handling
+
 - [x] Actionable error messages — include fix instructions (e.g., "run `pp run --budget 20000`")
 - [x] Transient error user feedback — show retry progress ("Rate limited. Retrying in 30s — attempt 2/3")
 - [x] Provider-specific error wrapping — catch and contextualize per-provider errors
 
 #### Model Compatibility
+
 - [ ] Provider-aware tool handling — account for Claude vs GPT tool calling differences
 - [ ] Tool definition validation per provider — skip unsupported tools
 - [ ] Streaming behavior normalization — consistent events across providers
 
 #### Security Hardening
+
 - [x] Defense-in-depth documentation — clarify builtin tool security flow
 - [x] Review state wired — completed tasks route to reviewer agent when available
 - [x] Rate limiting on tool calls — prevent agent tool spam
 - [x] Symlink resolution in path validation — prevent symlink escape from sandbox
 
 #### Scale & Concurrency
-*What breaks at 20 agents, 500 tasks, or large projects — address before production use.*
+
+_What breaks at 20 agents, 500 tasks, or large projects — address before production use._
 
 - [ ] **Session partitioning** — start fresh sessions per task batch instead of unbounded history growth; carry forward only core + consolidated memories
 - [ ] **Batch task creation** — manager outputs a structured JSON plan in one LLM call instead of calling `create_task` 50 times sequentially (quadratic cost reduction)

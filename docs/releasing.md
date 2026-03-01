@@ -6,11 +6,11 @@ This document describes the release process and branching strategy for Powerplay
 
 Powerplay supports three release channels:
 
-| Channel | npm Tag | Stability | Audience |
-|---------|---------|-----------|----------|
-| **stable** | `latest` | Production-ready | All users |
-| **beta** | `beta` | Release candidates | Early adopters |
-| **edge** | `next` | Latest development | Contributors |
+| Channel    | npm Tag  | Stability          | Audience       |
+| ---------- | -------- | ------------------ | -------------- |
+| **stable** | `latest` | Production-ready   | All users      |
+| **beta**   | `beta`   | Release candidates | Early adopters |
+| **edge**   | `next`   | Latest development | Contributors   |
 
 ### Installing a Channel
 
@@ -58,11 +58,11 @@ main ─────────────────────────
 
 ### Branch Rules
 
-| Branch/Tag | Purpose | CI | npm publish |
-|------------|---------|-------|-------------|
-| `main` | Development trunk | ✓ CI on every push | Nightly edge releases |
-| `v*-beta.*` | Release candidates | ✓ CI + release | `@beta` |
-| `v*` | Stable releases | ✓ CI + release | `@latest` |
+| Branch/Tag  | Purpose            | CI                 | npm publish           |
+| ----------- | ------------------ | ------------------ | --------------------- |
+| `main`      | Development trunk  | ✓ CI on every push | Nightly edge releases |
+| `v*-beta.*` | Release candidates | ✓ CI + release     | `@beta`               |
+| `v*`        | Stable releases    | ✓ CI + release     | `@latest`             |
 
 ### No Long-Lived Branches
 
@@ -100,6 +100,7 @@ git push origin v1.0.0-beta.1
 ### Edge Release (Automatic)
 
 Edge releases are automatic:
+
 - **Nightly**: Runs at 2 AM UTC if there are new commits
 - **Manual**: Trigger via GitHub Actions workflow_dispatch
 
@@ -167,8 +168,8 @@ npm dist-tag add @powerplay/cli@0.9.0 latest
 
 Configure these in GitHub repository settings:
 
-| Secret | Purpose |
-|--------|---------|
+| Secret      | Purpose                      |
+| ----------- | ---------------------------- |
 | `NPM_TOKEN` | npm publish automation token |
 
 ## Post-Release Checklist

@@ -137,11 +137,7 @@ export class DuplicateMemberError extends PowerplayError {
   readonly teamId?: string;
   readonly reason: "exists" | "is-manager";
 
-  constructor(
-    agentId: string,
-    reason: "exists" | "is-manager",
-    teamId?: string,
-  ) {
+  constructor(agentId: string, reason: "exists" | "is-manager", teamId?: string) {
     const msg =
       reason === "is-manager"
         ? `Agent "${agentId}" is already the team manager`
@@ -173,9 +169,10 @@ export class InvalidTransitionError extends PowerplayError {
       completed: [],
     };
     const valid = validTargets[from] ?? [];
-    const suggestions = valid.length > 0
-      ? [`Valid transitions from "${from}": ${valid.join(", ")}`]
-      : [`"${from}" is a terminal state with no valid transitions`];
+    const suggestions =
+      valid.length > 0
+        ? [`Valid transitions from "${from}": ${valid.join(", ")}`]
+        : [`"${from}" is a terminal state with no valid transitions`];
     super(
       ErrorCode.INVALID_TRANSITION,
       `Invalid transition from "${from}" to "${to}". ${suggestions[0]}`,
@@ -326,10 +323,7 @@ export class ModelTokenLimitError extends PowerplayError {
     const suggestStr = options?.suggestions?.length
       ? `\nTry a model with higher limits: ${options.suggestions.join(", ")}`
       : "";
-    super(
-      ErrorCode.MODEL_TOKEN_LIMIT,
-      `Request too large for ${model}${maxStr}.${suggestStr}`,
-    );
+    super(ErrorCode.MODEL_TOKEN_LIMIT, `Request too large for ${model}${maxStr}.${suggestStr}`);
     this.name = "ModelTokenLimitError";
     this.model = model;
     this.provider = provider;

@@ -52,38 +52,26 @@ export default function ApprovalsPage(): React.JSX.Element {
   return (
     <div>
       <h1 className="text-2xl font-bold text-slate-900 mb-1">Approval Queue</h1>
-      <p className="text-slate-500 mb-8 mt-0">
-        Review and approve agent plans before execution
-      </p>
+      <p className="text-slate-500 mb-8 mt-0">Review and approve agent plans before execution</p>
 
       {plannedTasks.length === 0 ? (
         <div className={`${card} text-center py-12 px-8 max-w-[500px] mx-auto mt-16`}>
-          <h2 className="text-xl text-slate-700 mb-4 mt-0">
-            No tasks awaiting approval
-          </h2>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">No tasks awaiting approval</h2>
           <p className="text-slate-500 mb-4 mt-0 leading-[1.6]">
             Tasks with status &quot;planned&quot; will appear here for review.
           </p>
-          <Link
-            href="/tasks"
-            className="text-blue-500 no-underline font-semibold text-[0.85rem]"
-          >
+          <Link href="/tasks" className="text-blue-500 no-underline font-semibold text-[0.85rem]">
             View task board
           </Link>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
           {plannedTasks.map((task) => (
-            <div
-              key={task.id}
-              className={`${card} border-l-4 border-l-violet-500`}
-            >
+            <div key={task.id} className={`${card} border-l-4 border-l-violet-500`}>
               <div className="flex justify-between items-start mb-3">
                 <div>
                   <div className="flex items-center gap-3">
-                    <h3 className="m-0 text-slate-900 text-[1.05rem]">
-                      {task.title}
-                    </h3>
+                    <h3 className="m-0 text-slate-900 text-[1.05rem]">{task.title}</h3>
                     <StatusBadge status="planned" variant="task" />
                     {task.priority && <StatusBadge status={task.priority} variant="priority" />}
                   </div>
@@ -93,15 +81,11 @@ export default function ApprovalsPage(): React.JSX.Element {
                     </p>
                   )}
                 </div>
-                <span className="text-[0.7rem] text-slate-400 whitespace-nowrap">
-                  {task.id}
-                </span>
+                <span className="text-[0.7rem] text-slate-400 whitespace-nowrap">{task.id}</span>
               </div>
 
               {task.description && (
-                <p className="mb-3 mt-0 text-slate-600 text-sm leading-[1.6]">
-                  {task.description}
-                </p>
+                <p className="mb-3 mt-0 text-slate-600 text-sm leading-[1.6]">{task.description}</p>
               )}
 
               {task.plan && (
@@ -118,7 +102,10 @@ export default function ApprovalsPage(): React.JSX.Element {
               <div className="flex gap-3 items-center">
                 <form action={approveTask}>
                   <input type="hidden" name="taskId" value={task.id} />
-                  <button type="submit" className="py-2 px-4 bg-emerald-500 text-white border-none rounded-lg text-[0.8rem] font-semibold cursor-pointer">
+                  <button
+                    type="submit"
+                    className="py-2 px-4 bg-emerald-500 text-white border-none rounded-lg text-[0.8rem] font-semibold cursor-pointer"
+                  >
                     Approve
                   </button>
                 </form>
@@ -132,7 +119,10 @@ export default function ApprovalsPage(): React.JSX.Element {
                     placeholder="Rejection reason (optional)"
                     className="py-2 px-3 border border-slate-300 rounded-lg text-[0.8rem] w-60 outline-none"
                   />
-                  <button type="submit" className="py-2 px-4 bg-red-500 text-white border-none rounded-lg text-[0.8rem] font-semibold cursor-pointer">
+                  <button
+                    type="submit"
+                    className="py-2 px-4 bg-red-500 text-white border-none rounded-lg text-[0.8rem] font-semibold cursor-pointer"
+                  >
                     Reject
                   </button>
                 </form>

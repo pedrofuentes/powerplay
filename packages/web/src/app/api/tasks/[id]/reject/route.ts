@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getTaskStore } from "@/lib/store";
 import { requireAuth } from "@/lib/auth";
+
+const RejectTaskSchema = z.object({
+  reason: z.string().min(1, "reason is required"),
+});
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -27,23 +32,31 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
     );
   }
 
-  let reason = "Rejected by user";
   try {
     const body = (await request.json()) as Record<string, unknown>;
-    if (body.reason && typeof body.reason === "string") {
-      reason = body.reason;
+    const parsed = RejectTaskSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: parsed.error.issues },
+        { status: 400 },
+      );
     }
+
+    const { reason } = parsed.data;
+
+    const updated = {
+      ...task,
+      status: "rejected" as const,
+      result: reason,
+      updatedAt: new Date(),
+    };
+    store.save(updated);
+
+    return NextResponse.json(updated);
   } catch {
-    // No body or invalid JSON — use default reason
+    return NextResponse.json(
+      { error: "Invalid request body — reason is required" },
+      { status: 400 },
+    );
   }
-
-  const updated = {
-    ...task,
-    status: "rejected" as const,
-    result: reason,
-    updatedAt: new Date(),
-  };
-  store.save(updated);
-
-  return NextResponse.json(updated);
 }

@@ -84,17 +84,18 @@ describe("POST /api/tasks", () => {
 
     expect(response.status).toBe(400);
     const body = await response.json();
-    expect(body.error).toBe("title is required");
+    expect(body.error).toBe("Validation failed");
+    expect(body.details).toBeDefined();
   });
 
-  it("returns 400 when createdBy is missing", async () => {
+  it("uses default createdBy when not provided", async () => {
     const req = makeRequest({ title: "A task" });
 
     const response = await POST(req);
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(201);
     const body = await response.json();
-    expect(body.error).toBe("createdBy is required");
+    expect(body.createdBy).toBe("vp");
   });
 
   it("returns 400 for invalid JSON body", async () => {

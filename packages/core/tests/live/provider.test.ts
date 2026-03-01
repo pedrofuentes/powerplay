@@ -16,7 +16,6 @@ if (LIVE && HAS_PROVIDER) {
 }
 
 describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Provider Tests", () => {
-
   it("basic chat returns text and usage", async () => {
     const prompt = "Respond with exactly one word: hello";
     verbose("→ User:", prompt);

@@ -8,9 +8,7 @@ const mockJobStore = {
   get: vi.fn((id: string) => mockJobs.find((j) => j.id === id) ?? undefined),
   delete: vi.fn(() => true),
   clean: vi.fn(() => {
-    const count = mockJobs.filter(
-      (j) => j.status === "completed" || j.status === "failed",
-    ).length;
+    const count = mockJobs.filter((j) => j.status === "completed" || j.status === "failed").length;
     return count;
   }),
   logPath: vi.fn((id: string) => `/tmp/powerplay-jobs/${id}.log`),

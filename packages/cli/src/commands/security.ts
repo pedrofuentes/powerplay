@@ -15,7 +15,21 @@ import {
   type AuditEntry,
 } from "@powerplay/core";
 import chalk from "chalk";
-import { loadConfig, saveConfig, getTrustedDirectories, getAllTrustedDirectories, trustDirectory, untrustDirectory, wouldTrustHomeDirectory, getDirectoryTrustInfo, cleanupExpiredTrust, isFileProtected, unprotectFile, protectFile, DEFAULT_PROTECTED_PATTERNS } from "../utils/config.js";
+import {
+  loadConfig,
+  saveConfig,
+  getTrustedDirectories,
+  getAllTrustedDirectories,
+  trustDirectory,
+  untrustDirectory,
+  wouldTrustHomeDirectory,
+  getDirectoryTrustInfo,
+  cleanupExpiredTrust,
+  isFileProtected,
+  unprotectFile,
+  protectFile,
+  DEFAULT_PROTECTED_PATTERNS,
+} from "../utils/config.js";
 import { table } from "../utils/output.js";
 
 /**
@@ -33,8 +47,9 @@ function formatAuditEntry(entry: AuditEntry): string[] {
  * Create the security command.
  */
 export function createSecurityCommand(): Command {
-  const security = new Command("security")
-    .description("Manage security policy and view audit logs");
+  const security = new Command("security").description(
+    "Manage security policy and view audit logs",
+  );
 
   // ── status ────────────────────────────────────────────────────────────────
   security
@@ -52,21 +67,31 @@ export function createSecurityCommand(): Command {
       console.log(`  Allowlist: ${policy.commandPolicy.allowlist.length} rules`);
       console.log(`  Denylist: ${policy.commandPolicy.denylist.length} rules`);
       console.log(`  Require Approval: ${policy.commandPolicy.requireApproval.length} patterns`);
-      console.log(`  Permanently Approved: ${policy.commandPolicy.permanentlyApproved.length} commands`);
+      console.log(
+        `  Permanently Approved: ${policy.commandPolicy.permanentlyApproved.length} commands`,
+      );
 
       // File system policy
       console.log(chalk.cyan("\nFile System Policy:"));
       console.log(`  Working Directory: ${policy.fileSystemPolicy.workingDirectory}`);
-      console.log(`  Allow Parent Access: ${policy.fileSystemPolicy.allowParentAccess ? chalk.yellow("Yes") : chalk.green("No")}`);
+      console.log(
+        `  Allow Parent Access: ${policy.fileSystemPolicy.allowParentAccess ? chalk.yellow("Yes") : chalk.green("No")}`,
+      );
       console.log(`  Blocked Paths: ${policy.fileSystemPolicy.blockedPaths.length} patterns`);
       console.log(`  Read-Only: ${policy.fileSystemPolicy.readOnlyPatterns.length} patterns`);
       console.log(`  Max File Size: ${formatSize(policy.fileSystemPolicy.maxFileSize)}`);
 
       // Tool policy
       console.log(chalk.cyan("\nTool Policy:"));
-      console.log(`  External Plugins: ${policy.toolPolicy.allowExternalPlugins ? chalk.yellow("Allowed") : chalk.green("Blocked")}`);
-      console.log(`  Network Access: ${policy.toolPolicy.allowNetworkAccess ? "Allowed" : "Blocked"}`);
-      console.log(`  Subprocesses: ${policy.toolPolicy.allowSubprocesses ? chalk.yellow("Allowed") : chalk.green("Blocked")}`);
+      console.log(
+        `  External Plugins: ${policy.toolPolicy.allowExternalPlugins ? chalk.yellow("Allowed") : chalk.green("Blocked")}`,
+      );
+      console.log(
+        `  Network Access: ${policy.toolPolicy.allowNetworkAccess ? "Allowed" : "Blocked"}`,
+      );
+      console.log(
+        `  Subprocesses: ${policy.toolPolicy.allowSubprocesses ? chalk.yellow("Allowed") : chalk.green("Blocked")}`,
+      );
 
       // Audit log
       console.log(chalk.cyan("\nAudit Log:"));
@@ -78,19 +103,29 @@ export function createSecurityCommand(): Command {
       const trustedDirs = getTrustedDirectories();
       const currentDir = process.cwd();
       const trustInfo = getDirectoryTrustInfo(currentDir);
-      
+
       console.log(chalk.cyan("\nDirectory Trust:"));
       console.log(`  Current Directory: ${currentDir}`);
-      
+
       if (trustInfo.trusted) {
-        const modeLabel = trustInfo.mode === "read-only" ? chalk.cyan("read-only") : chalk.green("full");
+        const modeLabel =
+          trustInfo.mode === "read-only" ? chalk.cyan("read-only") : chalk.green("full");
         let reasonLabel: string;
         switch (trustInfo.reason) {
-          case "trusted-dir": reasonLabel = "explicitly trusted"; break;
-          case "temp-dir": reasonLabel = "system temp directory"; break;
-          case "project-config": reasonLabel = "has .powerplay.json"; break;
-          case "sandbox": reasonLabel = "sandbox (dev mode)"; break;
-          default: reasonLabel = "unknown";
+          case "trusted-dir":
+            reasonLabel = "explicitly trusted";
+            break;
+          case "temp-dir":
+            reasonLabel = "system temp directory";
+            break;
+          case "project-config":
+            reasonLabel = "has .powerplay.json";
+            break;
+          case "sandbox":
+            reasonLabel = "sandbox (dev mode)";
+            break;
+          default:
+            reasonLabel = "unknown";
         }
         console.log(`  Status: ${chalk.green("Trusted")} (${reasonLabel})`);
         console.log(`  Access: ${modeLabel}`);
@@ -100,7 +135,7 @@ export function createSecurityCommand(): Command {
       } else {
         console.log(`  Status: ${chalk.yellow("Not trusted")}`);
       }
-      
+
       console.log(`  Trusted Directories: ${trustedDirs.length}`);
       if (trustedDirs.length > 0 && trustedDirs.length <= 5) {
         for (const entry of trustedDirs) {
@@ -161,7 +196,9 @@ export function createSecurityCommand(): Command {
           console.log(`  ${chalk.red("✗")} ${path}`);
         }
         if (policy.fileSystemPolicy.blockedPaths.length > 10) {
-          console.log(chalk.dim(`  ... and ${policy.fileSystemPolicy.blockedPaths.length - 10} more`));
+          console.log(
+            chalk.dim(`  ... and ${policy.fileSystemPolicy.blockedPaths.length - 10} more`),
+          );
         }
 
         console.log(chalk.yellow("\nRead-Only:"));
@@ -438,45 +475,49 @@ export function createSecurityCommand(): Command {
     .description("Permanently trust a directory for agent file operations")
     .option("--read-only", "Grant read-only access (no write/delete)")
     .option("--expires <hours>", "Trust expires after N hours", parseInt)
-    .action(async (directory: string | undefined, options: { readOnly?: boolean; expires?: number }) => {
-      const dir = directory ?? process.cwd();
-      const mode = options.readOnly ? "read-only" : "full";
-      
-      // Warn if trusting home directory
-      if (wouldTrustHomeDirectory(dir)) {
-        console.log(chalk.red.bold("\n⚠️  WARNING: Trusting your home directory is dangerous!"));
-        console.log(chalk.red("   Agents would have access to ALL your personal files."));
-        console.log(chalk.dim("   Consider trusting specific project directories instead.\n"));
-        return;
-      }
-      
-      // Check current trust status
-      const trustInfo = getDirectoryTrustInfo(dir);
-      if (trustInfo.trusted && trustInfo.mode === "full" && mode === "read-only") {
-        console.log(chalk.yellow(`Directory already has full trust: ${dir}`));
-        console.log(chalk.dim("  Use 'powerplay security untrust' first to downgrade to read-only."));
-        return;
-      }
-      
-      const added = trustDirectory(dir, {
-        mode,
-        expiresInHours: options.expires,
-      });
-      
-      if (!added) {
-        console.log(chalk.yellow(`Directory already trusted: ${dir}`));
-        return;
-      }
-      
-      const modeLabel = mode === "read-only" ? chalk.cyan("read-only") : chalk.green("full");
-      console.log(chalk.green(`✓ Trusted: ${dir}`));
-      console.log(chalk.dim(`  Mode: ${modeLabel}`));
-      if (options.expires) {
-        const expiry = new Date();
-        expiry.setHours(expiry.getHours() + options.expires);
-        console.log(chalk.dim(`  Expires: ${expiry.toLocaleString()}`));
-      }
-    });
+    .action(
+      async (directory: string | undefined, options: { readOnly?: boolean; expires?: number }) => {
+        const dir = directory ?? process.cwd();
+        const mode = options.readOnly ? "read-only" : "full";
+
+        // Warn if trusting home directory
+        if (wouldTrustHomeDirectory(dir)) {
+          console.log(chalk.red.bold("\n⚠️  WARNING: Trusting your home directory is dangerous!"));
+          console.log(chalk.red("   Agents would have access to ALL your personal files."));
+          console.log(chalk.dim("   Consider trusting specific project directories instead.\n"));
+          return;
+        }
+
+        // Check current trust status
+        const trustInfo = getDirectoryTrustInfo(dir);
+        if (trustInfo.trusted && trustInfo.mode === "full" && mode === "read-only") {
+          console.log(chalk.yellow(`Directory already has full trust: ${dir}`));
+          console.log(
+            chalk.dim("  Use 'powerplay security untrust' first to downgrade to read-only."),
+          );
+          return;
+        }
+
+        const added = trustDirectory(dir, {
+          mode,
+          expiresInHours: options.expires,
+        });
+
+        if (!added) {
+          console.log(chalk.yellow(`Directory already trusted: ${dir}`));
+          return;
+        }
+
+        const modeLabel = mode === "read-only" ? chalk.cyan("read-only") : chalk.green("full");
+        console.log(chalk.green(`✓ Trusted: ${dir}`));
+        console.log(chalk.dim(`  Mode: ${modeLabel}`));
+        if (options.expires) {
+          const expiry = new Date();
+          expiry.setHours(expiry.getHours() + options.expires);
+          console.log(chalk.dim(`  Expires: ${expiry.toLocaleString()}`));
+        }
+      },
+    );
 
   // ── untrust ───────────────────────────────────────────────────────────────
   security
@@ -484,7 +525,7 @@ export function createSecurityCommand(): Command {
     .description("Remove trust from a directory")
     .action(async (directory: string) => {
       const removed = untrustDirectory(directory);
-      
+
       if (removed) {
         console.log(chalk.green(`✓ Untrusted: ${directory}`));
       } else {
@@ -508,15 +549,15 @@ export function createSecurityCommand(): Command {
         }
         return;
       }
-      
+
       const trusted = options.all ? getAllTrustedDirectories() : getTrustedDirectories();
-      
+
       if (trusted.length === 0) {
         console.log(chalk.dim("\nNo directories are permanently trusted."));
         console.log(chalk.dim("Trust a directory with: powerplay security trust <path>\n"));
         return;
       }
-      
+
       console.log(chalk.bold("\nTrusted Directories\n"));
       for (const entry of trusted) {
         const isCurrent = entry.path === process.cwd();
@@ -528,7 +569,9 @@ export function createSecurityCommand(): Command {
           const expiry = new Date(entry.expiresAt);
           expiresInfo = chalk.dim(` (expires: ${expiry.toLocaleDateString()})`);
         }
-        console.log(`  ${chalk.green("✓")} ${entry.path}${mode}${currentMark}${expiresInfo}${expired}`);
+        console.log(
+          `  ${chalk.green("✓")} ${entry.path}${mode}${currentMark}${expiresInfo}${expired}`,
+        );
       }
       console.log("");
     });
@@ -542,7 +585,7 @@ export function createSecurityCommand(): Command {
         console.log(chalk.yellow(`File is not protected: ${file}`));
         return;
       }
-      
+
       unprotectFile(file);
       console.log(chalk.green(`✓ Unprotected: ${file}`));
       console.log(chalk.yellow("  Be careful! This file may contain sensitive data."));
@@ -554,7 +597,7 @@ export function createSecurityCommand(): Command {
     .description("Re-protect a file that was unprotected")
     .action(async (file: string) => {
       const reprotected = protectFile(file);
-      
+
       if (reprotected) {
         console.log(chalk.green(`✓ Re-protected: ${file}`));
       } else {
@@ -569,14 +612,14 @@ export function createSecurityCommand(): Command {
     .action(async () => {
       const config = loadConfig();
       const unprotected = config.unprotectedFiles ?? [];
-      
+
       console.log(chalk.bold("\nProtected File Patterns\n"));
       console.log(chalk.dim("These files are protected even within trusted directories.\n"));
-      
+
       for (const pattern of DEFAULT_PROTECTED_PATTERNS) {
         console.log(`  ${chalk.red("🔒")} ${pattern}`);
       }
-      
+
       if (unprotected.length > 0) {
         console.log(chalk.bold("\n\nUnprotected Overrides\n"));
         console.log(chalk.dim("These files have been explicitly unprotected.\n"));
@@ -584,7 +627,7 @@ export function createSecurityCommand(): Command {
           console.log(`  ${chalk.yellow("⚠")} ${file}`);
         }
       }
-      
+
       console.log("");
     });
 
@@ -596,7 +639,7 @@ export function createSecurityCommand(): Command {
     .option("--off", "Disable git-tracked file protection")
     .action(async (options: { on?: boolean; off?: boolean }) => {
       const config = loadConfig();
-      
+
       if (options.on) {
         config.protectGitTracked = true;
         saveConfig(config);

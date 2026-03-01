@@ -86,13 +86,9 @@ describe("TaskStore", () => {
     const store = new TaskStore(tmpDir);
 
     store.save(makeTask({ id: "t1", status: "pending" as TaskStatus }));
-    store.save(
-      makeTask({ id: "t2", status: "in_progress" as TaskStatus }),
-    );
+    store.save(makeTask({ id: "t2", status: "in_progress" as TaskStatus }));
     store.save(makeTask({ id: "t3", status: "pending" as TaskStatus }));
-    store.save(
-      makeTask({ id: "t4", status: "completed" as TaskStatus }),
-    );
+    store.save(makeTask({ id: "t4", status: "completed" as TaskStatus }));
 
     const pending = store.listByStatus("pending");
     expect(pending).toHaveLength(2);

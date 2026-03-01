@@ -1,15 +1,5 @@
-import {
-  loadConfig,
-  saveConfig,
-  resolveProviderConfig,
-} from "../../utils/config.js";
-import {
-  success,
-  error,
-  info,
-  warn,
-  dim,
-} from "../../utils/output.js";
+import { loadConfig, saveConfig, resolveProviderConfig } from "../../utils/config.js";
+import { success, error, info, warn, dim } from "../../utils/output.js";
 import { validateModel } from "../config.js";
 import { createProvider } from "@powerplay/core";
 import type { createInterface } from "node:readline/promises";
@@ -22,7 +12,7 @@ export async function setupModel(rl: ReturnType<typeof createInterface>): Promis
   try {
     const providerConfig = resolveProviderConfig();
     const provider = createProvider(providerConfig);
-    
+
     // Fetch available models from API if supported (e.g., Copilot)
     let models = provider.models;
     if (provider.fetchAvailableModels) {
@@ -52,13 +42,11 @@ export async function setupModel(rl: ReturnType<typeof createInterface>): Promis
 
     const modelIdx = parseInt(modelInput, 10) - 1;
     let selectedModelId: string;
-    
+
     if (modelIdx === models.length) {
       // Custom model selected
-      const customModel = (
-        await rl.question("Enter custom model ID: ")
-      ).trim();
-      
+      const customModel = (await rl.question("Enter custom model ID: ")).trim();
+
       if (!customModel) {
         warn("No model entered, using default.");
         selectedModelId = models[0].id;
@@ -68,16 +56,16 @@ export async function setupModel(rl: ReturnType<typeof createInterface>): Promis
     } else {
       selectedModelId = (models[modelIdx] ?? models[0]).id;
     }
-    
+
     // Validate the model
     info(`Validating model "${selectedModelId}"...`);
     const validation = await validateModel(selectedModelId);
-    
+
     if (!validation.valid) {
       error(`Model validation failed: ${validation.error}`);
       warn("Using default model instead.");
       selectedModelId = models[0].id;
-      
+
       // Validate the fallback too
       const fallbackValidation = await validateModel(selectedModelId);
       if (!fallbackValidation.valid) {
@@ -86,7 +74,7 @@ export async function setupModel(rl: ReturnType<typeof createInterface>): Promis
         return false;
       }
     }
-    
+
     const config = loadConfig();
     config.defaultModel = selectedModelId;
     saveConfig(config);

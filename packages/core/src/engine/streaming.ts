@@ -6,9 +6,7 @@ import type { StreamEvent } from "./types.js";
  * Converts an async generator of StreamEvents into a ReadableStream
  * that emits Server-Sent Events (SSE) formatted data.
  */
-export function streamToSSE(
-  events: AsyncGenerator<StreamEvent>,
-): ReadableStream<Uint8Array> {
+export function streamToSSE(events: AsyncGenerator<StreamEvent>): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
 
   return new ReadableStream<Uint8Array>({
@@ -44,9 +42,7 @@ export function formatSSEData(event: StreamEvent): string {
 /**
  * Collects all text_delta events from a stream into a single string.
  */
-export async function collectStream(
-  events: AsyncGenerator<StreamEvent>,
-): Promise<string> {
+export async function collectStream(events: AsyncGenerator<StreamEvent>): Promise<string> {
   let result = "";
   for await (const event of events) {
     if (event.type === "text_delta") {

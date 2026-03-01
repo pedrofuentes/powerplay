@@ -8,9 +8,7 @@ import type { AgentExecutor } from "../../src/engine/executor.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function makeLeaderDef(
-  overrides: Partial<AgentDefinition> = {},
-): AgentDefinition {
+function makeLeaderDef(overrides: Partial<AgentDefinition> = {}): AgentDefinition {
   return {
     id: "leader-1",
     name: "Team Leader",
@@ -59,9 +57,7 @@ function makeMemberDef(id: string, name: string): AgentDefinition {
   };
 }
 
-function makeRunResult(
-  overrides: Partial<AgentRunResult> = {},
-): AgentRunResult {
+function makeRunResult(overrides: Partial<AgentRunResult> = {}): AgentRunResult {
   return {
     sessionId: "session-1",
     response: "Done",
@@ -109,10 +105,7 @@ describe("ManagerAgent", () => {
       taskBoard,
       messageBus,
       teamId: "team-1",
-      members: [
-        makeMemberDef("dev-1", "Frontend Dev"),
-        makeMemberDef("dev-2", "Backend Dev"),
-      ],
+      members: [makeMemberDef("dev-1", "Frontend Dev"), makeMemberDef("dev-2", "Backend Dev")],
     };
     mockExecutor = createMockExecutor();
     mgr = new ManagerAgent(makeLeaderDef(), context, mockExecutor);
@@ -159,9 +152,7 @@ describe("ManagerAgent", () => {
 
     it("includes request_approval tool", () => {
       const tools = mgr.getManagerTools();
-      const requestApproval = tools.find(
-        (t) => t.name === "request_approval",
-      );
+      const requestApproval = tools.find((t) => t.name === "request_approval");
       expect(requestApproval).toBeDefined();
       expect(requestApproval!.input_schema.required).toContain("summary");
       expect(requestApproval!.input_schema.required).toContain("taskIds");
@@ -556,9 +547,7 @@ describe("ManagerAgent", () => {
       mockRun.mockRejectedValueOnce(new Error("API error"));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      await expect(
-        mgr.decompose("Build something"),
-      ).rejects.toThrow("API error");
+      await expect(mgr.decompose("Build something")).rejects.toThrow("API error");
     });
 
     it("propagates executor errors in chat", async () => {
@@ -566,9 +555,7 @@ describe("ManagerAgent", () => {
       mockRun.mockRejectedValueOnce(new Error("Network error"));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
-      await expect(mgr.chat("Hello")).rejects.toThrow(
-        "Network error",
-      );
+      await expect(mgr.chat("Hello")).rejects.toThrow("Network error");
     });
   });
 

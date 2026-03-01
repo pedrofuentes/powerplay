@@ -66,6 +66,7 @@ type(scope): description
 **Scopes:** `core`, `cli`, `web`, `ci`, `docs`
 
 **Examples:**
+
 ```
 feat(core): add task dependency graph
 fix(cli): handle missing config file gracefully

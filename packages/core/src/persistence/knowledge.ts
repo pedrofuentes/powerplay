@@ -124,12 +124,15 @@ const STOP_WORDS = new Set([
 
 export class KnowledgeStore {
   private store: JsonStore<KnowledgeEntry>;
+  private queryCache: Map<string, { result: ScoredEntry[]; timestamp: number }> = new Map();
+  private static readonly CACHE_TTL_MS = 30_000; // 30 seconds
 
   constructor(basePath?: string) {
     this.store = new JsonStore<KnowledgeEntry>("knowledge", basePath);
   }
 
   save(entry: KnowledgeEntry): void {
+    this.queryCache.clear();
     this.store.save(entry);
   }
 
@@ -164,6 +167,12 @@ export class KnowledgeStore {
    * Scoring: keywordOverlap * 0.4 + recencyScore * 0.3 + importance * 0.3
    */
   query(query: RelevanceQuery): ScoredEntry[] {
+    const cacheKey = `${query.teamId}:${query.text}:${query.limit ?? 5}`;
+    const cached = this.queryCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < KnowledgeStore.CACHE_TTL_MS) {
+      return cached.result;
+    }
+
     const entries = this.listByTeam(query.teamId);
     const limit = query.limit ?? 5;
     const queryWords = this.extractKeywords(query.text);
@@ -179,10 +188,14 @@ export class KnowledgeStore {
       return { entry, score };
     });
 
-    return scored
+    const topResults = scored
       .filter((s) => s.score > 0.05)
       .sort((a, b) => b.score - a.score)
       .slice(0, limit);
+
+    this.queryCache.set(cacheKey, { result: topResults, timestamp: Date.now() });
+
+    return topResults;
   }
 
   // ── Scoring Helpers (public for testability) ───────────────────────────

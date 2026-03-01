@@ -11,12 +11,12 @@
 
 ### Summary
 
-| Status | Count |
-|--------|-------|
-| 🔴 Critical Fixed | 1 |
-| 🟠 High Fixed | 3 |
-| 🟡 Medium (Noted) | 2 |
-| 🟢 Low (Noted) | 2 |
+| Status            | Count |
+| ----------------- | ----- |
+| 🔴 Critical Fixed | 1     |
+| 🟠 High Fixed     | 3     |
+| 🟡 Medium (Noted) | 2     |
+| 🟢 Low (Noted)    | 2     |
 
 ### Critical Vulnerabilities Fixed
 
@@ -27,6 +27,7 @@
 **Issue**: `BuiltinToolExecutor.execute()` was using `checkToolCall()` which only checks if external plugins are trusted, but did NOT validate actual command content or file paths against security policies.
 
 **Root Cause**: `checkToolCall()` method:
+
 ```typescript
 // Only checked if external plugins are allowed - NEVER validated command content
 const isExternal = !toolName.startsWith("@powerplay/") && !this.isBuiltInTool(toolName);
@@ -34,6 +35,7 @@ return { allowed: true, reason: "Tool allowed" };
 ```
 
 **Fix**: Changed to use proper validation methods:
+
 - `checkCommand()` for `run_command` tool - validates against deny patterns
 - `checkFileOp()` for file operations - validates paths against blocked paths
 
@@ -48,6 +50,7 @@ return { allowed: true, reason: "Tool allowed" };
 **Location**: `packages/core/src/engine/tools/filesystem.ts` - `resolveSafePath()`
 
 **Issue**: Path validation used `resolve()` + `relative()` but didn't follow symlinks. Attacker could:
+
 1. Create a symlink inside workingDirectory → `/etc/passwd`
 2. Read sensitive files through the symlink
 
@@ -60,11 +63,13 @@ return { allowed: true, reason: "Tool allowed" };
 **Location**: `packages/core/src/engine/tools/terminal.ts` - `executeCommand()`
 
 **Issue**: Full `process.env` was passed to spawned commands, leaking:
+
 - API keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`)
 - Cloud credentials (`AWS_*`, `AZURE_*`, `GCP_*`)
 - Authentication tokens
 
 **Fix**: Implemented environment sanitization with sensitive pattern filtering:
+
 ```typescript
 const sensitivePatterns = [
   /^(api_?key|secret|token|password|credential|auth)/i,
@@ -82,7 +87,8 @@ const sensitivePatterns = [
 
 **Issue**: Agent could delete entire directory trees with `recursive: true` flag.
 
-**Fix**: 
+**Fix**:
+
 - Added 1000-item safety limit for recursive deletes
 - Prevent deletion of the workingDirectory itself
 - Symlink-escape check before delete
@@ -203,10 +209,10 @@ For future releases, copy and complete this checklist:
 
 - [ ] Full code review of new features
 - [ ] Check all tool handlers for input validation
-- [ ] Verify sandbox path validation (symlink escape) ← *Implemented: `realpathSync` in `BuiltinToolExecutor.resolvePath()` and `FileSystemValidator.isWithinSandbox()`*
+- [ ] Verify sandbox path validation (symlink escape) ← _Implemented: `realpathSync` in `BuiltinToolExecutor.resolvePath()` and `FileSystemValidator.isWithinSandbox()`_
 - [ ] Review command execution paths
 - [ ] Check environment variable handling
-- [ ] Verify security policy enforcement ← *Enhanced: per-agent tool call rate limiting added to `SecurityManager.checkToolCall()`*
+- [ ] Verify security policy enforcement ← _Enhanced: per-agent tool call rate limiting added to `SecurityManager.checkToolCall()`_
 - [ ] Test permission handlers
 - [ ] Review audit logging coverage
 - [ ] Check for dependency vulnerabilities (`pnpm audit`)
@@ -214,7 +220,7 @@ For future releases, copy and complete this checklist:
 
 ### Sign-off
 
-**Reviewer**: _______________  
-**Date**: _______________  
+**Reviewer**: **\*\***\_\_\_**\*\***  
+**Date**: **\*\***\_\_\_**\*\***  
 **Approved for Release**: [ ] Yes / [ ] No
 ```

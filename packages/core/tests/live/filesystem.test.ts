@@ -95,10 +95,7 @@ describe("FileSystemValidator — live file operations", () => {
     });
 
     it("blocks ../ relative escapes", () => {
-      const result = validator.validate(
-        join(sandboxDir, "..", "outside-file.txt"),
-        "read",
-      );
+      const result = validator.validate(join(sandboxDir, "..", "outside-file.txt"), "read");
       expect(result.allowed).toBe(false);
     });
 

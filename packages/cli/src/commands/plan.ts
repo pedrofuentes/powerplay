@@ -1,7 +1,5 @@
 import { Command } from "commander";
-import {
-  loadEffectiveConfig,
-} from "../utils/config.js";
+import { loadEffectiveConfig } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import {
   header,
@@ -47,7 +45,9 @@ export function createPlanCommand(): Command {
         }
 
         header(`Planning: ${objective}`);
-        info(`Team: ${team.name}${config.teamSource === "project" ? " (from .powerplay.json)" : ""}`);
+        info(
+          `Team: ${team.name}${config.teamSource === "project" ? " (from .powerplay.json)" : ""}`,
+        );
         dim("Asking the manager to decompose the objective into tasks...");
         console.log();
 

@@ -52,8 +52,7 @@ function resolveProviderConfigs(): ProviderConfig[] {
   const configs: ProviderConfig[] = [];
 
   // Helper to get a credential from env or config
-  const cred = (envKey: string, configKey: string) =>
-    env(envKey) ?? config[configKey] ?? undefined;
+  const cred = (envKey: string, configKey: string) => env(envKey) ?? config[configKey] ?? undefined;
 
   // Build configs in priority order. If a specific provider is forced, only use that one.
   const tryProvider = (type: string) => {
