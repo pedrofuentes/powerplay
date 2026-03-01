@@ -282,7 +282,7 @@ powerplay run --trust-always
 
 ## Web Dashboard
 
-The web dashboard provides:
+The web dashboard is an **optional** Next.js interface — the CLI works fully standalone without it. It reads from the same on-disk stores, so changes from either interface stay in sync.
 
 - **Dashboard** — Team overview, agent status grid, task statistics
 - **Team** — View and manage team composition
@@ -290,7 +290,7 @@ The web dashboard provides:
 - **Tasks** — Kanban board (Pending → Planned → Approved → In Progress → Review → Complete)
 - **Approvals** — Review and approve/reject planned tasks
 
-> **Security:** The dashboard API is open by default for local use. To secure it on a network, set `POWERPLAY_API_TOKEN=<secret>` — all API requests will then require `Authorization: Bearer <secret>`. See [docs/configuration.md](docs/configuration.md#web-dashboard-authentication).
+> **Security:** The dashboard API is unauthenticated by default (localhost only). To secure it on a network, set `POWERPLAY_API_TOKEN=<secret>`. See [docs/configuration.md](docs/configuration.md#web-dashboard).
 
 ## Core Concepts
 
