@@ -1,12 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type {
-  AIProvider,
-  ModelInfo,
-  ProviderChatParams,
-  ProviderChatResult,
-} from "./types.js";
+import type { AIProvider, ModelInfo, ProviderChatParams, ProviderChatResult } from "./types.js";
 import type { StreamEvent } from "../types.js";
-import { ModelTokenLimitError, ProviderError, ProviderAuthError, ProviderRateLimitError } from "../../errors.js";
+import { handleProviderApiError } from "./error-utils.js";
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
@@ -69,33 +64,9 @@ export class AnthropicProvider implements AIProvider {
    * Handle API errors and convert to typed Powerplay errors.
    */
   protected handleApiError(err: unknown, model: string): never {
-    const message = err instanceof Error ? err.message : String(err);
-    const statusCode = (err as { status?: number })?.status;
-
-    // 413: Request body too large
-    if (statusCode === 413 || message.includes("413") || message.toLowerCase().includes("too large")) {
-      const maxMatch = message.match(/(\d[\d,]*)\s*tokens?/i);
-      const maxTokens = maxMatch ? parseInt(maxMatch[1].replace(/,/g, ""), 10) : undefined;
-      throw new ModelTokenLimitError(model, this.name, {
-        maxTokens,
-        suggestions: ["claude-sonnet", "claude-opus"],
-      });
-    }
-
-    // 429: Rate limit
-    if (statusCode === 429 || message.includes("429") || message.toLowerCase().includes("rate limit")) {
-      const retryMatch = message.match(/retry.+?(\d+)/i);
-      const retryAfterMs = retryMatch ? parseInt(retryMatch[1], 10) * 1000 : undefined;
-      throw new ProviderRateLimitError(this.name, retryAfterMs);
-    }
-
-    // 401: Authentication error
-    if (statusCode === 401 || message.includes("401") || message.toLowerCase().includes("authentication")) {
-      throw new ProviderAuthError(this.name, `Authentication failed for ${this.name}: ${message}`);
-    }
-
-    // Wrap all other errors in ProviderError for consistent handling
-    throw new ProviderError(this.name, `${this.name} API error${statusCode ? ` (${statusCode})` : ""}: ${message}`);
+    handleProviderApiError(err, model, this.name, {
+      suggestions: ["claude-sonnet", "claude-opus"],
+    });
   }
 
   async chat(params: ProviderChatParams): Promise<ProviderChatResult> {
@@ -174,10 +145,7 @@ export class AnthropicProvider implements AIProvider {
     const stream = this.client.messages.stream(apiParams);
 
     // Track in-progress tool-use blocks by content block index
-    const toolBlocks = new Map<
-      number,
-      { id: string; name: string; inputJson: string }
-    >();
+    const toolBlocks = new Map<number, { id: string; name: string; inputJson: string }>();
 
     try {
       for await (const event of stream) {
@@ -205,12 +173,10 @@ export class AnthropicProvider implements AIProvider {
             });
           }
         } else if (event.type === "content_block_delta") {
-          const delta = (
-            event as {
-              delta: { type: string; text?: string; partial_json?: string };
-              index: number;
-            }
-          );
+          const delta = event as {
+            delta: { type: string; text?: string; partial_json?: string };
+            index: number;
+          };
           if (delta.delta.type === "text_delta") {
             yield { type: "text_delta", text: delta.delta.text! };
           } else if (delta.delta.type === "input_json_delta") {
@@ -228,10 +194,7 @@ export class AnthropicProvider implements AIProvider {
               type: "tool_use",
               id: block.id,
               name: block.name,
-              input: JSON.parse(block.inputJson || "{}") as Record<
-                string,
-                unknown
-              >,
+              input: JSON.parse(block.inputJson || "{}") as Record<string, unknown>,
             };
             toolBlocks.delete(idx);
           }

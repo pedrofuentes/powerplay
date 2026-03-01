@@ -1,12 +1,7 @@
 import OpenAI from "openai";
-import type {
-  AIProvider,
-  ModelInfo,
-  ProviderChatParams,
-  ProviderChatResult,
-} from "./types.js";
+import type { AIProvider, ModelInfo, ProviderChatParams, ProviderChatResult } from "./types.js";
 import type { StreamEvent } from "../types.js";
-import { ModelTokenLimitError, ProviderError, ProviderAuthError, ProviderRateLimitError } from "../../errors.js";
+import { handleProviderApiError } from "./error-utils.js";
 
 // ── Options ─────────────────────────────────────────────────────────────────
 
@@ -45,35 +40,9 @@ export class OpenAICompatibleProvider implements AIProvider {
    * Handle API errors and convert to typed Powerplay errors.
    */
   protected handleApiError(err: unknown, model: string): never {
-    const message = err instanceof Error ? err.message : String(err);
-    const statusCode = (err as { status?: number })?.status;
-
-    // 413: Request body too large (token limit exceeded)
-    if (statusCode === 413 || message.includes("413") || message.toLowerCase().includes("too large")) {
-      // Extract max tokens from error message if present (e.g., "Max size: 8000 tokens")
-      const maxMatch = message.match(/(\d[\d,]*)\s*tokens?/i);
-      const maxTokens = maxMatch ? parseInt(maxMatch[1].replace(/,/g, ""), 10) : undefined;
-
-      // Suggest models with higher limits for this provider
-      const suggestions = this.getSuggestedModels(model);
-
-      throw new ModelTokenLimitError(model, this.name, { maxTokens, suggestions });
-    }
-
-    // 429: Rate limit
-    if (statusCode === 429 || message.includes("429") || message.toLowerCase().includes("rate limit")) {
-      const retryMatch = message.match(/retry.+?(\d+)/i);
-      const retryAfterMs = retryMatch ? parseInt(retryMatch[1], 10) * 1000 : undefined;
-      throw new ProviderRateLimitError(this.name, retryAfterMs);
-    }
-
-    // 401/403: Authentication error
-    if (statusCode === 401 || statusCode === 403 || message.includes("Unauthorized") || message.includes("Forbidden")) {
-      throw new ProviderAuthError(this.name, `Authentication failed for ${this.name}: ${message}`);
-    }
-
-    // Wrap all other errors in ProviderError for consistent handling
-    throw new ProviderError(this.name, `${this.name} API error${statusCode ? ` (${statusCode})` : ""}: ${message}`);
+    handleProviderApiError(err, model, this.name, {
+      suggestions: this.getSuggestedModels(model),
+    });
   }
 
   /**
@@ -180,10 +149,7 @@ export class OpenAICompatibleProvider implements AIProvider {
 
     let messageStarted = false;
     // Track tool calls being assembled across chunks
-    const pendingTools = new Map<
-      number,
-      { id: string; name: string; argsJson: string }
-    >();
+    const pendingTools = new Map<number, { id: string; name: string; argsJson: string }>();
 
     for await (const chunk of stream) {
       if (!messageStarted && chunk.id) {
@@ -225,10 +191,7 @@ export class OpenAICompatibleProvider implements AIProvider {
               type: "tool_use",
               id: tool.id,
               name: tool.name,
-              input: JSON.parse(tool.argsJson || "{}") as Record<
-                string,
-                unknown
-              >,
+              input: JSON.parse(tool.argsJson || "{}") as Record<string, unknown>,
             };
           }
           pendingTools.clear();

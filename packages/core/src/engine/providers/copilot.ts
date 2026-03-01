@@ -2,14 +2,9 @@ import OpenAI from "openai";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type {
-  AIProvider,
-  ModelInfo,
-  ProviderChatParams,
-  ProviderChatResult,
-} from "./types.js";
+import type { AIProvider, ModelInfo, ProviderChatParams, ProviderChatResult } from "./types.js";
 import type { StreamEvent } from "../types.js";
-import { ModelTokenLimitError, ProviderError, ProviderAuthError, ProviderRateLimitError } from "../../errors.js";
+import { handleProviderApiError } from "./error-utils.js";
 import { logger } from "../../logger.js";
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -194,8 +189,8 @@ export class CopilotProvider implements AIProvider {
     const response = await fetch(ENDPOINTS.models, {
       method: "GET",
       headers: {
-        "Authorization": `Bearer ${this.sessionToken}`,
-        "Accept": "application/json",
+        Authorization: `Bearer ${this.sessionToken}`,
+        Accept: "application/json",
         ...COPILOT_HEADERS,
       },
     });
@@ -220,20 +215,21 @@ export class CopilotProvider implements AIProvider {
       models?: ApiModel[];
     }
 
-    const data = await response.json() as ModelsResponse;
+    const data = (await response.json()) as ModelsResponse;
     const apiModels = data.data ?? data.models ?? [];
 
     this.availableModels = apiModels.map((m: ApiModel) => {
       // Try to find matching catalog entry for description
       const catalogMatch = CopilotProvider.MODEL_CATALOG.find(
-        (c) => c.apiId === m.id || c.id === m.id
+        (c) => c.apiId === m.id || c.id === m.id,
       );
 
       return {
         id: m.id,
         apiId: m.id,
         description: catalogMatch?.description ?? m.name ?? m.id,
-        contextWindow: m.capabilities?.limits?.max_prompt_tokens ?? catalogMatch?.contextWindow ?? 128_000,
+        contextWindow:
+          m.capabilities?.limits?.max_prompt_tokens ?? catalogMatch?.contextWindow ?? 128_000,
       };
     });
 
@@ -276,15 +272,22 @@ export class CopilotProvider implements AIProvider {
     try {
       const cachePath = this.getModelsCachePath();
       const cacheDir = join(homedir(), ".powerplay", "cache");
-      
+
       if (!existsSync(cacheDir)) {
         mkdirSync(cacheDir, { recursive: true });
       }
 
-      writeFileSync(cachePath, JSON.stringify({
-        models,
-        fetchedAt: Date.now(),
-      }, null, 2));
+      writeFileSync(
+        cachePath,
+        JSON.stringify(
+          {
+            models,
+            fetchedAt: Date.now(),
+          },
+          null,
+          2,
+        ),
+      );
     } catch (err) {
       logger.debug("Failed to write models cache", { error: String(err) });
     }
@@ -313,7 +316,7 @@ export class CopilotProvider implements AIProvider {
     const response = await fetch(ENDPOINTS.deviceCode, {
       method: "POST",
       headers: {
-        "Accept": "application/json",
+        Accept: "application/json",
         "Content-Type": "application/json",
         ...COPILOT_HEADERS,
       },
@@ -327,7 +330,7 @@ export class CopilotProvider implements AIProvider {
       throw new Error(`Device code request failed: ${response.status}`);
     }
 
-    const data = await response.json() as DeviceCodeResponse;
+    const data = (await response.json()) as DeviceCodeResponse;
 
     return {
       userCode: data.user_code,
@@ -342,7 +345,7 @@ export class CopilotProvider implements AIProvider {
           const tokenResponse = await fetch(ENDPOINTS.accessToken, {
             method: "POST",
             headers: {
-              "Accept": "application/json",
+              Accept: "application/json",
               "Content-Type": "application/json",
               ...COPILOT_HEADERS,
             },
@@ -353,7 +356,7 @@ export class CopilotProvider implements AIProvider {
             }),
           });
 
-          const tokenData = await tokenResponse.json() as AccessTokenResponse;
+          const tokenData = (await tokenResponse.json()) as AccessTokenResponse;
 
           if (tokenData.access_token) {
             return tokenData.access_token;
@@ -389,8 +392,8 @@ export class CopilotProvider implements AIProvider {
     const response = await fetch(ENDPOINTS.copilotToken, {
       method: "GET",
       headers: {
-        "Authorization": `token ${this.accessToken}`,
-        "Accept": "application/json",
+        Authorization: `token ${this.accessToken}`,
+        Accept: "application/json",
         ...COPILOT_HEADERS,
       },
     });
@@ -402,10 +405,13 @@ export class CopilotProvider implements AIProvider {
       throw new Error(`Failed to get Copilot token: ${response.status}`);
     }
 
-    const data = await response.json() as CopilotTokenResponse;
+    const data = (await response.json()) as CopilotTokenResponse;
 
     if (!data.token) {
-      throw new Error(data.error_details ?? "No token in response. Ensure you have an active Copilot subscription.");
+      throw new Error(
+        data.error_details ??
+          "No token in response. Ensure you have an active Copilot subscription.",
+      );
     }
 
     this.sessionToken = data.token;
@@ -440,35 +446,14 @@ export class CopilotProvider implements AIProvider {
   // ── API Error Handling ────────────────────────────────────────────────────
 
   private handleApiError(err: unknown, model: string): never {
-    const message = err instanceof Error ? err.message : String(err);
-    const statusCode = (err as { status?: number })?.status;
-
-    // 413: Request body too large
-    if (statusCode === 413 || message.includes("413") || message.toLowerCase().includes("too large")) {
-      const maxMatch = message.match(/(\d[\d,]*)\s*tokens?/i);
-      const maxTokens = maxMatch ? parseInt(maxMatch[1].replace(/,/g, ""), 10) : undefined;
-      throw new ModelTokenLimitError(model, this.name, {
-        maxTokens,
-        suggestions: ["claude-opus", "gpt-4o"],
-      });
-    }
-
-    // 429: Rate limit
-    if (statusCode === 429 || message.includes("429") || message.toLowerCase().includes("rate limit")) {
-      const retryMatch = message.match(/retry.+?(\d+)/i);
-      const retryAfterMs = retryMatch ? parseInt(retryMatch[1], 10) * 1000 : undefined;
-      throw new ProviderRateLimitError(this.name, retryAfterMs);
-    }
-
-    // 401: Token expired
-    if (statusCode === 401) {
-      this.sessionToken = undefined;
-      this.sessionTokenExpiry = 0;
-      throw new ProviderAuthError(this.name, "Copilot session expired. Run: powerplay init copilot");
-    }
-
-    // Wrap all other errors in ProviderError for consistent handling
-    throw new ProviderError(this.name, `${this.name} API error${statusCode ? ` (${statusCode})` : ""}: ${message}`);
+    handleProviderApiError(err, model, this.name, {
+      suggestions: ["claude-opus", "gpt-4o"],
+      onAuth: () => {
+        this.sessionToken = undefined;
+        this.sessionTokenExpiry = 0;
+      },
+      authMessage: "Copilot session expired. Run: powerplay init copilot",
+    });
   }
 
   // ── Chat API ──────────────────────────────────────────────────────────────
@@ -570,10 +555,7 @@ export class CopilotProvider implements AIProvider {
     }
 
     let messageStarted = false;
-    const pendingTools = new Map<
-      number,
-      { id: string; name: string; argsJson: string }
-    >();
+    const pendingTools = new Map<number, { id: string; name: string; argsJson: string }>();
 
     for await (const chunk of stream) {
       if (!messageStarted && chunk.id) {
@@ -637,10 +619,16 @@ export class CopilotProvider implements AIProvider {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (message.includes("401") || message.includes("Unauthorized")) {
-        return { valid: false, error: "Copilot authentication required. Run: powerplay init copilot" };
+        return {
+          valid: false,
+          error: "Copilot authentication required. Run: powerplay init copilot",
+        };
       }
       if (message.includes("model") || message.includes("Model")) {
-        return { valid: false, error: `Model "${modelId}" not available with your Copilot subscription` };
+        return {
+          valid: false,
+          error: `Model "${modelId}" not available with your Copilot subscription`,
+        };
       }
       return { valid: false, error: message };
     }
