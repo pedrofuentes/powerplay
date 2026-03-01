@@ -115,7 +115,13 @@ describe("Cost Safeguards", () => {
       // Mock: always return tool calls so the loop never ends naturally
       const mockRun = vi.fn().mockResolvedValue(
         makeRunResult({
-          toolCalls: [{ id: "tc-1", name: "create_task", input: { title: "Task", description: "Do something" } }],
+          toolCalls: [
+            {
+              id: "tc-1",
+              name: "create_task",
+              input: { title: "Task", description: "Do something" },
+            },
+          ],
         }),
       );
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
@@ -130,11 +136,17 @@ describe("Cost Safeguards", () => {
         maxMessagesPerAgentPerTask: 0,
       });
 
-      const task = taskBoard.createTask({ title: "Test", description: "test", createdBy: "leader-1" });
+      const task = taskBoard.createTask({
+        title: "Test",
+        description: "test",
+        createdBy: "leader-1",
+      });
 
       const mockRun = vi.fn().mockResolvedValue(
         makeRunResult({
-          toolCalls: [{ id: "tc-1", name: "assign_task", input: { taskId: task.id, agentId: "dev-1" } }],
+          toolCalls: [
+            { id: "tc-1", name: "assign_task", input: { taskId: task.id, agentId: "dev-1" } },
+          ],
         }),
       );
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
@@ -204,7 +216,13 @@ describe("Cost Safeguards", () => {
         if (callCount <= 4) {
           return Promise.resolve(
             makeRunResult({
-              toolCalls: [{ id: `tc-${callCount}`, name: "create_task", input: { title: `Task ${callCount}`, description: "desc" } }],
+              toolCalls: [
+                {
+                  id: `tc-${callCount}`,
+                  name: "create_task",
+                  input: { title: `Task ${callCount}`, description: "desc" },
+                },
+              ],
             }),
           );
         }
@@ -265,9 +283,8 @@ describe("Cost Safeguards", () => {
         }
         return Promise.resolve(
           makeRunResult({
-            toolCalls: callCount < 5
-              ? [{ id: `tc-${callCount}`, name: "check_status", input: {} }]
-              : [],
+            toolCalls:
+              callCount < 5 ? [{ id: `tc-${callCount}`, name: "check_status", input: {} }] : [],
           }),
         );
       });
@@ -342,7 +359,12 @@ describe("Cost Safeguards", () => {
         content: "x".repeat(800),
       }));
       // 500 msgs × ~200 tokens each = ~100K tokens + system prompt overhead
-      const shouldTrigger = mm.shouldCompress(bigHistory, systemPrompt, "test", mockProvider as never);
+      const shouldTrigger = mm.shouldCompress(
+        bigHistory,
+        systemPrompt,
+        "test",
+        mockProvider as never,
+      );
       expect(shouldTrigger).toBe(true);
     });
   });
@@ -356,7 +378,14 @@ describe("Cost Safeguards", () => {
 
       const mockProvider = {
         name: "test",
-        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        models: [
+          {
+            id: "claude-sonnet",
+            apiId: "claude-sonnet-4-6",
+            name: "Sonnet",
+            contextWindow: 200_000,
+          },
+        ],
         chat: vi.fn(),
         stream: vi.fn(),
       };
@@ -368,16 +397,18 @@ describe("Cost Safeguards", () => {
       }));
 
       const mockSessionStore = {
-        listByAgent: vi.fn().mockReturnValue([{
-          id: "sess-1",
-          agentId: "leader-1",
-          teamId: "team-1",
-          messages: bigHistory,
-          status: "paused",
-          totalTokensEstimate: 20_000,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }]),
+        listByAgent: vi.fn().mockReturnValue([
+          {
+            id: "sess-1",
+            agentId: "leader-1",
+            teamId: "team-1",
+            messages: bigHistory,
+            status: "paused",
+            totalTokensEstimate: 20_000,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ]),
         save: vi.fn(),
       };
 
@@ -400,7 +431,14 @@ describe("Cost Safeguards", () => {
 
       const mockProvider = {
         name: "test",
-        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        models: [
+          {
+            id: "claude-sonnet",
+            apiId: "claude-sonnet-4-6",
+            name: "Sonnet",
+            contextWindow: 200_000,
+          },
+        ],
         chat: vi.fn(),
         stream: vi.fn(),
       };
@@ -411,16 +449,18 @@ describe("Cost Safeguards", () => {
       }));
 
       const mockSessionStore = {
-        listByAgent: vi.fn().mockReturnValue([{
-          id: "sess-1",
-          agentId: "leader-1",
-          teamId: "team-1",
-          messages: bigHistory,
-          status: "paused",
-          totalTokensEstimate: 20_000,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }]),
+        listByAgent: vi.fn().mockReturnValue([
+          {
+            id: "sess-1",
+            agentId: "leader-1",
+            teamId: "team-1",
+            messages: bigHistory,
+            status: "paused",
+            totalTokensEstimate: 20_000,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ]),
         save: vi.fn(),
       };
 
@@ -466,7 +506,10 @@ describe("Cost Safeguards", () => {
       await mgr.prepareForReplan();
 
       // forceCompressSession should have been called
-      expect(mockForceCompress).toHaveBeenCalledWith("session-1", expect.objectContaining({ id: "leader-1" }));
+      expect(mockForceCompress).toHaveBeenCalledWith(
+        "session-1",
+        expect.objectContaining({ id: "leader-1" }),
+      );
     });
   });
 
@@ -483,7 +526,14 @@ describe("Cost Safeguards", () => {
 
       const mockProvider = {
         name: "test",
-        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        models: [
+          {
+            id: "claude-sonnet",
+            apiId: "claude-sonnet-4-6",
+            name: "Sonnet",
+            contextWindow: 200_000,
+          },
+        ],
         chat: vi.fn(),
         stream: vi.fn(),
       };
@@ -501,7 +551,7 @@ describe("Cost Safeguards", () => {
       }
 
       // Should have emitted an error event, not called the provider
-      expect(events.some(e => e.type === "error" && e.error?.includes("budget"))).toBe(true);
+      expect(events.some((e) => e.type === "error" && e.error?.includes("budget"))).toBe(true);
       expect(mockProvider.stream).not.toHaveBeenCalled();
     });
 
@@ -514,13 +564,22 @@ describe("Cost Safeguards", () => {
       // Mock a provider that streams text
       const mockProvider = {
         name: "test",
-        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        models: [
+          {
+            id: "claude-sonnet",
+            apiId: "claude-sonnet-4-6",
+            name: "Sonnet",
+            contextWindow: 200_000,
+          },
+        ],
         chat: vi.fn(),
-        stream: vi.fn().mockReturnValue((async function* () {
-          yield { type: "text_delta", text: "Hello " };
-          yield { type: "text_delta", text: "world!" };
-          yield { type: "message_stop" };
-        })()),
+        stream: vi.fn().mockReturnValue(
+          (async function* () {
+            yield { type: "text_delta", text: "Hello " };
+            yield { type: "text_delta", text: "world!" };
+            yield { type: "message_stop" };
+          })(),
+        ),
       };
 
       const executor = new RealExecutor({
@@ -574,7 +633,9 @@ describe("Cost Safeguards", () => {
       const mockProvider = {
         name: "test",
         models: [{ id: "test", apiId: "test", name: "Test", contextWindow: 200_000 }],
-        chat: vi.fn().mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
+        chat: vi
+          .fn()
+          .mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
         stream: vi.fn(),
       };
 
@@ -612,7 +673,9 @@ describe("Cost Safeguards", () => {
       const mockProvider = {
         name: "test",
         models: [{ id: "test", apiId: "test", name: "Test", contextWindow: 200_000 }],
-        chat: vi.fn().mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
+        chat: vi
+          .fn()
+          .mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
         stream: vi.fn(),
       };
 
@@ -652,14 +715,14 @@ describe("Cost Safeguards", () => {
       const mockProvider = {
         name: "test",
         models: [{ id: "test", apiId: "test", name: "Test", contextWindow: 200_000 }],
-        chat: vi.fn().mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
+        chat: vi
+          .fn()
+          .mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
         stream: vi.fn(),
       };
 
       // No tokenTracker passed — should still compress without error
-      const result = await mm.compress(
-        history, "system", "test", mockProvider as never, 4096,
-      );
+      const result = await mm.compress(history, "system", "test", mockProvider as never, 4096);
 
       expect(mockProvider.chat).toHaveBeenCalled();
       expect(result.compressed).toBe(true);
@@ -681,9 +744,7 @@ describe("Cost Safeguards", () => {
         stream: vi.fn(),
       };
 
-      const result = await mm.compress(
-        shortHistory, "system", "test", mockProvider as never, 4096,
-      );
+      const result = await mm.compress(shortHistory, "system", "test", mockProvider as never, 4096);
 
       expect(result.compressed).toBe(false);
       expect(mockProvider.chat).not.toHaveBeenCalled();
@@ -706,7 +767,13 @@ describe("Cost Safeguards", () => {
         if (callCount <= 30) {
           return Promise.resolve(
             makeRunResult({
-              toolCalls: [{ id: `tc-${callCount}`, name: "create_task", input: { title: `Task ${callCount}`, description: "desc" } }],
+              toolCalls: [
+                {
+                  id: `tc-${callCount}`,
+                  name: "create_task",
+                  input: { title: `Task ${callCount}`, description: "desc" },
+                },
+              ],
             }),
           );
         }
@@ -728,7 +795,10 @@ describe("Cost Safeguards", () => {
 
       // Send 20 messages — all should succeed
       for (let i = 0; i < 20; i++) {
-        const result = await mgr.handleToolCall("send_message", { to: "dev-1", content: `msg${i}` });
+        const result = await mgr.handleToolCall("send_message", {
+          to: "dev-1",
+          content: `msg${i}`,
+        });
         expect(JSON.parse(result).success).toBe(true);
       }
     });
@@ -742,8 +812,14 @@ describe("Cost Safeguards", () => {
         });
 
         const largeContent = "x".repeat(5000);
-        const r1 = await executor.execute("agent-1", "write_file", { path: "big1.txt", content: largeContent });
-        const r2 = await executor.execute("agent-1", "write_file", { path: "big2.txt", content: largeContent });
+        const r1 = await executor.execute("agent-1", "write_file", {
+          path: "big1.txt",
+          content: largeContent,
+        });
+        const r2 = await executor.execute("agent-1", "write_file", {
+          path: "big2.txt",
+          content: largeContent,
+        });
         expect(r1.success).toBe(true);
         expect(r2.success).toBe(true);
       } finally {
@@ -808,21 +884,19 @@ describe("Cost Safeguards", () => {
         circuitBreakerThreshold: 3,
       });
 
-      // Access private methods for unit testing
+      // Access the circuit breaker instance for unit testing
       const orchAny = orch as unknown as {
-        recordCircuitFailure(): void;
-        checkCircuitBreaker(): void;
-        resetCircuitBreaker(): void;
+        circuitBreaker: { recordFailure(p: string): void; check(p: string): void; reset(p: string): void };
       };
 
       // Record 2 failures (below threshold)
-      orchAny.recordCircuitFailure();
-      orchAny.recordCircuitFailure();
-      expect(() => orchAny.checkCircuitBreaker()).not.toThrow();
+      orchAny.circuitBreaker.recordFailure("default");
+      orchAny.circuitBreaker.recordFailure("default");
+      expect(() => orchAny.circuitBreaker.check("default")).not.toThrow();
 
       // 3rd failure should open the circuit
-      orchAny.recordCircuitFailure();
-      expect(() => orchAny.checkCircuitBreaker()).toThrow(CircuitOpenError);
+      orchAny.circuitBreaker.recordFailure("default");
+      expect(() => orchAny.circuitBreaker.check("default")).toThrow(CircuitOpenError);
     });
 
     it("resets on success", async () => {
@@ -840,18 +914,16 @@ describe("Cost Safeguards", () => {
 
       const orch = new Orchestrator({ team, circuitBreakerThreshold: 2 });
       const orchAny = orch as unknown as {
-        recordCircuitFailure(): void;
-        checkCircuitBreaker(): void;
-        resetCircuitBreaker(): void;
+        circuitBreaker: { recordFailure(p: string): void; check(p: string): void; reset(p: string): void };
       };
 
       // Record 1 failure, then reset
-      orchAny.recordCircuitFailure();
-      orchAny.resetCircuitBreaker();
+      orchAny.circuitBreaker.recordFailure("default");
+      orchAny.circuitBreaker.reset("default");
 
       // Should not throw even after recording another failure (counter reset)
-      orchAny.recordCircuitFailure();
-      expect(() => orchAny.checkCircuitBreaker()).not.toThrow();
+      orchAny.circuitBreaker.recordFailure("default");
+      expect(() => orchAny.circuitBreaker.check("default")).not.toThrow();
     });
 
     it("disabled when circuitBreakerThreshold = 0", async () => {
@@ -869,15 +941,14 @@ describe("Cost Safeguards", () => {
 
       const orch = new Orchestrator({ team, circuitBreakerThreshold: 0 });
       const orchAny = orch as unknown as {
-        recordCircuitFailure(): void;
-        checkCircuitBreaker(): void;
+        circuitBreaker: { recordFailure(p: string): void; check(p: string): void };
       };
 
       // Record many failures — should never throw
       for (let i = 0; i < 50; i++) {
-        orchAny.recordCircuitFailure();
+        orchAny.circuitBreaker.recordFailure("default");
       }
-      expect(() => orchAny.checkCircuitBreaker()).not.toThrow();
+      expect(() => orchAny.circuitBreaker.check("default")).not.toThrow();
     });
   });
 
@@ -885,7 +956,8 @@ describe("Cost Safeguards", () => {
 
   describe("unlimited cap warnings", () => {
     it("warns for each cap set to 0", async () => {
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { logger } = await import("../../src/logger.js");
+      const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
       try {
         const { Orchestrator } = await import("../../src/engine/orchestrator.js");
@@ -910,19 +982,20 @@ describe("Cost Safeguards", () => {
 
         // Should have warned about exactly the 3 caps set to 0
         const warningCalls = warnSpy.mock.calls.filter(
-          (call) => typeof call[0] === "string" && call[0].includes("⚠ Warning:"),
+          (call) => typeof call[0] === "string" && call[0].includes("is set to unlimited"),
         );
         expect(warningCalls.length).toBe(3);
-        expect(warningCalls.some(c => c[0].includes("maxManagerIterations"))).toBe(true);
-        expect(warningCalls.some(c => c[0].includes("maxTasksPerPlan"))).toBe(true);
-        expect(warningCalls.some(c => c[0].includes("maxDiskUsageMB"))).toBe(true);
+        expect(warningCalls.some((c) => c[0].includes("maxManagerIterations"))).toBe(true);
+        expect(warningCalls.some((c) => c[0].includes("maxTasksPerPlan"))).toBe(true);
+        expect(warningCalls.some((c) => c[0].includes("maxDiskUsageMB"))).toBe(true);
       } finally {
         warnSpy.mockRestore();
       }
     });
 
     it("does not warn when all caps have non-zero defaults", async () => {
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { logger } = await import("../../src/logger.js");
+      const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
       try {
         const { Orchestrator } = await import("../../src/engine/orchestrator.js");
@@ -941,7 +1014,7 @@ describe("Cost Safeguards", () => {
         new Orchestrator({ team });
 
         const warningCalls = warnSpy.mock.calls.filter(
-          (call) => typeof call[0] === "string" && call[0].includes("⚠ Warning:"),
+          (call) => typeof call[0] === "string" && call[0].includes("is set to unlimited"),
         );
         expect(warningCalls.length).toBe(0);
       } finally {
@@ -963,7 +1036,12 @@ describe("Cost Safeguards", () => {
       // Mock stream to always return tool calls
       const mockStream = vi.fn().mockImplementation(function () {
         return (async function* (): AsyncGenerator<StreamEvent> {
-          yield { type: "tool_use", id: "tc-1", name: "create_task", input: { title: "Task", description: "desc" } };
+          yield {
+            type: "tool_use",
+            id: "tc-1",
+            name: "create_task",
+            input: { title: "Task", description: "desc" },
+          };
           yield { type: "message_stop" };
         })();
       });
@@ -994,7 +1072,13 @@ describe("Cost Safeguards", () => {
         if (callCount <= 3) {
           return Promise.resolve(
             makeRunResult({
-              toolCalls: [{ id: `tc-${callCount}`, name: "create_task", input: { title: `Task ${callCount}`, description: "desc" } }],
+              toolCalls: [
+                {
+                  id: `tc-${callCount}`,
+                  name: "create_task",
+                  input: { title: `Task ${callCount}`, description: "desc" },
+                },
+              ],
             }),
           );
         }

@@ -25,9 +25,9 @@ import {
   ProviderRateLimitError,
   ProviderError,
   BudgetExceededError,
-  CircuitOpenError,
   ValidationError,
 } from "../errors.js";
+import { CircuitBreaker } from "./circuit-breaker.js";
 import type { SecurityManager } from "../security/manager.js";
 import { logger } from "../logger.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
@@ -133,10 +133,7 @@ export class Orchestrator {
   private maxSessionResumeTokens: number;
   private circuitBreakerThreshold: number;
   private maxDiskUsageMB: number;
-
-  // Circuit breaker state: provider name -> { failures, lastFailure }
-  private circuitState: Map<string, { failures: number; lastFailure: Date; openUntil?: Date }> =
-    new Map();
+  private circuitBreaker: CircuitBreaker;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -161,6 +158,7 @@ export class Orchestrator {
       this.maxSessionResumeTokens = 50_000;
       this.circuitBreakerThreshold = 5;
       this.maxDiskUsageMB = 500;
+      this.circuitBreaker = new CircuitBreaker({ threshold: this.circuitBreakerThreshold });
     } else {
       // New signature: constructor(options)
       const options = teamOrOptions as OrchestratorOptions;
@@ -184,6 +182,7 @@ export class Orchestrator {
       this.maxSessionResumeTokens = options.maxSessionResumeTokens ?? 50_000;
       this.circuitBreakerThreshold = options.circuitBreakerThreshold ?? 5;
       this.maxDiskUsageMB = options.maxDiskUsageMB ?? 500;
+      this.circuitBreaker = new CircuitBreaker({ threshold: this.circuitBreakerThreshold });
 
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
@@ -316,14 +315,14 @@ export class Orchestrator {
 
   private async runTaskWithRetry(taskId: string, maxRetries = 3): Promise<AgentRunResult> {
     // Circuit breaker: check if provider is in open state
-    this.checkCircuitBreaker();
+    this.circuitBreaker.check("default");
 
     let lastError: Error | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         const result = await this.runTask(taskId);
         // Success: reset circuit breaker
-        this.resetCircuitBreaker();
+        this.circuitBreaker.reset("default");
         return result;
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
@@ -331,8 +330,8 @@ export class Orchestrator {
 
         // Record failure for circuit breaker
         if (isTransient) {
-          this.recordCircuitFailure();
-          this.checkCircuitBreaker();
+          this.circuitBreaker.recordFailure("default");
+          this.circuitBreaker.check("default");
         }
 
         if (!isTransient || attempt === maxRetries) throw lastError;
@@ -385,49 +384,6 @@ export class Orchestrator {
       msg.includes("overloaded") ||
       msg.includes("timeout")
     );
-  }
-
-  // ── Circuit Breaker ─────────────────────────────────────────────────
-
-  private checkCircuitBreaker(): void {
-    if (this.circuitBreakerThreshold === 0) return;
-
-    const providerName = this._executorOptions ? "default" : "unknown";
-    const state = this.circuitState.get(providerName);
-    if (!state?.openUntil) return;
-
-    if (new Date() < state.openUntil) {
-      const remainingMs = state.openUntil.getTime() - Date.now();
-      throw new CircuitOpenError(providerName, remainingMs);
-    }
-
-    // Cooldown expired: allow a probe (half-open)
-    state.openUntil = undefined;
-  }
-
-  private recordCircuitFailure(): void {
-    if (this.circuitBreakerThreshold === 0) return;
-
-    const providerName = this._executorOptions ? "default" : "unknown";
-    const state = this.circuitState.get(providerName) ?? { failures: 0, lastFailure: new Date() };
-    state.failures++;
-    state.lastFailure = new Date();
-
-    if (state.failures >= this.circuitBreakerThreshold) {
-      // Open the circuit with exponential cooldown (base 30s, max 5min)
-      const cooldownMs = Math.min(
-        30_000 * Math.pow(2, state.failures - this.circuitBreakerThreshold),
-        300_000,
-      );
-      state.openUntil = new Date(Date.now() + cooldownMs);
-    }
-
-    this.circuitState.set(providerName, state);
-  }
-
-  private resetCircuitBreaker(): void {
-    const providerName = this._executorOptions ? "default" : "unknown";
-    this.circuitState.delete(providerName);
   }
 
   // ── Session Resume ────────────────────────────────────────────────

@@ -64,14 +64,16 @@ export type {
 export * from "./engine/types.js";
 export { AgentExecutor, SUPPORTED_MODELS, type ModelInfo } from "./engine/executor.js";
 export { ManagerAgent, type ManagerLimits } from "./engine/manager.js";
-export { Orchestrator, type OrchestratorEvent, type OrchestratorOptions } from "./engine/orchestrator.js";
+export {
+  Orchestrator,
+  type OrchestratorEvent,
+  type OrchestratorOptions,
+} from "./engine/orchestrator.js";
+export { CircuitBreaker } from "./engine/circuit-breaker.js";
+export type { CircuitBreakerOptions } from "./engine/circuit-breaker.js";
 export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";
 export { MemoryManager, SUMMARY_MARKER } from "./engine/memory.js";
-export {
-  TokenTracker,
-  type TokenUsage,
-  type UsageSummary,
-} from "./engine/token-tracker.js";
+export { TokenTracker, type TokenUsage, type UsageSummary } from "./engine/token-tracker.js";
 
 export {
   PluginRegistry,
@@ -89,10 +91,7 @@ export type {
   ProviderChatParams,
   ProviderChatResult,
 } from "./engine/providers/types.js";
-export {
-  AnthropicProvider,
-  type AnthropicProviderOptions,
-} from "./engine/providers/anthropic.js";
+export { AnthropicProvider, type AnthropicProviderOptions } from "./engine/providers/anthropic.js";
 export {
   CloudflareGatewayProvider,
   CF_UPSTREAM_PROVIDERS,
@@ -116,10 +115,7 @@ export {
   OpenAIDirectProvider,
   type OpenAIDirectProviderOptions,
 } from "./engine/providers/openai-direct.js";
-export {
-  OllamaProvider,
-  type OllamaProviderOptions,
-} from "./engine/providers/ollama.js";
+export { OllamaProvider, type OllamaProviderOptions } from "./engine/providers/ollama.js";
 export { createProvider } from "./engine/providers/factory.js";
 
 // Built-in tools
