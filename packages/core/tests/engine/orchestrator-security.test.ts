@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
+import { logger } from "../../src/logger.js";
 
 // ── Mock @anthropic-ai/sdk ──────────────────────────────────────────────────
 
@@ -197,8 +198,8 @@ describe("Orchestrator Security Integration", () => {
         usage: { input_tokens: 100, output_tokens: 50 },
       });
 
-      // Spy on console.warn to verify blocked tool calls are logged
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      // Spy on logger.warn to verify blocked tool calls are logged
+      const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
       const approvedTask = orchestrator.listAllTasks().find((t) => t.status === "approved");
       if (!approvedTask) {
@@ -210,7 +211,7 @@ describe("Orchestrator Security Integration", () => {
       // Tool calls should be filtered out by security
       expect(result.toolCalls.length).toBeLessThan(2);
 
-      // Restore console.warn
+      // Restore logger.warn
       warnSpy.mockRestore();
     });
 

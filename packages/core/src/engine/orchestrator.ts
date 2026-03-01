@@ -18,8 +18,17 @@ import { ManagerAgent } from "./manager.js";
 import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
-import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError, ProviderRateLimitError, ProviderError, BudgetExceededError, CircuitOpenError } from "../errors.js";
+import {
+  TaskNotFoundError,
+  AgentNotFoundError,
+  InvalidTransitionError,
+  ProviderRateLimitError,
+  ProviderError,
+  BudgetExceededError,
+  CircuitOpenError,
+} from "../errors.js";
 import type { SecurityManager } from "../security/manager.js";
+import { logger } from "../logger.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
 
@@ -34,7 +43,14 @@ export type OrchestratorEvent =
   | { type: "task_started"; taskId: string }
   | { type: "task_completed"; taskId: string; result: AgentRunResult }
   | { type: "task_failed"; taskId: string; error: string }
-  | { type: "task_retry"; taskId: string; attempt: number; maxRetries: number; delayMs: number; error: string }
+  | {
+      type: "task_retry";
+      taskId: string;
+      attempt: number;
+      maxRetries: number;
+      delayMs: number;
+      error: string;
+    }
   | { type: "execution_complete"; summary: string }
   | { type: "message"; from: string; to: string; content: string }
   | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string };
@@ -110,7 +126,8 @@ export class Orchestrator {
   private maxDiskUsageMB: number;
 
   // Circuit breaker state: provider name -> { failures, lastFailure }
-  private circuitState: Map<string, { failures: number; lastFailure: Date; openUntil?: Date }> = new Map();
+  private circuitState: Map<string, { failures: number; lastFailure: Date; openUntil?: Date }> =
+    new Map();
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -224,21 +241,50 @@ export class Orchestrator {
 
   private warnUnlimitedCaps(): void {
     const caps: Array<{ key: string; value: number; description: string }> = [
-      { key: "maxManagerIterations", value: this.maxManagerIterations, description: "runaway manager loops" },
-      { key: "maxTasksPerPlan", value: this.maxTasksPerPlan, description: "unbounded task creation" },
-      { key: "maxTokensPerTask", value: this.maxTokensPerTask, description: "runaway per-task token usage" },
-      { key: "maxConcurrentTasks", value: this.maxConcurrentTasks, description: "unthrottled parallel execution" },
-      { key: "maxMessagesPerAgentPerTask", value: this.maxMessagesPerAgentPerTask, description: "agent conversation loops" },
-      { key: "maxSessionResumeTokens", value: this.maxSessionResumeTokens, description: "large resumed session context" },
-      { key: "circuitBreakerThreshold", value: this.circuitBreakerThreshold, description: "retries to degraded providers" },
+      {
+        key: "maxManagerIterations",
+        value: this.maxManagerIterations,
+        description: "runaway manager loops",
+      },
+      {
+        key: "maxTasksPerPlan",
+        value: this.maxTasksPerPlan,
+        description: "unbounded task creation",
+      },
+      {
+        key: "maxTokensPerTask",
+        value: this.maxTokensPerTask,
+        description: "runaway per-task token usage",
+      },
+      {
+        key: "maxConcurrentTasks",
+        value: this.maxConcurrentTasks,
+        description: "unthrottled parallel execution",
+      },
+      {
+        key: "maxMessagesPerAgentPerTask",
+        value: this.maxMessagesPerAgentPerTask,
+        description: "agent conversation loops",
+      },
+      {
+        key: "maxSessionResumeTokens",
+        value: this.maxSessionResumeTokens,
+        description: "large resumed session context",
+      },
+      {
+        key: "circuitBreakerThreshold",
+        value: this.circuitBreakerThreshold,
+        description: "retries to degraded providers",
+      },
       { key: "maxDiskUsageMB", value: this.maxDiskUsageMB, description: "unbounded disk usage" },
     ];
 
     for (const cap of caps) {
       if (cap.value === 0) {
-        console.warn(
-          `⚠ Warning: ${cap.key} is set to unlimited. This removes protection against ${cap.description} and may lead to unexpected costs.`,
-        );
+        logger.warn(`${cap.key} is set to unlimited — removes protection against ${cap.description}`, {
+          key: cap.key,
+          description: cap.description,
+        });
       }
     }
   }
@@ -270,7 +316,9 @@ export class Orchestrator {
 
         // Use provider-specified retry delay if available, otherwise exponential backoff
         const providerDelay = (lastError as { retryAfterMs?: number }).retryAfterMs;
-        const delay = providerDelay ?? Math.min(1000 * Math.pow(2, attempt), 30000);
+        const baseDelay = Math.min(1000 * Math.pow(2, attempt), 30000);
+        const jitter = baseDelay * 0.2 * Math.random(); // ±20% jitter
+        const delay = providerDelay ?? (baseDelay + jitter);
 
         this.emit({
           type: "task_retry",
@@ -292,14 +340,26 @@ export class Orchestrator {
     if (err instanceof ProviderRateLimitError) return true;
     if (err instanceof ProviderError) {
       const msg = err.message;
-      return msg.includes("500") || msg.includes("502") || msg.includes("503") ||
-        msg.includes("overloaded") || msg.includes("timeout");
+      return (
+        msg.includes("500") ||
+        msg.includes("502") ||
+        msg.includes("503") ||
+        msg.includes("overloaded") ||
+        msg.includes("timeout")
+      );
     }
     // Fallback: check raw error properties
     const msg = err.message;
     const status = (err as { status?: number }).status;
-    return status === 429 || status === 500 || status === 502 || status === 503 ||
-      msg.includes("rate limit") || msg.includes("overloaded") || msg.includes("timeout");
+    return (
+      status === 429 ||
+      status === 500 ||
+      status === 502 ||
+      status === 503 ||
+      msg.includes("rate limit") ||
+      msg.includes("overloaded") ||
+      msg.includes("timeout")
+    );
   }
 
   // ── Circuit Breaker ─────────────────────────────────────────────────
@@ -330,7 +390,10 @@ export class Orchestrator {
 
     if (state.failures >= this.circuitBreakerThreshold) {
       // Open the circuit with exponential cooldown (base 30s, max 5min)
-      const cooldownMs = Math.min(30_000 * Math.pow(2, state.failures - this.circuitBreakerThreshold), 300_000);
+      const cooldownMs = Math.min(
+        30_000 * Math.pow(2, state.failures - this.circuitBreakerThreshold),
+        300_000,
+      );
       state.openUntil = new Date(Date.now() + cooldownMs);
     }
 
@@ -345,13 +408,13 @@ export class Orchestrator {
   // ── Session Resume ────────────────────────────────────────────────
 
   private resumeAgentSessions(sessionStore: SessionStore): void {
-    const allAgents = [this.team.manager, ...this.team.members.map(m => m.agent)];
+    const allAgents = [this.team.manager, ...this.team.members.map((m) => m.agent)];
     for (const agent of allAgents) {
       const sessions = sessionStore.listByAgent(agent.id);
       if (sessions.length > 0) {
         // Use the most recent active session
-        const latest = sessions.sort((a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        const latest = sessions.sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
         )[0];
         if (latest.status === "active" || latest.status === "paused") {
           this.agentSessions.set(agent.id, latest.id);
@@ -436,11 +499,7 @@ export class Orchestrator {
 
     // Use a generic tool call audit for agent interactions
     // This logs the interaction without blocking it
-    void this.securityManager.checkToolCall(
-      agentId,
-      `agent:${action}`,
-      details ?? {},
-    );
+    void this.securityManager.checkToolCall(agentId, `agent:${action}`, details ?? {});
   }
 
   /**
@@ -476,9 +535,11 @@ export class Orchestrator {
       if (checkResult.allowed) {
         validatedToolCalls.push(toolCall);
       } else {
-        console.warn(
-          `[security] Blocked tool call "${toolCall.name}" from agent "${agentId}": ${checkResult.reason}`,
-        );
+        logger.warn("Blocked tool call from agent", {
+          tool: toolCall.name,
+          agentId,
+          reason: checkResult.reason,
+        });
       }
     }
 
@@ -550,11 +611,16 @@ export class Orchestrator {
 
   private inferImportance(task: Task): number {
     switch (task.priority) {
-      case "critical": return 0.9;
-      case "high": return 0.7;
-      case "medium": return 0.5;
-      case "low": return 0.3;
-      default: return 0.5;
+      case "critical":
+        return 0.9;
+      case "high":
+        return 0.7;
+      case "medium":
+        return 0.5;
+      case "low":
+        return 0.3;
+      default:
+        return 0.5;
     }
   }
 
@@ -595,9 +661,7 @@ export class Orchestrator {
     yield* this.manager.streamDecompose(objective);
 
     // After streaming completes, persist tasks and emit event
-    const tasks = this.taskBoard.listTasks().filter(
-      (t) => t.status === "pending",
-    );
+    const tasks = this.taskBoard.listTasks().filter((t) => t.status === "pending");
     this.plannedTasks = tasks;
     this.persistAllPlannedTasks();
     this.emit({ type: "plan_created", tasks });
@@ -608,11 +672,12 @@ export class Orchestrator {
   async approvePlan(): Promise<void> {
     // Use plannedTasks if available (same session as plan()),
     // otherwise fall back to all pending/planned tasks on the board (loaded from persistence)
-    const tasksToApprove = this.plannedTasks.length > 0
-      ? this.plannedTasks
-      : this.taskBoard.listTasks().filter(
-          (t) => t.status === "pending" || t.status === "planned",
-        );
+    const tasksToApprove =
+      this.plannedTasks.length > 0
+        ? this.plannedTasks
+        : this.taskBoard
+            .listTasks()
+            .filter((t) => t.status === "pending" || t.status === "planned");
 
     for (const task of tasksToApprove) {
       const current = this.taskBoard.getTask(task.id);
@@ -630,11 +695,12 @@ export class Orchestrator {
 
   async rejectPlan(reason: string): Promise<void> {
     // Use plannedTasks if available, otherwise fall back to pending/planned tasks from persistence
-    const tasksToReject = this.plannedTasks.length > 0
-      ? this.plannedTasks
-      : this.taskBoard.listTasks().filter(
-          (t) => t.status === "pending" || t.status === "planned",
-        );
+    const tasksToReject =
+      this.plannedTasks.length > 0
+        ? this.plannedTasks
+        : this.taskBoard
+            .listTasks()
+            .filter((t) => t.status === "pending" || t.status === "planned");
 
     for (const task of tasksToReject) {
       const current = this.taskBoard.getTask(task.id);
@@ -714,98 +780,94 @@ export class Orchestrator {
 
       for (const batch of batches) {
         const results: Promise<void>[] = batch.map(async (task) => {
-        try {
-          // Idempotency check: skip tasks with an existing executionId
-          // (indicates a prior execution was in progress when interrupted)
-          const current = this.taskBoard.getTaskOrThrow(task.id);
-          if (current.executionId && current.status === "in_progress") {
+          try {
+            // Idempotency check: skip tasks with an existing executionId
+            // (indicates a prior execution was in progress when interrupted)
+            const current = this.taskBoard.getTaskOrThrow(task.id);
+            if (current.executionId && current.status === "in_progress") {
+              this.emit({
+                type: "task_failed",
+                taskId: task.id,
+                error: `Skipped: task was already executing (executionId: ${current.executionId}). Reset to approved to retry.`,
+              });
+              return;
+            }
+
+            // Stamp a unique executionId before starting
+            const executionId = nanoid();
+            this.taskBoard.updateTask(task.id, { executionId });
+
+            // Set agent to busy
+            this.setAgentStatus(task.assignee, "busy", task.id);
+
+            this.emit({ type: "task_started", taskId: task.id });
+            this.taskBoard.transition(task.id, "in_progress");
+            this.persistTask(task.id);
+
+            const result = await this.runTaskWithRetry(task.id);
+
+            // Accumulate per-task token costs
+            if (result.usage) {
+              const existing = this.taskCosts.get(task.id) ?? { inputTokens: 0, outputTokens: 0 };
+              existing.inputTokens += result.usage.inputTokens;
+              existing.outputTokens += result.usage.outputTokens;
+              this.taskCosts.set(task.id, existing);
+            }
+
+            // Complete the task, routing through review if a reviewer agent exists
+            const reviewer = this.team.members.find(
+              (m) =>
+                m.agent.role.title.toLowerCase().includes("reviewer") ||
+                m.agent.role.domain.toLowerCase().includes("review"),
+            );
+
+            if (reviewer && task.assignee !== reviewer.agent.id) {
+              // Route to review instead of completing directly
+              this.taskBoard.transition(task.id, "review");
+              this.persistTask(task.id);
+
+              // Run reviewer agent on the result
+              const reviewResult = await this.runReviewTask(
+                task.id,
+                result.response || "Task completed",
+                reviewer.agent,
+              );
+
+              // Complete after review
+              this.taskBoard.complete(
+                task.id,
+                reviewResult.response || result.response || "Task completed",
+              );
+            } else {
+              this.taskBoard.complete(task.id, result.response || "Task completed");
+            }
+            this.persistTask(task.id);
+
+            // Set agent back to idle
+            this.setAgentStatus(task.assignee, "idle");
+
+            // Extract knowledge from completed task
+            this.extractKnowledge(task, result.response || "");
+
+            this.emit({
+              type: "task_completed",
+              taskId: task.id,
+              result,
+            });
+          } catch (err) {
+            const errorMsg = err instanceof Error ? err.message : String(err);
+            this.taskBoard.reject(task.id, errorMsg);
+            this.persistTask(task.id);
+
+            // Set agent to blocked on failure
+            this.setAgentStatus(task.assignee, "blocked", errorMsg);
+
             this.emit({
               type: "task_failed",
               taskId: task.id,
-              error: `Skipped: task was already executing (executionId: ${current.executionId}). Reset to approved to retry.`,
+              error: errorMsg,
             });
-            return;
           }
-
-          // Stamp a unique executionId before starting
-          const executionId = nanoid();
-          this.taskBoard.updateTask(task.id, { executionId });
-
-          // Set agent to busy
-          this.setAgentStatus(task.assignee, "busy", task.id);
-
-          this.emit({ type: "task_started", taskId: task.id });
-          this.taskBoard.transition(task.id, "in_progress");
-          this.persistTask(task.id);
-
-          const result = await this.runTaskWithRetry(task.id);
-
-          // Accumulate per-task token costs
-          if (result.usage) {
-            const existing = this.taskCosts.get(task.id) ?? { inputTokens: 0, outputTokens: 0 };
-            existing.inputTokens += result.usage.inputTokens;
-            existing.outputTokens += result.usage.outputTokens;
-            this.taskCosts.set(task.id, existing);
-          }
-
-          // Complete the task, routing through review if a reviewer agent exists
-          const reviewer = this.team.members.find(
-            (m) =>
-              m.agent.role.title.toLowerCase().includes("reviewer") ||
-              m.agent.role.domain.toLowerCase().includes("review"),
-          );
-
-          if (reviewer && task.assignee !== reviewer.agent.id) {
-            // Route to review instead of completing directly
-            this.taskBoard.transition(task.id, "review");
-            this.persistTask(task.id);
-
-            // Run reviewer agent on the result
-            const reviewResult = await this.runReviewTask(
-              task.id,
-              result.response || "Task completed",
-              reviewer.agent,
-            );
-
-            // Complete after review
-            this.taskBoard.complete(
-              task.id,
-              reviewResult.response || result.response || "Task completed",
-            );
-          } else {
-            this.taskBoard.complete(
-              task.id,
-              result.response || "Task completed",
-            );
-          }
-          this.persistTask(task.id);
-
-          // Set agent back to idle
-          this.setAgentStatus(task.assignee, "idle");
-
-          // Extract knowledge from completed task
-          this.extractKnowledge(task, result.response || "");
-
-          this.emit({
-            type: "task_completed",
-            taskId: task.id,
-            result,
-          });
-        } catch (err) {
-          const errorMsg =
-            err instanceof Error ? err.message : String(err);
-          this.taskBoard.reject(task.id, errorMsg);
-          this.persistTask(task.id);
-
-          // Set agent to blocked on failure
-          this.setAgentStatus(task.assignee, "blocked", errorMsg);
-
-          this.emit({
-            type: "task_failed",
-            taskId: task.id,
-            error: errorMsg,
-          });
-        }
         });
 
         await Promise.all(results);
@@ -830,11 +892,13 @@ export class Orchestrator {
     // Append per-task cost breakdown if any costs were recorded
     if (this.taskCosts.size > 0) {
       const costLines = Array.from(this.taskCosts.entries()).map(
-        ([id, cost]) =>
-          `  ${id}: ${cost.inputTokens} input / ${cost.outputTokens} output`,
+        ([id, cost]) => `  ${id}: ${cost.inputTokens} input / ${cost.outputTokens} output`,
       );
       const totalInput = Array.from(this.taskCosts.values()).reduce((s, c) => s + c.inputTokens, 0);
-      const totalOutput = Array.from(this.taskCosts.values()).reduce((s, c) => s + c.outputTokens, 0);
+      const totalOutput = Array.from(this.taskCosts.values()).reduce(
+        (s, c) => s + c.outputTokens,
+        0,
+      );
       summary += `\n\nToken usage per task:\n${costLines.join("\n")}\n  Total: ${totalInput} input / ${totalOutput} output`;
     }
 
@@ -857,8 +921,14 @@ export class Orchestrator {
    * - busy: agent has an in_progress task
    * - idle: no actionable tasks
    */
-  private computeAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }> {
-    const statuses = new Map<string, { status: string; waitingOn?: string; currentTask?: string }>();
+  private computeAgentStatuses(): Map<
+    string,
+    { status: string; waitingOn?: string; currentTask?: string }
+  > {
+    const statuses = new Map<
+      string,
+      { status: string; waitingOn?: string; currentTask?: string }
+    >();
     const allTasks = this.taskBoard.listTasks();
 
     for (const member of this.team.members) {
@@ -961,9 +1031,7 @@ export class Orchestrator {
     const assigneeId = task.assignee;
 
     // Find the agent definition for the assignee
-    let agentDef = this.team.members.find(
-      (m) => m.agent.id === assigneeId,
-    )?.agent;
+    let agentDef = this.team.members.find((m) => m.agent.id === assigneeId)?.agent;
 
     // Fall back to manager if no assignee or agent not found
     if (!agentDef) {
@@ -1028,11 +1096,7 @@ Provide a detailed result of your work.`;
       const toolResults: string[] = [];
       for (const call of result.toolCalls) {
         if (this.toolExecutor.isBuiltinTool(call.name)) {
-          const toolResult = await this.toolExecutor.execute(
-            agentDef.id,
-            call.name,
-            call.input,
-          );
+          const toolResult = await this.toolExecutor.execute(agentDef.id, call.name, call.input);
           toolResults.push(
             `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
           );
@@ -1059,9 +1123,7 @@ Provide a detailed result of your work.`;
     const assigneeId = task.assignee;
 
     // Find the agent definition for the assignee
-    let agentDef = this.team.members.find(
-      (m) => m.agent.id === assigneeId,
-    )?.agent;
+    let agentDef = this.team.members.find((m) => m.agent.id === assigneeId)?.agent;
 
     // Fall back to manager if no assignee or agent not found
     if (!agentDef) {
@@ -1092,13 +1154,8 @@ Provide a detailed result of your work.`;
 
   // ── Chat with Agent ───────────────────────────────────────────────────
 
-  async chatWithAgent(
-    agentId: string,
-    message: string,
-  ): Promise<string> {
-    const member = this.team.members.find(
-      (m) => m.agent.id === agentId,
-    );
+  async chatWithAgent(agentId: string, message: string): Promise<string> {
+    const member = this.team.members.find((m) => m.agent.id === agentId);
     if (!member) {
       throw new AgentNotFoundError(agentId);
     }
@@ -1116,20 +1173,15 @@ Provide a detailed result of your work.`;
     });
 
     const result = await this.executor.run(sessionId, message);
-    
+
     // Validate any tool calls in the response
     const validatedResult = await this.validateToolCalls(result, agentId);
-    
+
     return validatedResult.response;
   }
 
-  async *streamChatWithAgent(
-    agentId: string,
-    message: string,
-  ): AsyncGenerator<StreamEvent> {
-    const member = this.team.members.find(
-      (m) => m.agent.id === agentId,
-    );
+  async *streamChatWithAgent(agentId: string, message: string): AsyncGenerator<StreamEvent> {
+    const member = this.team.members.find((m) => m.agent.id === agentId);
     if (!member) {
       throw new AgentNotFoundError(agentId);
     }
@@ -1150,17 +1202,13 @@ Provide a detailed result of your work.`;
     return this.manager.chat(message);
   }
 
-  async *streamChatWithManager(
-    message: string,
-  ): AsyncGenerator<StreamEvent> {
+  async *streamChatWithManager(message: string): AsyncGenerator<StreamEvent> {
     yield* this.manager.streamChat(message);
   }
 
   // ── Event System ──────────────────────────────────────────────────────
 
-  subscribe(
-    listener: (event: OrchestratorEvent) => void,
-  ): () => void {
+  subscribe(listener: (event: OrchestratorEvent) => void): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);

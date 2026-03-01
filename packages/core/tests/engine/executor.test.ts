@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { AgentDefinition } from "../../src/agents/types.js";
-import type { AIProvider, ModelInfo, ProviderChatResult } from "../../src/engine/providers/types.js";
+import type {
+  AIProvider,
+  ModelInfo,
+  ProviderChatResult,
+} from "../../src/engine/providers/types.js";
 import type { SessionStore } from "../../src/persistence/sessions.js";
 import type { PersistedSession } from "../../src/persistence/sessions.js";
+import { logger } from "../../src/logger.js";
 
 // ── Mock @anthropic-ai/sdk ──────────────────────────────────────────────────
 
@@ -65,11 +70,7 @@ function makeTextResponse(text: string) {
   };
 }
 
-function makeToolUseResponse(
-  toolName: string,
-  toolInput: Record<string, unknown>,
-  text = "",
-) {
+function makeToolUseResponse(toolName: string, toolInput: Record<string, unknown>, text = "") {
   const content: Array<Record<string, unknown>> = [];
   if (text) {
     content.push({ type: "text", text });
@@ -133,9 +134,7 @@ describe("AgentExecutor", () => {
     });
 
     it("getSessionOrThrow throws for missing session", () => {
-      expect(() => executor.getSessionOrThrow("missing")).toThrow(
-        'Session "missing" not found',
-      );
+      expect(() => executor.getSessionOrThrow("missing")).toThrow('Session "missing" not found');
     });
 
     it("getSessionOrThrow returns session when it exists", () => {
@@ -241,34 +240,29 @@ describe("AgentExecutor", () => {
 
   describe("mapModelId", () => {
     it("maps claude-sonnet to the real model ID", () => {
-      expect(executor.mapModelId("claude-sonnet")).toBe(
-        "claude-sonnet-4-6",
-      );
+      expect(executor.mapModelId("claude-sonnet")).toBe("claude-sonnet-4-6");
     });
 
     it("maps claude-opus to the real model ID", () => {
-      expect(executor.mapModelId("claude-opus")).toBe(
-        "claude-opus-4-6",
-      );
+      expect(executor.mapModelId("claude-opus")).toBe("claude-opus-4-6");
     });
 
     it("maps claude-haiku to the real model ID", () => {
-      expect(executor.mapModelId("claude-haiku")).toBe(
-        "claude-haiku-4-5-20251001",
-      );
+      expect(executor.mapModelId("claude-haiku")).toBe("claude-haiku-4-5-20251001");
     });
 
     it("falls back to first model for unknown model without dashes (cross-provider support)", () => {
       // Suppress the warning for this test
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-      
+      const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
       // Unknown model without dashes should fallback to first model (claude-sonnet)
       const result = executor.mapModelId("unknownmodel");
       expect(result).toBe("claude-sonnet-4-6");
       expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Model "unknownmodel" not available'),
+        "Model not available for provider, using fallback",
+        expect.objectContaining({ model: "unknownmodel" }),
       );
-      
+
       warnSpy.mockRestore();
     });
 
@@ -280,23 +274,21 @@ describe("AgentExecutor", () => {
 
     it("falls back for known provider aliases not in catalog", () => {
       // Known aliases like claude-opus, gpt-4 should fall back if not in provider's catalog
-      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-      
+      const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
       // claude-opus IS in this provider's catalog, so it should map to the API ID
       expect(executor.mapModelId("claude-opus")).toBe("claude-opus-4-6");
-      
+
       // But gpt-4 and gpt-4o are known aliases that aren't in the Anthropic catalog
       // They should fall back to the provider's first model
       expect(executor.mapModelId("gpt-4")).toBe("claude-sonnet-4-6");
       expect(executor.mapModelId("gpt-4o")).toBe("claude-sonnet-4-6");
-      
+
       warnSpy.mockRestore();
     });
 
     it("passes through raw API model IDs", () => {
-      expect(executor.mapModelId("claude-sonnet-4-20250514")).toBe(
-        "claude-sonnet-4-20250514",
-      );
+      expect(executor.mapModelId("claude-sonnet-4-20250514")).toBe("claude-sonnet-4-20250514");
     });
   });
 
@@ -332,9 +324,7 @@ describe("AgentExecutor", () => {
 
   describe("run", () => {
     it("calls the API with correct parameters and returns text response", async () => {
-      mockCreate.mockResolvedValueOnce(
-        makeTextResponse("Hello, I can help with that!"),
-      );
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Hello, I can help with that!"));
 
       const agent = makeAgent();
       const session = executor.createSession(agent);
@@ -385,11 +375,7 @@ describe("AgentExecutor", () => {
 
     it("handles tool_use response blocks", async () => {
       mockCreate.mockResolvedValueOnce(
-        makeToolUseResponse(
-          "read_file",
-          { path: "/src/index.ts" },
-          "Let me read that file.",
-        ),
+        makeToolUseResponse("read_file", { path: "/src/index.ts" }, "Let me read that file."),
       );
 
       const session = executor.createSession(makeAgent());
@@ -425,9 +411,9 @@ describe("AgentExecutor", () => {
     });
 
     it("throws when session does not exist", async () => {
-      await expect(
-        executor.run("nonexistent", "hello"),
-      ).rejects.toThrow('Session "nonexistent" not found');
+      await expect(executor.run("nonexistent", "hello")).rejects.toThrow(
+        'Session "nonexistent" not found',
+      );
     });
 
     it("handles API errors gracefully", async () => {
@@ -437,9 +423,7 @@ describe("AgentExecutor", () => {
       mockCreate.mockRejectedValueOnce(rateLimitError);
 
       const session = executor.createSession(makeAgent());
-      await expect(
-        executor.run(session.id, "hello"),
-      ).rejects.toThrow("Rate limit exceeded");
+      await expect(executor.run(session.id, "hello")).rejects.toThrow("Rate limit exceeded");
     });
 
     it("passes max_tokens to the API", async () => {
@@ -524,9 +508,7 @@ describe("AgentExecutor", () => {
   describe("stream", () => {
     it("throws for non-existent session", async () => {
       const gen = executor.stream("nonexistent", "hello");
-      await expect(gen.next()).rejects.toThrow(
-        'Session "nonexistent" not found',
-      );
+      await expect(gen.next()).rejects.toThrow('Session "nonexistent" not found');
     });
   });
 
@@ -630,7 +612,9 @@ describe("AgentExecutor", () => {
     function makeMockSessionStore(): SessionStore {
       const sessions = new Map<string, PersistedSession>();
       return {
-        save: vi.fn((s: PersistedSession) => { sessions.set(s.id, s); }),
+        save: vi.fn((s: PersistedSession) => {
+          sessions.set(s.id, s);
+        }),
         get: vi.fn((id: string) => sessions.get(id) ?? null),
         list: vi.fn(() => Array.from(sessions.values())),
         listByTeam: vi.fn((teamId: string) =>
@@ -657,7 +641,9 @@ describe("AgentExecutor", () => {
       await persistExecutor.run(session.id, "hello");
 
       expect(sessionStore.save).toHaveBeenCalled();
-      const savedSession = (sessionStore.save as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as PersistedSession;
+      const savedSession = (sessionStore.save as ReturnType<typeof vi.fn>).mock.calls.at(
+        -1,
+      )?.[0] as PersistedSession;
       expect(savedSession.id).toBe(session.id);
       expect(savedSession.teamId).toBe("team-1");
       expect(savedSession.status).toBe("active");
@@ -716,7 +702,9 @@ describe("AgentExecutor", () => {
       persistExecutor.createSession(makeAgent());
       persistExecutor.pauseAllSessions();
 
-      const lastSaveCall = (sessionStore.save as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0] as PersistedSession;
+      const lastSaveCall = (sessionStore.save as ReturnType<typeof vi.fn>).mock.calls.at(
+        -1,
+      )?.[0] as PersistedSession;
       expect(lastSaveCall.status).toBe("paused");
     });
   });

@@ -14,17 +14,14 @@ import type { SessionStore } from "../persistence/sessions.js";
 import type { PersistedSession } from "../persistence/sessions.js";
 import { AnthropicProvider } from "./providers/anthropic.js";
 import { MemoryManager, SUMMARY_MARKER } from "./memory.js";
+import { logger } from "../logger.js";
 import { getModelMapById, getModelLookupMap } from "./model-cache.js";
 import type { TokenTracker } from "./token-tracker.js";
 
 // ── Known Model Alias Patterns (compiled once) ─────────────────────────────
 // These patterns match provider-specific aliases that should fall back to default
 // rather than being treated as custom model IDs
-const KNOWN_ALIAS_PATTERNS: RegExp[] = [
-  /^claude-(opus|sonnet|haiku)$/,
-  /^gpt-4o?$/,
-  /^gpt-3\\.5$/,
-];
+const KNOWN_ALIAS_PATTERNS: RegExp[] = [/^claude-(opus|sonnet|haiku)$/, /^gpt-4o?$/, /^gpt-3\\.5$/];
 
 // Re-export getModelLookupMap for external use
 export { getModelLookupMap };
@@ -54,9 +51,7 @@ export class AgentExecutor {
     } else if (options.apiKey) {
       this.provider = new AnthropicProvider({ apiKey: options.apiKey });
     } else {
-      throw new Error(
-        "Either 'provider' or 'apiKey' must be specified in AgentExecutorOptions",
-      );
+      throw new Error("Either 'provider' or 'apiKey' must be specified in AgentExecutorOptions");
     }
     this.defaultModel = options.defaultModel ?? "claude-sonnet";
     this.maxTokens = options.maxTokens ?? 4096;
@@ -178,9 +173,7 @@ export class AgentExecutor {
     const sessions = this.sessionStore.listByAgent(agentId);
     return (
       sessions.find(
-        (s) =>
-          s.teamId === this.teamId &&
-          (s.status === "active" || s.status === "paused"),
+        (s) => s.teamId === this.teamId && (s.status === "active" || s.status === "paused"),
       ) ?? null
     );
   }
@@ -201,13 +194,8 @@ export class AgentExecutor {
     this.sessionStore.save(persisted);
   }
 
-  private extractSummary(
-    history: ConversationMessage[],
-  ): string | undefined {
-    if (
-      history.length > 0 &&
-      history[0].content.startsWith(SUMMARY_MARKER)
-    ) {
+  private extractSummary(history: ConversationMessage[]): string | undefined {
+    if (history.length > 0 && history[0].content.startsWith(SUMMARY_MARKER)) {
       return history[0].content;
     }
     return undefined;
@@ -250,9 +238,7 @@ export class AgentExecutor {
 
     // Skills description
     if (agent.skills.length > 0) {
-      const skillLines = agent.skills.map(
-        (s) => `- ${s.name} (${s.level}): ${s.description}`,
-      );
+      const skillLines = agent.skills.map((s) => `- ${s.name} (${s.level}): ${s.description}`);
       parts.push(`\nSkills:\n${skillLines.join("\n")}`);
     }
 
@@ -293,10 +279,12 @@ export class AgentExecutor {
     // This allows teams created with one provider to work with another
     const fallback = this.provider.models[0];
     if (fallback) {
-      console.warn(
-        `[powerplay] Model "${model}" not available for provider "${this.provider.name}". ` +
-          `Using "${fallback.id}" instead. Available: ${this.provider.models.map((m) => m.id).join(", ")}`,
-      );
+      logger.warn("Model not available for provider, using fallback", {
+        model,
+        provider: this.provider.name,
+        fallback: fallback.id,
+        available: this.provider.models.map((m) => m.id),
+      });
       return fallback.apiId;
     }
 
@@ -451,7 +439,10 @@ export class AgentExecutor {
 
       // Estimate and record token usage for streaming (providers may not return exact counts)
       if (this.tokenTracker) {
-        const estimatedInput = this.memoryManager.estimateHistoryTokens(messages as ConversationMessage[], systemPrompt);
+        const estimatedInput = this.memoryManager.estimateHistoryTokens(
+          messages as ConversationMessage[],
+          systemPrompt,
+        );
         const estimatedOutput = this.memoryManager.estimateTokens(fullText);
         this.tokenTracker.record({
           inputTokens: estimatedInput,

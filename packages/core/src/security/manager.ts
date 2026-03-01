@@ -19,14 +19,13 @@ import { getDefaultSecurityPolicy } from "./types.js";
 import { CommandValidator } from "./command-validator.js";
 import { FileSystemValidator, type FileOperation } from "./filesystem-validator.js";
 import { AuditLogger } from "./audit-logger.js";
+import { logger } from "../logger.js";
 
 /**
  * Callback for handling permission requests.
  * Return the user's decision.
  */
-export type PermissionHandler = (
-  request: PermissionRequest,
-) => Promise<PermissionResponse>;
+export type PermissionHandler = (request: PermissionRequest) => Promise<PermissionResponse>;
 
 /**
  * Options for the security manager.
@@ -69,9 +68,7 @@ export class SecurityManager {
     this.auditLogger = new AuditLogger(this.policy.auditLog);
 
     if (this.unsafeMode) {
-      console.warn(
-        "⚠️  Security Manager running in UNSAFE MODE. All security checks are bypassed.",
-      );
+      logger.warn("Security Manager running in UNSAFE MODE. All security checks are bypassed.");
     }
   }
 
@@ -181,10 +178,7 @@ export class SecurityManager {
   /**
    * Synchronous command check (no user prompting).
    */
-  checkCommandSync(
-    agentId: string,
-    command: string,
-  ): ValidationResult {
+  checkCommandSync(agentId: string, command: string): ValidationResult {
     if (this.unsafeMode) {
       return { allowed: true, reason: "Unsafe mode enabled", requiresApproval: false };
     }
@@ -202,7 +196,13 @@ export class SecurityManager {
     operation: FileOperation,
   ): Promise<{ allowed: boolean; reason: string }> {
     if (this.unsafeMode) {
-      this.auditLogger.logFileOp(agentId, path, operation as "read" | "write" | "delete", true, "unsafe-mode");
+      this.auditLogger.logFileOp(
+        agentId,
+        path,
+        operation as "read" | "write" | "delete",
+        true,
+        "unsafe-mode",
+      );
       return { allowed: true, reason: "Unsafe mode enabled" };
     }
 
@@ -249,10 +249,17 @@ export class SecurityManager {
       }
     }
 
-    this.auditLogger.logFileOp(agentId, path, operation as "read" | "write" | "delete", false, undefined, {
-      matchedRule: result.matchedRule,
-      severity: result.severity,
-    });
+    this.auditLogger.logFileOp(
+      agentId,
+      path,
+      operation as "read" | "write" | "delete",
+      false,
+      undefined,
+      {
+        matchedRule: result.matchedRule,
+        severity: result.severity,
+      },
+    );
 
     return { allowed: false, reason: result.reason };
   }
@@ -260,10 +267,7 @@ export class SecurityManager {
   /**
    * Synchronous file operation check.
    */
-  checkFileOpSync(
-    path: string,
-    operation: FileOperation,
-  ): ValidationResult {
+  checkFileOpSync(path: string, operation: FileOperation): ValidationResult {
     if (this.unsafeMode) {
       return { allowed: true, reason: "Unsafe mode enabled", requiresApproval: false };
     }
@@ -442,9 +446,7 @@ export class SecurityManager {
   setUnsafeMode(enabled: boolean): void {
     this.unsafeMode = enabled;
     if (enabled) {
-      console.warn(
-        "⚠️  Security Manager set to UNSAFE MODE. All security checks are bypassed.",
-      );
+      logger.warn("Security Manager set to UNSAFE MODE. All security checks are bypassed.");
     }
   }
 
@@ -511,9 +513,7 @@ export class SecurityManager {
 /**
  * Create a security manager with default interactive settings.
  */
-export function createSecurityManager(
-  options?: SecurityManagerOptions,
-): SecurityManager {
+export function createSecurityManager(options?: SecurityManagerOptions): SecurityManager {
   return new SecurityManager(options);
 }
 
