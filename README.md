@@ -290,6 +290,8 @@ The web dashboard provides:
 - **Tasks** — Kanban board (Pending → Planned → Approved → In Progress → Review → Complete)
 - **Approvals** — Review and approve/reject planned tasks
 
+> **Security:** The dashboard API is open by default for local use. To secure it on a network, set `POWERPLAY_API_TOKEN=<secret>` — all API requests will then require `Authorization: Bearer <secret>`. See [docs/configuration.md](docs/configuration.md#web-dashboard-authentication).
+
 ## Core Concepts
 
 ### Agent Roles
