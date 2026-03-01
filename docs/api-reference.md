@@ -56,7 +56,10 @@ function loadAllRoleTemplates(): RoleTemplate[];
 function loadRolesForCategory(category: string): RoleTemplate[];
 
 // Create an AgentDefinition from a role template
-function createAgentFromRole(role: RoleTemplate, options?: { id?: string; name?: string }): AgentDefinition;
+function createAgentFromRole(
+  role: RoleTemplate,
+  options?: { id?: string; name?: string },
+): AgentDefinition;
 
 // Load a team preset by name (cached)
 function loadTeamPreset(name: string): TeamPreset;
@@ -80,15 +83,22 @@ interface Task {
   title: string;
   description: string;
   status: TaskStatus;
-  assignee?: string;        // Agent ID
+  assignee?: string; // Agent ID
   priority?: "low" | "medium" | "high" | "critical";
-  dependencies: string[];   // Task IDs this task depends on
-  result?: string;          // Output from execution
+  dependencies: string[]; // Task IDs this task depends on
+  result?: string; // Output from execution
   createdAt: Date;
   updatedAt: Date;
 }
 
-type TaskStatus = "pending" | "planned" | "approved" | "in_progress" | "review" | "completed" | "rejected";
+type TaskStatus =
+  | "pending"
+  | "planned"
+  | "approved"
+  | "in_progress"
+  | "review"
+  | "completed"
+  | "rejected";
 ```
 
 ### `TaskBoard`
@@ -108,15 +118,15 @@ class TaskBoard {
   listTasks(filter?: { status?: TaskStatus; assignee?: string }): Task[];
 
   // Lifecycle transitions
-  submitPlan(id: string, plan: string): void;    // pending → planned
-  approve(id: string): void;                      // planned → approved
-  reject(id: string, reason: string): void;       // any → rejected
+  submitPlan(id: string, plan: string): void; // pending → planned
+  approve(id: string): void; // planned → approved
+  reject(id: string, reason: string): void; // any → rejected
   transition(id: string, status: TaskStatus): void;
-  complete(id: string, result: string): void;     // → completed
+  complete(id: string, result: string): void; // → completed
 
   // Dependency-aware task selection
-  getReadyTasks(): Task[];       // Approved tasks with all dependencies met
-  getBlockedTasks(): Task[];     // Approved tasks with unmet dependencies
+  getReadyTasks(): Task[]; // Approved tasks with all dependencies met
+  getBlockedTasks(): Task[]; // Approved tasks with unmet dependencies
 
   // Import tasks from persistence
   importTask(task: Task): void;
@@ -187,11 +197,17 @@ interface TeamMember {
   agent: AgentDefinition;
   status: MemberStatus;
   currentTask?: string;
-  waitingOn?: string;          // Agent ID, "user", or block reason
+  waitingOn?: string; // Agent ID, "user", or block reason
 }
 
-type MemberStatus = "active" | "idle" | "busy" | "offline"
-  | "waiting-on-user" | "waiting-on-agent" | "blocked";
+type MemberStatus =
+  | "active"
+  | "idle"
+  | "busy"
+  | "offline"
+  | "waiting-on-user"
+  | "waiting-on-agent"
+  | "blocked";
 ```
 
 ### `TeamBuilder`
@@ -250,7 +266,7 @@ class Orchestrator {
   rejectTask(taskId: string, reason: string): Task;
 
   // Execution
-  execute(): Promise<string>;              // Run all approved tasks
+  execute(): Promise<string>; // Run all approved tasks
   runTask(taskId: string): Promise<AgentRunResult>;
   streamRunTask(taskId: string): AsyncGenerator<StreamEvent>;
 
@@ -263,6 +279,9 @@ class Orchestrator {
   // Status
   getAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }>;
 
+  // Correlation
+  get traceId(): string; // Unique ID for logging correlation across a run
+
   // Events
   subscribe(listener: (event: OrchestratorEvent) => void): () => void;
 }
@@ -271,9 +290,24 @@ interface OrchestratorOptions {
   team: TeamConfig;
   apiKey?: string;
   provider?: AIProvider;
+  defaultModel?: string;
   taskStore?: TaskStore;
   sessionStore?: SessionStore;
   knowledgeStore?: KnowledgeStore;
+  memoryOptions?: MemoryManagerOptions;
+  securityManager?: SecurityManager;
+  workingDirectory?: string;
+  tokenTracker?: TokenTracker;
+
+  // Cost safeguard limits (0 = unlimited, logs a warning at startup)
+  maxManagerIterations?: number;   // Default: 20
+  maxTasksPerPlan?: number;        // Default: 25
+  maxTokensPerTask?: number;       // Default: 100000
+  maxConcurrentTasks?: number;     // Default: 5
+  maxMessagesPerAgentPerTask?: number; // Default: 10
+  maxSessionResumeTokens?: number; // Default: 50000
+  circuitBreakerThreshold?: number; // Default: 5 (0 = disabled)
+  maxDiskUsageMB?: number;         // Default: 500
 }
 ```
 
@@ -291,10 +325,13 @@ type OrchestratorEvent =
   | { type: "task_started"; taskId: string }
   | { type: "task_completed"; taskId: string; result: AgentRunResult }
   | { type: "task_failed"; taskId: string; error: string }
+  | { type: "task_retry"; taskId: string; attempt: number; maxRetries: number; delayMs: number; error: string }
   | { type: "execution_complete"; summary: string }
   | { type: "message"; from: string; to: string; content: string }
   | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string };
 ```
+
+The `task_retry` event fires when a task fails with a transient error and the orchestrator schedules an automatic retry with exponential backoff.
 
 ### `AgentExecutor`
 
@@ -341,6 +378,153 @@ class MemoryManager {
 }
 ```
 
+### `TokenTracker`
+
+Tracks cumulative token usage across tasks and sessions, and enforces budget limits when configured. Throws `BudgetExceededError` before any operation that would exceed the budget.
+
+```typescript
+class TokenTracker {
+  constructor(budgetTokens?: number);
+
+  // Record usage (throws BudgetExceededError if over budget)
+  record(usage: TokenUsage): void;
+
+  // Budget checks
+  isOverBudget(): boolean;
+  getBudget(): number | undefined;
+  get remainingBudget(): number | undefined;
+  get budgetUtilization(): number | undefined; // percentage
+  setBudget(tokens: number | undefined): void;
+
+  // Usage queries
+  get totalTokens(): number;
+  get totalInputTokens(): number;
+  get totalOutputTokens(): number;
+  getSummary(): UsageSummary; // aggregated by agent and task
+  getRecords(): readonly TokenUsage[];
+
+  reset(): void;
+}
+
+interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  timestamp: Date;
+  taskId?: string;
+  agentId?: string;
+  sessionId?: string;
+}
+
+interface UsageSummary {
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalTokens: number;
+  operationCount: number;
+  byAgent: Map<string, { inputTokens: number; outputTokens: number }>;
+  byTask: Map<string, { inputTokens: number; outputTokens: number }>;
+}
+```
+
+### `BuiltinToolExecutor`
+
+Executes file and terminal operations on behalf of agents. Every operation is validated through the `SecurityManager` (if provided) before execution, and file writes are tracked against a disk budget.
+
+```typescript
+class BuiltinToolExecutor {
+  constructor(options: BuiltinToolExecutorOptions);
+
+  getToolDefinitions(): ToolDefinition[];
+  isBuiltinTool(name: string): boolean;
+  execute(agentId: string, toolName: string, input: Record<string, unknown>): Promise<ToolResult>;
+  getAndClearArtifacts(): Artifact[];
+}
+
+interface BuiltinToolExecutorOptions {
+  workingDirectory: string;
+  securityManager?: SecurityManager;
+  maxOutputSize?: number;       // Default: 100KB
+  maxDiskUsageMB?: number;      // Default: 500 (0 = unlimited)
+}
+
+interface ToolResult {
+  success: boolean;
+  output: string;
+  error?: string;
+}
+
+interface Artifact {
+  type: "file_created" | "file_modified" | "file_deleted" | "command_output";
+  path?: string;
+  content?: string;
+}
+```
+
+**Available tools:**
+
+| Tool | Description |
+|------|-------------|
+| `read_file` | Read a file's contents (truncated to `maxOutputSize`) |
+| `write_file` | Create or overwrite a file (enforces disk budget) |
+| `delete_file` | Delete a file |
+| `list_directory` | List files and directories at a path |
+| `run_command` | Execute a shell command with timeout (default 10s) |
+
+All paths are resolved relative to `workingDirectory` and must not escape it (symlink-aware).
+
+### `SecurityManager`
+
+Defense-in-depth security coordinator. Validates commands, file operations, and tool calls against configurable policies, with audit logging and rate limiting.
+
+```typescript
+class SecurityManager {
+  constructor(options?: SecurityManagerOptions);
+
+  // Core checks
+  checkCommand(agentId: string, command: string): Promise<{ allowed: boolean; reason: string }>;
+  checkFileOp(agentId: string, path: string, operation: FileOperation): Promise<{ allowed: boolean; reason: string }>;
+  checkToolCall(agentId: string, toolName: string, input: Record<string, unknown>): Promise<{ allowed: boolean; reason: string }>;
+
+  // Synchronous variants (no user prompting)
+  checkCommandSync(agentId: string, command: string): ValidationResult;
+  checkFileOpSync(path: string, operation: FileOperation): ValidationResult;
+
+  // Policy management
+  getPolicy(): SecurityPolicy;
+  updatePolicy(policy: Partial<SecurityPolicy>): void;
+
+  // Allowlist/denylist
+  allowCommand(command: string): void;
+  denyCommand(command: string): void;
+  blockPath(pattern: string): void;
+  setReadOnly(pattern: string): void;
+
+  // Audit
+  getAuditLog(count?: number): AuditEntry[];
+  getAuditSummary(since?: Date): AuditSummary;
+  exportAuditLog(format: "json" | "csv"): string;
+
+  // Mode
+  isUnsafeMode(): boolean;
+  setUnsafeMode(enabled: boolean): void;
+}
+
+interface SecurityManagerOptions {
+  policy?: SecurityPolicy;
+  permissionHandler?: PermissionHandler;
+  unsafeMode?: boolean; // Bypasses all checks (use with caution)
+}
+
+type FileOperation = "read" | "write" | "delete" | "list";
+```
+
+**Factory functions:**
+
+```typescript
+createSecurityManager(options?: SecurityManagerOptions): SecurityManager; // default
+createDevSecurityManager(): SecurityManager;    // permissive (for development)
+createStrictSecurityManager(): SecurityManager; // locked-down (for production)
+```
+
 ---
 
 ## Providers
@@ -384,6 +568,26 @@ type ProviderConfig =
   | { type: "cloudflare-gateway"; accountId: string; gatewayId: string; upstream?: string; ... }
   | { type: "github-models"; token: string }
   | { type: "copilot"; accessToken: string; sessionToken?: string };
+```
+
+### Provider Error Utilities
+
+Shared helpers for converting raw API errors into typed Powerplay errors. Used internally by all provider implementations.
+
+```typescript
+// Convert any provider API error into a typed error (ProviderError, ProviderAuthError,
+// ProviderRateLimitError, or ModelTokenLimitError) based on status code and message.
+function handleProviderApiError(err: unknown, model: string, providerName: string, options?: {
+  suggestions?: string[];
+  onAuth?: () => void;
+  authMessage?: string;
+}): never;
+
+// Helpers
+function extractErrorMessage(err: unknown): string;
+function extractStatusCode(err: unknown): number | undefined;
+function extractRetryAfter(message: string): number | undefined;
+function extractTokenLimit(message: string): number | undefined;
 ```
 
 ---
