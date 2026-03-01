@@ -106,11 +106,17 @@ export class MemoryManager {
     modelId: string,
     provider: AIProvider,
     maxTokens: number,
+    tokenTracker?: { isOverBudget(): boolean; record(usage: { inputTokens: number; outputTokens: number; timestamp: Date }): void; getBudget(): number | undefined; totalTokens: number },
   ): Promise<MemoryCompressionResult> {
     const tokensBefore = this.estimateHistoryTokens(history, systemPrompt);
 
     // Not enough messages to compress
     if (history.length <= this.keepRecentMessages + 1) {
+      return { compressed: false, tokensBefore };
+    }
+
+    // Budget check: skip compression if over budget (avoid hidden API costs)
+    if (tokenTracker?.isOverBudget()) {
       return { compressed: false, tokensBefore };
     }
 
@@ -164,6 +170,15 @@ Respond ONLY with the summary text, no preamble.`;
       messages: [{ role: "user", content: summarizationPrompt }],
     });
 
+    // Track compression token usage
+    if (tokenTracker) {
+      tokenTracker.record({
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        timestamp: new Date(),
+      });
+    }
+
     const summaryContent = `${SUMMARY_MARKER}\n${result.text}`;
     const summaryMessage: ConversationMessage = {
       role: "user",
@@ -194,6 +209,7 @@ Respond ONLY with the summary text, no preamble.`;
     modelId: string,
     provider: AIProvider,
     maxTokens: number,
+    tokenTracker?: { isOverBudget(): boolean; record(usage: { inputTokens: number; outputTokens: number; timestamp: Date }): void; getBudget(): number | undefined; totalTokens: number },
   ): Promise<MemoryCompressionResult> {
     if (!this.shouldCompress(history, systemPrompt, modelId, provider)) {
       return {
@@ -201,6 +217,6 @@ Respond ONLY with the summary text, no preamble.`;
         tokensBefore: this.estimateHistoryTokens(history, systemPrompt),
       };
     }
-    return this.compress(history, systemPrompt, modelId, provider, maxTokens);
+    return this.compress(history, systemPrompt, modelId, provider, maxTokens, tokenTracker);
   }
 }

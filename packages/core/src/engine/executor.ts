@@ -330,6 +330,7 @@ export class AgentExecutor {
       this.defaultModel,
       this.provider,
       this.maxTokens,
+      this.tokenTracker,
     );
 
     const messages = session.history.map((m) => ({
@@ -407,12 +408,21 @@ export class AgentExecutor {
       this.defaultModel,
       this.provider,
       this.maxTokens,
+      this.tokenTracker,
     );
 
     const messages = session.history.map((m) => ({
       role: m.role as "user" | "assistant",
       content: m.content,
     }));
+
+    // Budget check: abort before making API call if over budget
+    if (this.tokenTracker?.isOverBudget()) {
+      const used = this.tokenTracker.totalTokens;
+      const budget = this.tokenTracker.getBudget()!;
+      yield { type: "error", error: `Token budget exceeded. Used ${used} of ${budget} tokens.` };
+      return;
+    }
 
     let fullText = "";
 
@@ -436,6 +446,17 @@ export class AgentExecutor {
       if (fullText) {
         session.history.push({ role: "assistant", content: fullText });
         session.updatedAt = new Date();
+      }
+
+      // Estimate and record token usage for streaming (providers may not return exact counts)
+      if (this.tokenTracker) {
+        const estimatedInput = this.memoryManager.estimateHistoryTokens(messages as ConversationMessage[], systemPrompt);
+        const estimatedOutput = this.memoryManager.estimateTokens(fullText);
+        this.tokenTracker.record({
+          inputTokens: estimatedInput,
+          outputTokens: estimatedOutput,
+          timestamp: new Date(),
+        });
       }
 
       // Persist session

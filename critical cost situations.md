@@ -56,6 +56,31 @@ Each situation has a corresponding safeguard implemented in the codebase.
 - **Fix:** Per-project cumulative disk budget (default: 500MB), enforced in `write_file` tool
 - **Files:** `packages/core/src/engine/tools/builtin.ts`
 
+### 11. Streaming Execution Bypassed Budget (HIGH) — budget check + token tracking
+- `executor.stream()` had NO `isOverBudget()` check and NO `tokenTracker.record()` — all streaming execution was invisible to budget
+- **Fix:** Budget check before `provider.stream()`, estimated token tracking after stream completes
+- **Files:** `packages/core/src/engine/executor.ts`
+
+### 12. Compression API Call Unbudgeted (HIGH) — budget check + token tracking
+- `memory.compress()` called `provider.chat()` for summarization with zero budget enforcement
+- **Fix:** `compress()` and `maybeCompress()` accept optional `tokenTracker`, skip compression when over budget, record usage after call
+- **Files:** `packages/core/src/engine/memory.ts`, `packages/core/src/engine/executor.ts`
+
+### 13. streamChat Tool Processing No Budget Check (HIGH)
+- `manager.streamChat()` processed tool calls after streaming without any budget re-check
+- **Fix:** Added `checkBudget()` after tool processing
+- **Files:** `packages/core/src/engine/manager.ts`
+
+### 14. Synthesize No Budget Check (MEDIUM)
+- `manager.synthesize()` called `executor.run()` without checking budget
+- **Fix:** Added `checkBudget()` before the synthesize API call
+- **Files:** `packages/core/src/engine/manager.ts`
+
+### 15. Review Task No Budget Check (MEDIUM)
+- `orchestrator.runReviewTask()` called `executor.run()` with no budget check
+- **Fix:** Added `isOverBudget()` check before the review API call
+- **Files:** `packages/core/src/engine/orchestrator.ts`
+
 ## Configuration
 
 All limits are configurable via `OrchestratorOptions`. Setting any limit to `0` makes it unlimited, which triggers a warning at startup:
@@ -75,6 +100,16 @@ All limits are configurable via `OrchestratorOptions`. Setting any limit to `0` 
 | `circuitBreakerThreshold`     | 5        | ✅ (disabled)  | OrchestratorOptions |
 | `maxDiskUsageMB`              | 500      | ✅            | OrchestratorOptions |
 | `compressionThreshold`        | 0.5      | 1.0 = never   | MemoryManagerOptions |
+
+## API Call Budget Coverage
+
+All 3 API call sites are now budget-protected:
+
+| Call Site | Budget Check Before | Token Tracking After |
+|-----------|--------------------|--------------------|
+| `executor.run()` → `provider.chat()` | ✅ `isOverBudget()` | ✅ `tokenTracker.record()` |
+| `executor.stream()` → `provider.stream()` | ✅ `isOverBudget()` | ✅ estimated tracking |
+| `memory.compress()` → `provider.chat()` | ✅ skips if over budget | ✅ `tokenTracker.record()` |
 
 ## Not Yet Implemented
 

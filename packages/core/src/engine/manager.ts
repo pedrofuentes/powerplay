@@ -612,6 +612,9 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
     for (const call of toolCalls) {
       await this.handleToolCall(call.name, call.input);
     }
+
+    // Budget re-check after tool processing
+    this.checkBudget();
   }
 
   // ── Assign Tasks ──────────────────────────────────────────────────────
@@ -670,6 +673,9 @@ Assign each task to the best-suited team member based on their skills.`;
 
   async synthesize(completedTasks: Task[]): Promise<string> {
     const sid = this.ensureSession();
+
+    // Budget check before synthesize API call
+    this.checkBudget();
 
     const taskSummaries = completedTasks.map(
       (t) =>
