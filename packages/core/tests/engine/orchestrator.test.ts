@@ -3,6 +3,7 @@ import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
 import type { AgentRunResult } from "../../src/engine/types.js";
 import type { OrchestratorEvent } from "../../src/engine/orchestrator.js";
+import { logger } from "../../src/logger.js";
 
 // ── Mock @anthropic-ai/sdk ──────────────────────────────────────────────────
 
@@ -154,6 +155,110 @@ describe("Orchestrator", () => {
       expect(bus).toBeDefined();
       expect(bus.messageCount).toBe(0);
     });
+
+    it("exposes a traceId (correlationId)", () => {
+      const id = orchestrator.traceId;
+      expect(typeof id).toBe("string");
+      expect(id.length).toBeGreaterThan(0);
+    });
+
+    it("returns a stable traceId across calls", () => {
+      expect(orchestrator.traceId).toBe(orchestrator.traceId);
+    });
+
+    it("returns unique traceIds for different instances", () => {
+      const other = new Orchestrator(makeTeamConfig(), "test-key");
+      expect(orchestrator.traceId).not.toBe(other.traceId);
+    });
+  });
+
+  // ── Correlation Logging ────────────────────────────────────────────────
+
+  describe("correlation logging", () => {
+    it("logs planning started and plan created with correlationId", async () => {
+      const infoSpy = vi.spyOn(logger, "info");
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "T1", description: "d", priority: "high" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      await orchestrator.plan("Build something");
+
+      const calls = infoSpy.mock.calls;
+      const planStart = calls.find(([msg]) => msg === "Planning started");
+      expect(planStart).toBeDefined();
+      expect(planStart![1]).toMatchObject({
+        correlationId: orchestrator.traceId,
+        objective: "Build something",
+      });
+
+      const planCreated = calls.find(([msg]) => msg === "Plan created");
+      expect(planCreated).toBeDefined();
+      expect(planCreated![1]).toMatchObject({
+        correlationId: orchestrator.traceId,
+        taskCount: 1,
+      });
+
+      infoSpy.mockRestore();
+    });
+
+    it("logs execution started and completed with correlationId", async () => {
+      const infoSpy = vi.spyOn(logger, "info");
+      // Create and approve a task first
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "T1", description: "d" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Planned."));
+
+      await orchestrator.plan("Do work");
+      infoSpy.mockClear();
+
+      // Approve
+      await orchestrator.approvePlan();
+
+      // Execute — manager assigns, agent runs, manager synthesizes
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "assign_task",
+              input: {
+                taskId: orchestrator.getTaskBoard().listTasks()[0].id,
+                agentId: "dev-1",
+              },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Assigned."))
+        .mockResolvedValueOnce(makeTextResponse("Task result"))
+        .mockResolvedValueOnce(makeTextResponse("Summary"));
+
+      await orchestrator.execute();
+
+      const calls = infoSpy.mock.calls;
+      const execStart = calls.find(([msg]) => msg === "Execution started");
+      expect(execStart).toBeDefined();
+      expect(execStart![1]).toHaveProperty("correlationId", orchestrator.traceId);
+
+      const execDone = calls.find(([msg]) => msg === "Execution completed");
+      expect(execDone).toBeDefined();
+      expect(execDone![1]).toHaveProperty("correlationId", orchestrator.traceId);
+      expect(execDone![1]).toHaveProperty("completedTaskCount");
+
+      infoSpy.mockRestore();
+    });
   });
 
   // ── plan() ────────────────────────────────────────────────────────────
@@ -182,9 +287,7 @@ describe("Orchestrator", () => {
             },
           ]),
         )
-        .mockResolvedValueOnce(
-          makeTextResponse("I have created 2 tasks for the objective."),
-        );
+        .mockResolvedValueOnce(makeTextResponse("I have created 2 tasks for the objective."));
 
       const tasks = await orchestrator.plan("Build a web app");
 
@@ -364,13 +467,9 @@ describe("Orchestrator", () => {
       mockCreate
         .mockResolvedValueOnce(makeTextResponse("Tasks assigned."))
         // Step 4: Agent runs task
-        .mockResolvedValueOnce(
-          makeTextResponse("Feature has been built successfully."),
-        )
+        .mockResolvedValueOnce(makeTextResponse("Feature has been built successfully."))
         // Step 5: Manager synthesizes results
-        .mockResolvedValueOnce(
-          makeTextResponse("All tasks completed. The feature is ready."),
-        );
+        .mockResolvedValueOnce(makeTextResponse("All tasks completed. The feature is ready."));
 
       const summary = await orchestrator.execute();
 
@@ -405,9 +504,7 @@ describe("Orchestrator", () => {
       await orchestrator.execute();
 
       expect(events.some((e) => e.type === "task_started")).toBe(true);
-      expect(events.some((e) => e.type === "execution_complete")).toBe(
-        true,
-      );
+      expect(events.some((e) => e.type === "execution_complete")).toBe(true);
     });
 
     it("handles task execution failure", async () => {
@@ -449,9 +546,11 @@ describe("Orchestrator", () => {
 
       // Plan and approve
       mockCreate
-        .mockResolvedValueOnce(makeToolUseResponse([
-          { name: "create_task", input: { title: "Retry task", description: "Tests retry" } },
-        ]))
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            { name: "create_task", input: { title: "Retry task", description: "Tests retry" } },
+          ]),
+        )
         .mockResolvedValueOnce(makeTextResponse("Done planning."));
 
       await orchestrator.plan("Retry test");
@@ -493,22 +592,17 @@ describe("Orchestrator", () => {
 
   describe("chatWithAgent", () => {
     it("chats with a team member agent", async () => {
-      mockCreate.mockResolvedValueOnce(
-        makeTextResponse("I am the frontend developer."),
-      );
+      mockCreate.mockResolvedValueOnce(makeTextResponse("I am the frontend developer."));
 
-      const response = await orchestrator.chatWithAgent(
-        "dev-1",
-        "Who are you?",
-      );
+      const response = await orchestrator.chatWithAgent("dev-1", "Who are you?");
 
       expect(response).toBe("I am the frontend developer.");
     });
 
     it("throws for non-existent agent", async () => {
-      await expect(
-        orchestrator.chatWithAgent("nonexistent", "Hello"),
-      ).rejects.toThrow('Agent "nonexistent" not found');
+      await expect(orchestrator.chatWithAgent("nonexistent", "Hello")).rejects.toThrow(
+        'Agent "nonexistent" not found',
+      );
     });
 
     it("reuses sessions for the same agent", async () => {
@@ -527,13 +621,9 @@ describe("Orchestrator", () => {
 
   describe("chatWithManager", () => {
     it("chats with the team manager", async () => {
-      mockCreate.mockResolvedValueOnce(
-        makeTextResponse("The team is on track."),
-      );
+      mockCreate.mockResolvedValueOnce(makeTextResponse("The team is on track."));
 
-      const response = await orchestrator.chatWithManager(
-        "How is the team?",
-      );
+      const response = await orchestrator.chatWithManager("How is the team?");
 
       expect(response).toBe("The team is on track.");
     });
@@ -700,9 +790,7 @@ describe("Orchestrator", () => {
       const tasks = await orchestrator.plan("Test");
       orchestrator.approveTask(tasks[0].id);
 
-      expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(
-        /Invalid transition/,
-      );
+      expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(/Invalid transition/);
     });
 
     it("throws on completed task", async () => {
@@ -725,9 +813,7 @@ describe("Orchestrator", () => {
       board.transition(tasks[0].id, "in_progress");
       board.complete(tasks[0].id, "done");
 
-      expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(
-        /Invalid transition/,
-      );
+      expect(() => orchestrator.approveTask(tasks[0].id)).toThrow(/Invalid transition/);
     });
 
     it("emits task_approved event", async () => {
@@ -780,9 +866,7 @@ describe("Orchestrator", () => {
     });
 
     it("throws on non-existent task", () => {
-      expect(() =>
-        orchestrator.rejectTask("ghost", "no reason"),
-      ).toThrow('Task "ghost" not found');
+      expect(() => orchestrator.rejectTask("ghost", "no reason")).toThrow('Task "ghost" not found');
     });
 
     it("emits task_rejected event", async () => {
