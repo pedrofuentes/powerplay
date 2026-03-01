@@ -1180,6 +1180,13 @@ Provide a detailed result of your work.`;
     workOutput: string,
     reviewerAgent: AgentDefinition,
   ): Promise<AgentRunResult> {
+    // Budget check before review API call
+    if (this.tokenTracker?.isOverBudget()) {
+      const used = this.tokenTracker.totalTokens;
+      const budget = this.tokenTracker.getBudget()!;
+      throw new BudgetExceededError(budget, used);
+    }
+
     let sessionId = this.agentSessions.get(reviewerAgent.id);
     if (!sessionId) {
       const session = this.executor.createSession(reviewerAgent);

@@ -469,4 +469,175 @@ describe("Cost Safeguards", () => {
       expect(mockForceCompress).toHaveBeenCalledWith("session-1", expect.objectContaining({ id: "leader-1" }));
     });
   });
+
+  // ── Streaming Budget Check ────────────────────────────────────────────
+
+  describe("streaming budget enforcement", () => {
+    it("executor.stream() emits error when over budget", async () => {
+      const { AgentExecutor: RealExecutor } = await import("../../src/engine/executor.js");
+      const { TokenTracker } = await import("../../src/engine/token-tracker.js");
+
+      const tracker = new TokenTracker(100);
+      // Record exactly at budget (isOverBudget returns true when totalTokens >= budget)
+      tracker.record({ inputTokens: 50, outputTokens: 50, timestamp: new Date() });
+
+      const mockProvider = {
+        name: "test",
+        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        chat: vi.fn(),
+        stream: vi.fn(),
+      };
+
+      const executor = new RealExecutor({
+        provider: mockProvider as never,
+        tokenTracker: tracker,
+      });
+
+      const session = executor.createSession(makeLeaderDef());
+      const events: Array<{ type: string; error?: string }> = [];
+
+      for await (const event of executor.stream(session.id, "Hello")) {
+        events.push(event as { type: string; error?: string });
+      }
+
+      // Should have emitted an error event, not called the provider
+      expect(events.some(e => e.type === "error" && e.error?.includes("budget"))).toBe(true);
+      expect(mockProvider.stream).not.toHaveBeenCalled();
+    });
+
+    it("executor.stream() records estimated token usage after streaming", async () => {
+      const { AgentExecutor: RealExecutor } = await import("../../src/engine/executor.js");
+      const { TokenTracker } = await import("../../src/engine/token-tracker.js");
+
+      const tracker = new TokenTracker(1_000_000);
+
+      // Mock a provider that streams text
+      const mockProvider = {
+        name: "test",
+        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        chat: vi.fn(),
+        stream: vi.fn().mockReturnValue((async function* () {
+          yield { type: "text_delta", text: "Hello " };
+          yield { type: "text_delta", text: "world!" };
+          yield { type: "message_stop" };
+        })()),
+      };
+
+      const executor = new RealExecutor({
+        provider: mockProvider as never,
+        tokenTracker: tracker,
+      });
+
+      const session = executor.createSession(makeLeaderDef());
+      const events = [];
+      for await (const event of executor.stream(session.id, "Hi")) {
+        events.push(event);
+      }
+
+      // Token tracker should have recorded usage
+      expect(tracker.totalTokens).toBeGreaterThan(0);
+    });
+  });
+
+  // ── Synthesize Budget Check ───────────────────────────────────────────
+
+  describe("synthesize budget check", () => {
+    it("synthesize throws BudgetExceededError when over budget", async () => {
+      const { TokenTracker } = await import("../../src/engine/token-tracker.js");
+      const tracker = new TokenTracker(100);
+      // Record exactly at budget (isOverBudget returns true when totalTokens >= budget)
+      tracker.record({ inputTokens: 50, outputTokens: 50, timestamp: new Date() });
+
+      const mgr = new ManagerAgent(makeLeaderDef(), context, mockExecutor, {
+        maxIterations: 20,
+        maxTasksPerPlan: 25,
+        maxMessagesPerAgentPerTask: 10,
+        tokenTracker: tracker,
+      });
+
+      await expect(mgr.synthesize([])).rejects.toThrow(BudgetExceededError);
+    });
+  });
+
+  // ── Compression Budget Check ──────────────────────────────────────────
+
+  describe("compression budget check", () => {
+    it("compress skips API call when over budget", async () => {
+      const { MemoryManager } = await import("../../src/engine/memory.js");
+      const mm = new MemoryManager({ compressionThreshold: 0.01 }); // very low threshold
+
+      const history = Array.from({ length: 20 }, (_, i) => ({
+        role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+        content: "x".repeat(200),
+      }));
+
+      const mockProvider = {
+        name: "test",
+        models: [{ id: "test", apiId: "test", name: "Test", contextWindow: 200_000 }],
+        chat: vi.fn().mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
+        stream: vi.fn(),
+      };
+
+      // Over-budget tracker
+      const mockTracker = {
+        isOverBudget: vi.fn().mockReturnValue(true),
+        record: vi.fn(),
+        getBudget: vi.fn().mockReturnValue(100),
+        totalTokens: 200,
+      };
+
+      const result = await mm.compress(
+        history,
+        "system",
+        "test",
+        mockProvider as never,
+        4096,
+        mockTracker,
+      );
+
+      // Should NOT have called provider.chat (budget exceeded)
+      expect(mockProvider.chat).not.toHaveBeenCalled();
+      expect(result.compressed).toBe(false);
+    });
+
+    it("compress records token usage when under budget", async () => {
+      const { MemoryManager } = await import("../../src/engine/memory.js");
+      const mm = new MemoryManager({ compressionThreshold: 0.01 });
+
+      const history = Array.from({ length: 20 }, (_, i) => ({
+        role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+        content: "x".repeat(200),
+      }));
+
+      const mockProvider = {
+        name: "test",
+        models: [{ id: "test", apiId: "test", name: "Test", contextWindow: 200_000 }],
+        chat: vi.fn().mockResolvedValue({ text: "summary", usage: { inputTokens: 100, outputTokens: 50 } }),
+        stream: vi.fn(),
+      };
+
+      const mockTracker = {
+        isOverBudget: vi.fn().mockReturnValue(false),
+        record: vi.fn(),
+        getBudget: vi.fn().mockReturnValue(100_000),
+        totalTokens: 200,
+      };
+
+      const result = await mm.compress(
+        history,
+        "system",
+        "test",
+        mockProvider as never,
+        4096,
+        mockTracker,
+      );
+
+      // Should have called provider.chat and recorded usage
+      expect(mockProvider.chat).toHaveBeenCalled();
+      expect(mockTracker.record).toHaveBeenCalledWith(
+        expect.objectContaining({ inputTokens: 100, outputTokens: 50 }),
+      );
+      expect(result.compressed).toBe(true);
+    });
+  });
 });
