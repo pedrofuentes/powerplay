@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [
+export const navLinks = [
   { href: "/", label: "Dashboard", icon: "///" },
   { href: "/team", label: "Team", icon: "[T]" },
   { href: "/agents", label: "Agents", icon: "[A]" },
   { href: "/tasks", label: "Tasks", icon: "[=]" },
   { href: "/approvals", label: "Approvals", icon: "[v]" },
 ];
+
+export function isNavLinkActive(href: string, pathname: string): boolean {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
 
 export function Nav(): React.JSX.Element {
   const pathname = usePathname();
@@ -21,9 +25,8 @@ export function Nav(): React.JSX.Element {
         <p className="text-xs text-slate-400 mt-1 mb-0">Agent Team Dashboard</p>
       </div>
       <ul className="list-none p-0 m-0">
-        {links.map(({ href, label, icon }) => {
-          const isActive =
-            href === "/" ? pathname === "/" : pathname.startsWith(href);
+        {navLinks.map(({ href, label, icon }) => {
+          const isActive = isNavLinkActive(href, pathname);
           return (
             <li key={href}>
               <Link
@@ -35,9 +38,7 @@ export function Nav(): React.JSX.Element {
                     : "text-slate-400 bg-transparent border-l-transparent font-normal"
                 }`}
               >
-                <span className="text-[0.8rem] font-mono font-bold">
-                  {icon}
-                </span>
+                <span className="text-[0.8rem] font-mono font-bold">{icon}</span>
                 {label}
               </Link>
             </li>
