@@ -213,6 +213,66 @@ describe("worker", () => {
     expect(writeArgs.some((a) => a.includes("failed") || a.includes("Unknown command"))).toBe(true);
   });
 
+  // ── WorkerError typed errors ──────────────────────────────────────────────
+
+  it("logs actionable message when no team is configured", async () => {
+    const { loadConfig } = await import("../../src/utils/config.js");
+    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+      defaultTeam: undefined,
+      defaultModel: "claude-3",
+    });
+
+    setEnv({
+      POWERPLAY_JOB_ARGS: JSON.stringify({ objective: "test" }),
+    });
+
+    await importWorker();
+
+    const writeArgs = mockLogStream.write.mock.calls.map((c) => String(c[0]));
+    expect(writeArgs.some((a) => a.includes("powerplay config set default-team"))).toBe(true);
+  });
+
+  it("logs actionable message when team is not found", async () => {
+    const { getTeamStore } = await import("../../src/utils/config.js");
+    (getTeamStore as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+      findByName: vi.fn(() => undefined),
+    });
+
+    setEnv({
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "nonexistent", objective: "test" }),
+    });
+
+    await importWorker();
+
+    const writeArgs = mockLogStream.write.mock.calls.map((c) => String(c[0]));
+    expect(writeArgs.some((a) => a.includes("powerplay team list"))).toBe(true);
+    expect(writeArgs.some((a) => a.includes("nonexistent"))).toBe(true);
+  });
+
+  it("logs error when plan has no objective", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "plan",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const writeArgs = mockLogStream.write.mock.calls.map((c) => String(c[0]));
+    expect(writeArgs.some((a) => a.includes("No objective specified for plan"))).toBe(true);
+  });
+
+  it("logs error when chat has no message", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "chat",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const writeArgs = mockLogStream.write.mock.calls.map((c) => String(c[0]));
+    expect(writeArgs.some((a) => a.includes("No message specified for chat"))).toBe(true);
+  });
+
   // ── Error during execution → marks job as failed ────────────────────────
 
   it("marks job as failed on execution error", async () => {

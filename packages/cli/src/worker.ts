@@ -1,14 +1,22 @@
 #!/usr/bin/env node
 
 import { createWriteStream } from "node:fs";
-import {
-  Orchestrator,
-  TaskStore,
-  createProvider,
-} from "@powerplay/core";
+import { Orchestrator, TaskStore, createProvider } from "@powerplay/core";
 import { loadConfig, getTeamStore, resolveProviderConfig } from "./utils/config.js";
 import { renderStream } from "./utils/stream-renderer.js";
 import { JobStore } from "./utils/jobs.js";
+
+// ── Worker errors ────────────────────────────────────────────────────────────
+
+class WorkerError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "WorkerError";
+    this.code = code;
+  }
+}
 
 // ── Worker entry point ──────────────────────────────────────────────────────
 
@@ -39,12 +47,18 @@ async function main(): Promise<void> {
     const config = loadConfig();
     const teamName = (args.teamName as string) ?? config.defaultTeam;
     if (!teamName) {
-      throw new Error("No team specified or configured");
+      throw new WorkerError(
+        "NO_TEAM",
+        "No team specified and no default team configured. Run `powerplay config set default-team <name>` or pass --team.",
+      );
     }
 
     const team = getTeamStore().findByName(teamName);
     if (!team) {
-      throw new Error(`Team "${teamName}" not found`);
+      throw new WorkerError(
+        "TEAM_NOT_FOUND",
+        `Team "${teamName}" not found. Run \`powerplay team list\` to see available teams.`,
+      );
     }
 
     const provider = createProvider(providerConfig);
@@ -60,7 +74,7 @@ async function main(): Promise<void> {
     switch (command) {
       case "plan": {
         const objective = args.objective as string;
-        if (!objective) throw new Error("No objective specified for plan");
+        if (!objective) throw new WorkerError("MISSING_OBJECTIVE", "No objective specified for plan");
         log(`Planning: ${objective}`);
         log("");
         await renderStream(orchestrator.streamPlan(objective), {
@@ -110,7 +124,7 @@ async function main(): Promise<void> {
 
       case "chat": {
         const message = args.message as string;
-        if (!message) throw new Error("No message specified for chat");
+        if (!message) throw new WorkerError("MISSING_MESSAGE", "No message specified for chat");
         log(`Chat message: ${message}`);
         log("");
         await renderStream(orchestrator.streamChatWithManager(message), {
@@ -120,7 +134,7 @@ async function main(): Promise<void> {
       }
 
       default:
-        throw new Error(`Unknown command: ${command}`);
+        throw new WorkerError("UNKNOWN_COMMAND", `Unknown command: ${command}`);
     }
 
     // Mark job as completed
