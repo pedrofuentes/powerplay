@@ -105,7 +105,7 @@
 
 ### Infrastructure
 
-- Test coverage expanded from 653 to 1264 tests
+- Test coverage expanded from 653 to 1791 tests
 - Background job system with worker process
 - `TESTING.md` documentation
 - CI pipeline with GitHub Actions (build, lint, test, coverage)
@@ -307,14 +307,18 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 
 - [ ] Manager bottleneck — decompose tasks in bulk (JSON output) instead of sequential tool calls
 - [ ] System prompt optimization — summarize skills/responsibilities to reduce per-call token waste
-- [ ] Knowledge context summarization — compress related entries instead of sending raw text
+- [x] Knowledge context summarization — query result caching with 30-second TTL
 - [x] Manager team description caching — don't rebuild member list on every decompose call
+- [x] Persistence layer caching — in-memory cache in JsonStore eliminates N+1 read pattern
+- [x] Async I/O — `saveAsync`, `getAsync`, `listAsync` methods on JsonStore for non-blocking operations
 
 #### Error Handling
 
 - [x] Actionable error messages — include fix instructions (e.g., "run `pp run --budget 20000`")
 - [x] Transient error user feedback — show retry progress ("Rate limited. Retrying in 30s — attempt 2/3")
 - [x] Provider-specific error wrapping — catch and contextualize per-provider errors
+- [x] Shared provider error utilities — extracted `handleProviderApiError()` used by all providers
+- [x] Typed errors — replaced generic `Error` throws with typed errors (ValidationError, WorkerError)
 
 #### Model Compatibility
 
@@ -328,6 +332,10 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 - [x] Review state wired — completed tasks route to reviewer agent when available
 - [x] Rate limiting on tool calls — prevent agent tool spam
 - [x] Symlink resolution in path validation — prevent symlink escape from sandbox
+- [x] Zod input validation on builtin tool handlers — replace unsafe type casts
+- [x] `spawnSync` replaces `execSync` — proper child process cleanup on timeout
+- [x] Web API authentication — `POWERPLAY_API_TOKEN` Bearer token middleware
+- [x] Web API input validation — Zod schemas on all POST endpoints
 
 #### Scale & Concurrency
 

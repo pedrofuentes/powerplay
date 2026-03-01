@@ -31,6 +31,7 @@ src/
 │   ├── nav.tsx             # Sidebar navigation
 │   └── status-badge.tsx    # Color-coded status badge
 └── lib/
+    ├── auth.ts             # API authentication middleware (POWERPLAY_API_TOKEN)
     └── store.ts            # Singleton store instances (TeamStore, TaskStore, SessionStore)
 ```
 
