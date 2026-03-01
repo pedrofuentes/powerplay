@@ -1,18 +1,6 @@
-import {
-  loadConfig,
-  saveConfig,
-  resolveProviderConfig,
-} from "../../utils/config.js";
-import {
-  success,
-  error,
-  info,
-  dim,
-} from "../../utils/output.js";
-import {
-  CopilotProvider,
-  CF_UPSTREAM_PROVIDERS,
-} from "@powerplay/core";
+import { loadConfig, saveConfig, resolveProviderConfig } from "../../utils/config.js";
+import { success, error, info, dim } from "../../utils/output.js";
+import { CopilotProvider, CF_UPSTREAM_PROVIDERS } from "@powerplay/core";
 import type { createInterface } from "node:readline/promises";
 
 /**
@@ -27,9 +15,7 @@ export async function setupProvider(rl: ReturnType<typeof createInterface>): Pro
   dim("  3. GitHub Models — GPT-4o, Llama, Mistral, DeepSeek & more via GitHub token");
   dim("  4. GitHub Copilot — Premium models via your Copilot subscription");
 
-  const providerInput = (
-    await rl.question("Choose a provider (1-4, default=1): ")
-  ).trim();
+  const providerInput = (await rl.question("Choose a provider (1-4, default=1): ")).trim();
 
   const config = loadConfig();
 
@@ -59,9 +45,7 @@ export async function setupProvider(rl: ReturnType<typeof createInterface>): Pro
   } else if (providerInput === "3") {
     // GitHub Models
     config.provider = "github-models";
-    const token = (
-      await rl.question("Enter your GitHub Personal Access Token: ")
-    ).trim();
+    const token = (await rl.question("Enter your GitHub Personal Access Token: ")).trim();
     if (!token) {
       error("GitHub token is required to continue.");
       return false;
@@ -70,18 +54,14 @@ export async function setupProvider(rl: ReturnType<typeof createInterface>): Pro
   } else if (providerInput === "2") {
     // Cloudflare AI Gateway
     config.provider = "cloudflare-gateway";
-    const accountId = (
-      await rl.question("Enter your Cloudflare Account ID: ")
-    ).trim();
+    const accountId = (await rl.question("Enter your Cloudflare Account ID: ")).trim();
     if (!accountId) {
       error("Cloudflare Account ID is required.");
       return false;
     }
     config.cloudflareAccountId = accountId;
 
-    const gatewayId = (
-      await rl.question("Enter your Cloudflare Gateway ID: ")
-    ).trim();
+    const gatewayId = (await rl.question("Enter your Cloudflare Gateway ID: ")).trim();
     if (!gatewayId) {
       error("Cloudflare Gateway ID is required.");
       return false;
@@ -108,26 +88,21 @@ export async function setupProvider(rl: ReturnType<typeof createInterface>): Pro
     dim("  1. Upstream provider API key (pass-through)");
     dim("  2. Cloudflare API token (unified billing)");
 
-    const authChoice = (
-      await rl.question("Choose auth method (1-2, default=1): ")
-    ).trim();
+    const authChoice = (await rl.question("Choose auth method (1-2, default=1): ")).trim();
 
     if (authChoice === "2") {
-      const cfToken = (
-        await rl.question("Enter your Cloudflare API token: ")
-      ).trim();
+      const cfToken = (await rl.question("Enter your Cloudflare API token: ")).trim();
       if (!cfToken) {
         error("Cloudflare API token is required.");
         return false;
       }
       config.cloudflareApiToken = cfToken;
     } else {
-      const keyLabel = selectedUpstream.slug === "anthropic"
-        ? "Anthropic API key"
-        : `${selectedUpstream.label} API key`;
-      const upstreamKey = (
-        await rl.question(`Enter your ${keyLabel}: `)
-      ).trim();
+      const keyLabel =
+        selectedUpstream.slug === "anthropic"
+          ? "Anthropic API key"
+          : `${selectedUpstream.label} API key`;
+      const upstreamKey = (await rl.question(`Enter your ${keyLabel}: `)).trim();
       if (!upstreamKey) {
         error(`${keyLabel} is required.`);
         return false;
@@ -141,9 +116,7 @@ export async function setupProvider(rl: ReturnType<typeof createInterface>): Pro
   } else {
     // Anthropic (default)
     config.provider = "anthropic";
-    const apiKey = (
-      await rl.question("Enter your Anthropic API key: ")
-    ).trim();
+    const apiKey = (await rl.question("Enter your Anthropic API key: ")).trim();
     if (!apiKey) {
       error("API key is required to continue.");
       return false;

@@ -1,20 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { Command } from "commander";
-import {
-  loadConfig,
-  saveConfig,
-  getTeamStore,
-} from "../utils/config.js";
-import {
-  header,
-  success,
-  error,
-  info,
-  warn,
-  dim,
-  table,
-  agentStatus,
-} from "../utils/output.js";
+import { loadConfig, saveConfig, getTeamStore } from "../utils/config.js";
+import { header, success, error, info, warn, dim, table, agentStatus } from "../utils/output.js";
 import {
   TeamBuilder,
   loadTeamPreset,
@@ -38,10 +25,7 @@ export function createTeamCommand(): Command {
     .command("create")
     .description("Create a new team")
     .option("-n, --name <name>", "Team name")
-    .option(
-      "-p, --preset <preset>",
-      "Use a team preset (startup, enterprise, solo)",
-    )
+    .option("-p, --preset <preset>", "Use a team preset (startup, enterprise, solo)")
     .action(async (opts: { name?: string; preset?: string }) => {
       try {
         if (opts.preset) {
@@ -95,9 +79,7 @@ export function createTeamCommand(): Command {
       try {
         const teamName = name ?? getActiveTeamName();
         if (!teamName) {
-          warn(
-            "No team specified and no active team set. Run: powerplay team use <name>",
-          );
+          warn("No team specified and no active team set. Run: powerplay team use <name>");
           return;
         }
 
@@ -241,11 +223,7 @@ function showTeamDetails(team: TeamConfig): void {
   const rows: string[][] = [];
 
   // Manager row
-  rows.push([
-    agentStatus(team.manager.name, "active"),
-    team.manager.role.title,
-    "manager",
-  ]);
+  rows.push([agentStatus(team.manager.name, "active"), team.manager.role.title, "manager"]);
 
   // Member rows
   for (const member of team.members) {
@@ -260,10 +238,7 @@ function showTeamDetails(team: TeamConfig): void {
   table(headers, rows);
 }
 
-async function createTeamFromPreset(
-  teamName: string,
-  presetId: string,
-): Promise<void> {
+async function createTeamFromPreset(teamName: string, presetId: string): Promise<void> {
   let preset;
   try {
     preset = loadTeamPreset(presetId);
@@ -272,9 +247,7 @@ async function createTeamFromPreset(
     const available = loadAllTeamPresets();
     error(`Preset "${presetId}" not found.`);
     if (available.length > 0) {
-      info(
-        `Available presets: ${available.map((p) => p.name).join(", ")}`,
-      );
+      info(`Available presets: ${available.map((p) => p.name).join(", ")}`);
     }
     return;
   }
@@ -312,9 +285,7 @@ async function createTeamFromPreset(
   showTeamDetails(team);
 }
 
-async function createTeamInteractive(
-  providedName?: string,
-): Promise<void> {
+async function createTeamInteractive(providedName?: string): Promise<void> {
   const rl = createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -322,9 +293,7 @@ async function createTeamInteractive(
 
   try {
     // Ask for team name
-    const teamName =
-      providedName ??
-      (await rl.question("Team name: ")).trim();
+    const teamName = providedName ?? (await rl.question("Team name: ")).trim();
 
     if (!teamName) {
       error("Team name is required.");
@@ -348,9 +317,7 @@ async function createTeamInteractive(
       dim(`${presets.length + 1}. Custom (choose roles manually)`);
       console.log();
 
-      const choice = (
-        await rl.question(`Select an option [1-${presets.length + 1}]: `)
-      ).trim();
+      const choice = (await rl.question(`Select an option [1-${presets.length + 1}]: `)).trim();
       const choiceNum = parseInt(choice, 10);
 
       if (choiceNum >= 1 && choiceNum <= presets.length) {
@@ -371,9 +338,7 @@ async function createTeamInteractive(
       }
 
       if (roles.length === 0) {
-        warn(
-          "No role templates found. Create role templates in templates/roles/ first.",
-        );
+        warn("No role templates found. Create role templates in templates/roles/ first.");
         rl.close();
         return;
       }
@@ -384,9 +349,7 @@ async function createTeamInteractive(
       }
 
       const selectedIndices = (
-        await rl.question(
-          "Select roles (comma-separated numbers, first becomes manager): ",
-        )
+        await rl.question("Select roles (comma-separated numbers, first becomes manager): ")
       ).trim();
 
       const indices = selectedIndices
@@ -400,9 +363,7 @@ async function createTeamInteractive(
         return;
       }
 
-      const description = (
-        await rl.question("Team description (optional): ")
-      ).trim();
+      const description = (await rl.question("Team description (optional): ")).trim();
 
       const builder = new TeamBuilder();
       builder.setName(teamName).setDescription(description || `Team ${teamName}`);

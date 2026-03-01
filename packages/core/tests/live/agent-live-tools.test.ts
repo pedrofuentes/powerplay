@@ -11,13 +11,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  LIVE,
-  HAS_PROVIDER,
-  MODEL,
-  createVerifiedProvider,
-  verbose,
-} from "./setup.js";
+import { LIVE, HAS_PROVIDER, MODEL, createVerifiedProvider, verbose } from "./setup.js";
 import type { AIProvider } from "../../src/engine/providers/types.js";
 import { Orchestrator } from "../../src/engine/orchestrator.js";
 import { TeamBuilder } from "../../src/team/builder.js";
@@ -78,60 +72,52 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)(
       if (sandbox) rmSync(sandbox, { recursive: true, force: true });
     });
 
-    it(
-      "agent writes a file via orchestrator task execution",
-      async () => {
-        // Plan a task that requires file creation
-        verbose("→ Planning: create a hello.txt file");
-        const tasks = await orchestrator.plan(
-          'Create a file called "hello.txt" containing "Hello from Orchestrator!" in the working directory',
-        );
-        verbose("← Tasks:", tasks.length);
+    it("agent writes a file via orchestrator task execution", async () => {
+      // Plan a task that requires file creation
+      verbose("→ Planning: create a hello.txt file");
+      const tasks = await orchestrator.plan(
+        'Create a file called "hello.txt" containing "Hello from Orchestrator!" in the working directory',
+      );
+      verbose("← Tasks:", tasks.length);
 
-        // Approve
-        await orchestrator.approvePlan();
-        verbose("✓ Plan approved");
+      // Approve
+      await orchestrator.approvePlan();
+      verbose("✓ Plan approved");
 
-        // Execute — the orchestrator will pass tools to the agent and handle the tool loop
-        const summary = await orchestrator.execute();
-        verbose("← Execution summary:", summary);
+      // Execute — the orchestrator will pass tools to the agent and handle the tool loop
+      const summary = await orchestrator.execute();
+      verbose("← Execution summary:", summary);
 
-        // Verify the file was actually created on disk
-        const filePath = join(sandbox, "hello.txt");
-        if (existsSync(filePath)) {
-          const content = readFileSync(filePath, "utf-8");
-          verbose("✅ File created on disk:", content);
-          expect(content).toContain("Hello");
-        } else {
-          verbose("⚠️  File not created — agent may not have used write_file tool");
-          // The agent completed the task but may have described the file instead of creating it
-          // This is still a valid execution — the tool pipeline worked
-        }
+      // Verify the file was actually created on disk
+      const filePath = join(sandbox, "hello.txt");
+      if (existsSync(filePath)) {
+        const content = readFileSync(filePath, "utf-8");
+        verbose("✅ File created on disk:", content);
+        expect(content).toContain("Hello");
+      } else {
+        verbose("⚠️  File not created — agent may not have used write_file tool");
+        // The agent completed the task but may have described the file instead of creating it
+        // This is still a valid execution — the tool pipeline worked
+      }
 
-        expect(summary).toBeTruthy();
-      },
-      120_000,
-    );
+      expect(summary).toBeTruthy();
+    }, 120_000);
 
-    it(
-      "agent runs a terminal command via orchestrator task execution",
-      async () => {
-        // Plan a task that requires terminal execution
-        verbose("→ Planning: run a node command");
-        const tasks = await orchestrator.plan(
-          'Run the command "node -e \\"console.log(42)\\"" using the terminal and report the output',
-        );
-        verbose("← Tasks:", tasks.length);
+    it("agent runs a terminal command via orchestrator task execution", async () => {
+      // Plan a task that requires terminal execution
+      verbose("→ Planning: run a node command");
+      const tasks = await orchestrator.plan(
+        'Run the command "node -e \\"console.log(42)\\"" using the terminal and report the output',
+      );
+      verbose("← Tasks:", tasks.length);
 
-        await orchestrator.approvePlan();
-        verbose("✓ Plan approved");
+      await orchestrator.approvePlan();
+      verbose("✓ Plan approved");
 
-        const summary = await orchestrator.execute();
-        verbose("← Execution summary:", summary);
+      const summary = await orchestrator.execute();
+      verbose("← Execution summary:", summary);
 
-        expect(summary).toBeTruthy();
-      },
-      120_000,
-    );
+      expect(summary).toBeTruthy();
+    }, 120_000);
   },
 );

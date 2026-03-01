@@ -140,20 +140,12 @@ describe("SecurityManager", () => {
     });
 
     it("blocks external plugins by default", async () => {
-      const result = await manager.checkToolCall(
-        "agent-1",
-        "external-plugin/dangerous-tool",
-        {},
-      );
+      const result = await manager.checkToolCall("agent-1", "external-plugin/dangerous-tool", {});
       expect(result.allowed).toBe(false);
     });
 
     it("allows trusted sources", async () => {
-      const result = await manager.checkToolCall(
-        "agent-1",
-        "@powerplay/extra-tools",
-        {},
-      );
+      const result = await manager.checkToolCall("agent-1", "@powerplay/extra-tools", {});
       expect(result.allowed).toBe(true);
     });
   });

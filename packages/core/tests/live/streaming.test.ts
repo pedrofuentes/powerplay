@@ -17,7 +17,6 @@ if (LIVE && HAS_PROVIDER) {
 }
 
 describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Streaming Tests", () => {
-
   it("streams chunks incrementally", async () => {
     const events: StreamEvent[] = [];
     const textChunks: string[] = [];
@@ -26,9 +25,7 @@ describe.skipIf(!LIVE || !HAS_PROVIDER || !connected)("Live Streaming Tests", ()
       model: MODEL,
       maxTokens: 10,
       system: "You are a helpful assistant.",
-      messages: [
-        { role: "user", content: "Count from 1 to 3, separated by commas." },
-      ],
+      messages: [{ role: "user", content: "Count from 1 to 3, separated by commas." }],
     })) {
       events.push(event);
       if (event.type === "text_delta") {

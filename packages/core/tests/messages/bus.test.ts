@@ -6,9 +6,7 @@ import type { Message, CreateMessageInput } from "../../src/messages/types.js";
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Builds a minimal valid CreateMessageInput with optional overrides. */
-function makeInput(
-  overrides: Partial<CreateMessageInput> = {},
-): CreateMessageInput {
+function makeInput(overrides: Partial<CreateMessageInput> = {}): CreateMessageInput {
   return {
     from: "user",
     to: "agent-1",
@@ -56,9 +54,7 @@ describe("MessageBus", () => {
     });
 
     it("preserves metadata when provided", () => {
-      const msg = bus.publish(
-        makeInput({ metadata: { priority: "high", tags: ["urgent"] } }),
-      );
+      const msg = bus.publish(makeInput({ metadata: { priority: "high", tags: ["urgent"] } }));
       expect(msg.metadata).toEqual({ priority: "high", tags: ["urgent"] });
     });
 
@@ -84,9 +80,7 @@ describe("MessageBus", () => {
     });
 
     it("rejects an invalid message type", () => {
-      expect(() =>
-        bus.publish(makeInput({ type: "invalid" as "chat" })),
-      ).toThrow(ZodError);
+      expect(() => bus.publish(makeInput({ type: "invalid" as "chat" }))).toThrow(ZodError);
     });
 
     it("rejects empty 'from' field", () => {

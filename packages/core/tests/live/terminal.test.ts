@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { execSync } from "node:child_process";
-import {
-  CommandValidator,
-  hasPipeChain,
-} from "../../src/security/command-validator.js";
+import { CommandValidator, hasPipeChain } from "../../src/security/command-validator.js";
 import type { CommandPolicy } from "../../src/security/types.js";
 import { getDefaultSecurityPolicy } from "../../src/security/types.js";
 

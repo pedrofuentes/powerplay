@@ -19,9 +19,7 @@ const TMP_ROOT = join(__dirname, "..", "..", ".tmp");
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function makeAgent(
-  overrides: Partial<AgentDefinition> = {},
-): AgentDefinition {
+function makeAgent(overrides: Partial<AgentDefinition> = {}): AgentDefinition {
   return {
     id: "agent-dev",
     name: "Developer",
@@ -40,9 +38,7 @@ function makeAgent(
   };
 }
 
-function makeMockProvider(
-  responses: string[] = ["OK"],
-): AIProvider {
+function makeMockProvider(responses: string[] = ["OK"]): AIProvider {
   const models: ModelInfo[] = [
     {
       id: "claude-sonnet",
@@ -133,7 +129,10 @@ describe("Memory Workflow Integration", () => {
         callCount++;
         return Promise.resolve({
           id: `msg-${callCount}`,
-          text: callCount <= 15 ? `Response ${callCount}: ${"x".repeat(50)}` : "Summary of conversation.",
+          text:
+            callCount <= 15
+              ? `Response ${callCount}: ${"x".repeat(50)}`
+              : "Summary of conversation.",
           toolCalls: [],
           stopReason: "end_turn",
           usage: { inputTokens: 400, outputTokens: 50 },
@@ -167,9 +166,7 @@ describe("Memory Workflow Integration", () => {
     expect(currentSession!.history.length).toBeLessThan(30);
 
     // Should have a summary marker at the beginning
-    const hasSummary = currentSession!.history.some((m) =>
-      m.content.startsWith(SUMMARY_MARKER),
-    );
+    const hasSummary = currentSession!.history.some((m) => m.content.startsWith(SUMMARY_MARKER));
     expect(hasSummary).toBe(true);
   });
 

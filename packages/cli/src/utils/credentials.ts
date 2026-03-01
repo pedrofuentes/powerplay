@@ -74,10 +74,7 @@ export async function isKeychainAvailable(): Promise<boolean> {
  * @param value - The credential value (API key, token, etc.)
  * @returns true if stored successfully, false if keychain unavailable
  */
-export async function setCredential(
-  key: CredentialKey,
-  value: string
-): Promise<boolean> {
+export async function setCredential(key: CredentialKey, value: string): Promise<boolean> {
   if (!(await isKeychainAvailable())) {
     return false;
   }
@@ -97,9 +94,7 @@ export async function setCredential(
  * @param key - The credential key
  * @returns The credential value, or null if not found
  */
-export async function getCredential(
-  key: CredentialKey
-): Promise<string | null> {
+export async function getCredential(key: CredentialKey): Promise<string | null> {
   if (!(await isKeychainAvailable())) {
     return null;
   }
@@ -168,9 +163,7 @@ export async function hasCredential(key: CredentialKey): Promise<boolean> {
  *
  * @returns Map of credential keys to values
  */
-export async function getAllCredentials(): Promise<
-  Partial<Record<CredentialKey, string>>
-> {
+export async function getAllCredentials(): Promise<Partial<Record<CredentialKey, string>>> {
   if (!(await isKeychainAvailable())) {
     return {};
   }
@@ -200,10 +193,7 @@ export async function getAllCredentials(): Promise<
  * @param value - The plaintext value from config
  * @returns true if migrated successfully
  */
-export async function migrateCredential(
-  key: CredentialKey,
-  value: string
-): Promise<boolean> {
+export async function migrateCredential(key: CredentialKey, value: string): Promise<boolean> {
   const stored = await setCredential(key, value);
   return stored;
 }
@@ -225,7 +215,7 @@ export interface CredentialStatus {
 export async function getCredentialStatus(
   key: CredentialKey,
   configValue: string | undefined,
-  envVarName?: string
+  envVarName?: string,
 ): Promise<CredentialStatus> {
   const inKeychain = await hasCredential(key);
   const inConfig = !!configValue;

@@ -66,7 +66,11 @@ vi.mock("@powerplay/core", () => ({
       id: "new-team-id",
       name: "preset-team",
       description: "From preset",
-      manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+      manager: {
+        id: "m-1",
+        name: "Manager",
+        role: { id: "mgr", title: "Manager", domain: "leadership" },
+      },
       members: [],
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -119,10 +123,18 @@ const sampleTeam = {
   id: "team-1",
   name: "alpha",
   description: "Alpha team",
-  manager: { id: "m-1", name: "Engineering Manager", role: { id: "mgr", title: "Engineering Manager", domain: "leadership" } },
+  manager: {
+    id: "m-1",
+    name: "Engineering Manager",
+    role: { id: "mgr", title: "Engineering Manager", domain: "leadership" },
+  },
   members: [
     {
-      agent: { id: "dev-1", name: "Developer", role: { id: "dev", title: "Staff Developer", domain: "implementation" } },
+      agent: {
+        id: "dev-1",
+        name: "Developer",
+        role: { id: "dev", title: "Staff Developer", domain: "implementation" },
+      },
       status: "idle",
     },
   ],
@@ -159,7 +171,9 @@ describe("team command", () => {
     });
 
     it("catches errors", () => {
-      mockTeamStore.list.mockImplementationOnce(() => { throw new Error("store error"); });
+      mockTeamStore.list.mockImplementationOnce(() => {
+        throw new Error("store error");
+      });
       const cmd = createTeamCommand();
       cmd.parse(["node", "test", "list"]);
       expect(captured.error.some((e) => e.includes("store error"))).toBe(true);
@@ -256,7 +270,9 @@ describe("team command", () => {
 
     it("shows error for invalid preset", async () => {
       const { loadTeamPreset } = await import("@powerplay/core");
-      vi.mocked(loadTeamPreset).mockImplementationOnce(() => { throw new Error("Not found"); });
+      vi.mocked(loadTeamPreset).mockImplementationOnce(() => {
+        throw new Error("Not found");
+      });
 
       const cmd = createTeamCommand();
       await cmd.parseAsync(["node", "test", "create", "-p", "invalid-preset"]);

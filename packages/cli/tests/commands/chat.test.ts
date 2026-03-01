@@ -276,7 +276,9 @@ describe("chat command", () => {
       await cmd.parseAsync(["node", "test", "nobody"]);
 
       expect(captured.dim.some((d) => d.includes("manager") && d.includes("Manager"))).toBe(true);
-      expect(captured.dim.some((d) => d.includes("developer") && d.includes("Developer"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("developer") && d.includes("Developer"))).toBe(
+        true,
+      );
       expect(captured.dim.some((d) => d.includes("qa") && d.includes("QA"))).toBe(true);
     });
   });
@@ -378,7 +380,9 @@ describe("chat command", () => {
       const cmd = createChatCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(captured.warn.some((w) => w.includes("Unknown command") && w.includes("foobar"))).toBe(true);
+      expect(captured.warn.some((w) => w.includes("Unknown command") && w.includes("foobar"))).toBe(
+        true,
+      );
     });
   });
 
@@ -436,7 +440,9 @@ describe("chat command", () => {
       const cmd = createChatCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(captured.error.some((e) => e.includes("Chat error") && e.includes("API failure"))).toBe(true);
+      expect(
+        captured.error.some((e) => e.includes("Chat error") && e.includes("API failure")),
+      ).toBe(true);
     });
   });
 

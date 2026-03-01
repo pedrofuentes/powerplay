@@ -1,7 +1,4 @@
-import {
-  existsSync,
-  statSync,
-} from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { join, resolve, relative, normalize, sep, basename } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { loadConfig, saveConfig, hasProjectConfig } from "./loader.js";
@@ -67,9 +64,7 @@ export async function checkConfigSecurityAsync(): Promise<string[]> {
     const { isKeychainAvailable } = await import("../credentials.js");
     const available = await isKeychainAvailable();
     if (!available) {
-      warnings.push(
-        "System keychain is not available. Credentials will be stored in plain text.",
-      );
+      warnings.push("System keychain is not available. Credentials will be stored in plain text.");
     }
   } catch {
     // Credentials module not available
@@ -156,14 +151,14 @@ function isExpired(entry: string | TrustedDirectoryEntry): boolean {
 export function isWithinTempDir(dir: string): boolean {
   const normalizedDir = normalizeDirPath(dir);
   const systemTemp = normalizeDirPath(tmpdir());
-  
+
   // Check if within system temp
   if (normalizedDir === systemTemp) return true;
   const rel = relative(systemTemp, normalizedDir);
   if (rel && !rel.startsWith("..") && !rel.startsWith(sep)) {
     return true;
   }
-  
+
   // Also check TEMP/TMP env vars on Windows
   if (process.platform === "win32") {
     for (const envVar of ["TEMP", "TMP"]) {
@@ -178,7 +173,7 @@ export function isWithinTempDir(dir: string): boolean {
       }
     }
   }
-  
+
   return false;
 }
 
@@ -197,24 +192,25 @@ export interface TrustInfo {
  * Filters out expired entries and returns most specific match.
  */
 function findTrustEntry(
-  dir: string, 
-  trustedDirs: Array<string | TrustedDirectoryEntry>
+  dir: string,
+  trustedDirs: Array<string | TrustedDirectoryEntry>,
 ): { entry: string | TrustedDirectoryEntry; exact: boolean } | null {
   const normalizedDir = normalizeDirPath(dir);
-  let bestMatch: { entry: string | TrustedDirectoryEntry; exact: boolean; depth: number } | null = null;
-  
+  let bestMatch: { entry: string | TrustedDirectoryEntry; exact: boolean; depth: number } | null =
+    null;
+
   for (const entry of trustedDirs) {
     // Skip expired entries
     if (isExpired(entry)) continue;
-    
+
     const trustedPath = getTrustedPath(entry);
     const normalizedTrusted = normalizeDirPath(trustedPath);
-    
+
     // Exact match
     if (normalizedDir === normalizedTrusted) {
       return { entry, exact: true };
     }
-    
+
     // Check if dir is a subdirectory of trusted
     const rel = relative(normalizedTrusted, normalizedDir);
     if (rel && !rel.startsWith("..") && !rel.startsWith(sep)) {
@@ -225,7 +221,7 @@ function findTrustEntry(
       }
     }
   }
-  
+
   return bestMatch;
 }
 
@@ -235,10 +231,10 @@ function findTrustEntry(
 export function getDirectoryTrustInfo(dir: string = process.cwd()): TrustInfo {
   const config = loadConfig();
   const trustedDirs = config.trustedDirectories ?? [];
-  
+
   // Dev mode implicitly trusts sandbox directories
   if (config.devMode) {
-    const sandboxPath = config.sandboxPath 
+    const sandboxPath = config.sandboxPath
       ? resolve(config.sandboxPath)
       : resolve(process.cwd(), "sandbox");
     const sandboxMatch = findTrustEntry(dir, [sandboxPath]);
@@ -246,7 +242,7 @@ export function getDirectoryTrustInfo(dir: string = process.cwd()): TrustInfo {
       return { trusted: true, mode: "full", reason: "sandbox" };
     }
   }
-  
+
   // Check if within a trusted directory
   const trustMatch = findTrustEntry(dir, trustedDirs);
   if (trustMatch) {
@@ -254,17 +250,17 @@ export function getDirectoryTrustInfo(dir: string = process.cwd()): TrustInfo {
     const expiresAt = typeof trustMatch.entry !== "string" ? trustMatch.entry.expiresAt : undefined;
     return { trusted: true, mode, reason: "trusted-dir", expiresAt };
   }
-  
+
   // Temp directories have implicit full trust
   if (isWithinTempDir(dir)) {
     return { trusted: true, mode: "full", reason: "temp-dir" };
   }
-  
+
   // Directories with .powerplay.json have implicit full trust
   if (hasProjectConfig(dir)) {
     return { trusted: true, mode: "full", reason: "project-config" };
   }
-  
+
   return { trusted: false, mode: null, reason: null };
 }
 
@@ -289,10 +285,10 @@ export function hasWriteAccess(dir: string = process.cwd()): boolean {
 export function getTrustedDirectories(): TrustedDirectoryEntry[] {
   const config = loadConfig();
   const trustedDirs = config.trustedDirectories ?? [];
-  
+
   return trustedDirs
-    .filter(entry => !isExpired(entry))
-    .map(entry => {
+    .filter((entry) => !isExpired(entry))
+    .map((entry) => {
       if (typeof entry === "string") {
         return { path: entry, mode: "full" as const };
       }
@@ -306,8 +302,8 @@ export function getTrustedDirectories(): TrustedDirectoryEntry[] {
 export function getAllTrustedDirectories(): Array<TrustedDirectoryEntry & { expired?: boolean }> {
   const config = loadConfig();
   const trustedDirs = config.trustedDirectories ?? [];
-  
-  return trustedDirs.map(entry => {
+
+  return trustedDirs.map((entry) => {
     if (typeof entry === "string") {
       return { path: entry, mode: "full" as const };
     }
@@ -323,14 +319,14 @@ export function cleanupExpiredTrust(): number {
   const config = loadConfig();
   const trustedDirs = config.trustedDirectories ?? [];
   const originalLength = trustedDirs.length;
-  
-  const activeDirs = trustedDirs.filter(entry => !isExpired(entry));
-  
+
+  const activeDirs = trustedDirs.filter((entry) => !isExpired(entry));
+
   if (activeDirs.length < originalLength) {
     config.trustedDirectories = activeDirs;
     saveConfig(config);
   }
-  
+
   return originalLength - activeDirs.length;
 }
 
@@ -349,13 +345,13 @@ export function trustDirectory(dir: string, options: TrustOptions = {}): boolean
   const trustedDirs = config.trustedDirectories ?? [];
   const normalizedDir = normalizeDirPath(dir);
   const mode = options.mode ?? "full";
-  
+
   // Find existing trust entry for this exact directory
-  const existingIndex = trustedDirs.findIndex(entry => {
+  const existingIndex = trustedDirs.findIndex((entry) => {
     const path = getTrustedPath(entry);
     return normalizeDirPath(path) === normalizedDir;
   });
-  
+
   // Calculate expiration if specified
   let expiresAt: string | undefined;
   if (options.expiresInHours !== undefined && options.expiresInHours > 0) {
@@ -363,23 +359,23 @@ export function trustDirectory(dir: string, options: TrustOptions = {}): boolean
     expiry.setHours(expiry.getHours() + options.expiresInHours);
     expiresAt = expiry.toISOString();
   }
-  
+
   const newEntry: TrustedDirectoryEntry = {
     path: resolve(dir),
     mode,
     ...(expiresAt && { expiresAt }),
   };
-  
+
   if (existingIndex !== -1) {
     const existing = trustedDirs[existingIndex];
     const existingMode = getTrustMode(existing);
-    
+
     // If requesting full access but already has full, no change needed
     // If requesting read-only but already has full, no change (don't downgrade)
     if (existingMode === "full" && mode === "read-only") {
       return false; // Already has higher permissions
     }
-    
+
     // Update existing entry
     trustedDirs[existingIndex] = newEntry;
   } else {
@@ -393,14 +389,14 @@ export function trustDirectory(dir: string, options: TrustOptions = {}): boolean
         return false;
       }
     }
-    
+
     // Add new entry
     trustedDirs.push(newEntry);
   }
-  
+
   config.trustedDirectories = trustedDirs;
   saveConfig(config);
-  
+
   return true;
 }
 
@@ -412,20 +408,20 @@ export function untrustDirectory(dir: string): boolean {
   const config = loadConfig();
   const trustedDirs = config.trustedDirectories ?? [];
   const normalizedDir = normalizeDirPath(dir);
-  
-  const index = trustedDirs.findIndex(entry => {
+
+  const index = trustedDirs.findIndex((entry) => {
     const path = getTrustedPath(entry);
     return normalizeDirPath(path) === normalizedDir;
   });
-  
+
   if (index === -1) {
     return false;
   }
-  
+
   trustedDirs.splice(index, 1);
   config.trustedDirectories = trustedDirs;
   saveConfig(config);
-  
+
   return true;
 }
 
@@ -446,20 +442,20 @@ export function wouldTrustHomeDirectory(dir: string): boolean {
 function matchesProtectedPattern(filePath: string, pattern: string): boolean {
   const fileName = basename(filePath);
   const normalizedPath = normalize(filePath);
-  
+
   // Convert glob pattern to regex.
   // IMPORTANT: Escape dots and convert path separators BEFORE expanding
   // glob wildcards to avoid corrupting the generated regex.
   const regexPattern = pattern
-    .replace(/\./g, "\\.")              // escape dots first
-    .replace(/\//g, "[\\\\/]")          // cross-platform path separators
+    .replace(/\./g, "\\.") // escape dots first
+    .replace(/\//g, "[\\\\/]") // cross-platform path separators
     .replace(/\*\*/g, "<<<GLOBSTAR>>>")
     .replace(/\*/g, "[^/\\\\]*")
     .replace(/<<<GLOBSTAR>>>/g, ".*")
     .replace(/\?/g, ".");
-  
+
   const regex = new RegExp(`(^|[\\\\/])${regexPattern}$`, "i");
-  
+
   return regex.test(normalizedPath) || regex.test(fileName);
 }
 
@@ -471,7 +467,7 @@ export function isFileProtected(filePath: string): boolean {
   const config = loadConfig();
   const unprotectedFiles = config.unprotectedFiles ?? [];
   const normalizedPath = normalize(resolve(filePath));
-  
+
   // Check if explicitly unprotected
   for (const unprotected of unprotectedFiles) {
     const normalizedUnprotected = normalize(resolve(unprotected));
@@ -483,14 +479,14 @@ export function isFileProtected(filePath: string): boolean {
       return false;
     }
   }
-  
+
   // Check against default protected patterns
   for (const pattern of DEFAULT_PROTECTED_PATTERNS) {
     if (matchesProtectedPattern(normalizedPath, pattern)) {
       return true;
     }
   }
-  
+
   return false;
 }
 
@@ -501,7 +497,7 @@ export function unprotectFile(filePath: string): void {
   const config = loadConfig();
   const unprotectedFiles = config.unprotectedFiles ?? [];
   const normalizedPath = resolve(filePath);
-  
+
   if (!unprotectedFiles.includes(normalizedPath)) {
     unprotectedFiles.push(normalizedPath);
     config.unprotectedFiles = unprotectedFiles;
@@ -516,12 +512,12 @@ export function protectFile(filePath: string): boolean {
   const config = loadConfig();
   const unprotectedFiles = config.unprotectedFiles ?? [];
   const normalizedPath = resolve(filePath);
-  
+
   const index = unprotectedFiles.indexOf(normalizedPath);
   if (index === -1) {
     return false;
   }
-  
+
   unprotectedFiles.splice(index, 1);
   config.unprotectedFiles = unprotectedFiles;
   saveConfig(config);
@@ -536,7 +532,7 @@ export function protectFile(filePath: string): boolean {
 export function isInGitRepo(dir: string = process.cwd()): boolean {
   let current = resolve(dir);
   const root = process.platform === "win32" ? current.split(sep)[0] + sep : "/";
-  
+
   while (current !== root) {
     if (existsSync(join(current, ".git"))) {
       return true;
@@ -545,7 +541,7 @@ export function isInGitRepo(dir: string = process.cwd()): boolean {
     if (parent === current) break;
     current = parent;
   }
-  
+
   return false;
 }
 

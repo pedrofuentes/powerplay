@@ -886,7 +886,11 @@ describe("Cost Safeguards", () => {
 
       // Access the circuit breaker instance for unit testing
       const orchAny = orch as unknown as {
-        circuitBreaker: { recordFailure(p: string): void; check(p: string): void; reset(p: string): void };
+        circuitBreaker: {
+          recordFailure(p: string): void;
+          check(p: string): void;
+          reset(p: string): void;
+        };
       };
 
       // Record 2 failures (below threshold)
@@ -914,7 +918,11 @@ describe("Cost Safeguards", () => {
 
       const orch = new Orchestrator({ team, circuitBreakerThreshold: 2 });
       const orchAny = orch as unknown as {
-        circuitBreaker: { recordFailure(p: string): void; check(p: string): void; reset(p: string): void };
+        circuitBreaker: {
+          recordFailure(p: string): void;
+          check(p: string): void;
+          reset(p: string): void;
+        };
       };
 
       // Record 1 failure, then reset

@@ -43,9 +43,7 @@ export function resolveActiveTeam(
  * Resolve provider configuration from config.
  * Prints an error and returns `null` when no API key is available.
  */
-export function resolveProviderOrWarn(
-  config: EffectiveConfig,
-): ProviderConfig | null {
+export function resolveProviderOrWarn(config: EffectiveConfig): ProviderConfig | null {
   try {
     return resolveProviderConfig(config);
   } catch {

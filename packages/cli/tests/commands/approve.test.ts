@@ -63,7 +63,11 @@ const sampleTeam = {
   id: "team-1",
   name: "alpha",
   description: "Alpha team",
-  manager: { id: "m-1", name: "Manager", role: { id: "mgr", title: "Manager", domain: "leadership" } },
+  manager: {
+    id: "m-1",
+    name: "Manager",
+    role: { id: "mgr", title: "Manager", domain: "leadership" },
+  },
   members: [],
   createdAt: "2025-06-01T00:00:00.000Z",
   updatedAt: "2025-06-01T00:00:00.000Z",

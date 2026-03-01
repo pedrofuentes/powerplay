@@ -10,7 +10,10 @@ const card = "bg-white rounded-xl p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border
 
 // ── Helper ──────────────────────────────────────────────────────────────────
 
-function findAgent(id: string, teams: { manager: AgentDefinition; members: { agent: AgentDefinition; status: string }[] }[]): { agent: AgentDefinition; status: string } | null {
+function findAgent(
+  id: string,
+  teams: { manager: AgentDefinition; members: { agent: AgentDefinition; status: string }[] }[],
+): { agent: AgentDefinition; status: string } | null {
   for (const team of teams) {
     if (team.manager.id === id) {
       return { agent: team.manager, status: "active" };
@@ -43,12 +46,8 @@ export default async function AgentDetailPage({ params }: PageProps): Promise<Re
           Back to agents
         </Link>
         <div className={`${card} text-center py-12 px-8 max-w-[500px] mx-auto mt-16`}>
-          <h2 className="text-xl text-slate-700 mb-4 mt-0">
-            Agent not found
-          </h2>
-          <p className="text-slate-500">
-            No agent with ID &quot;{id}&quot; exists in any team.
-          </p>
+          <h2 className="text-xl text-slate-700 mb-4 mt-0">Agent not found</h2>
+          <p className="text-slate-500">No agent with ID &quot;{id}&quot; exists in any team.</p>
         </div>
       </div>
     );
@@ -73,17 +72,15 @@ export default async function AgentDetailPage({ params }: PageProps): Promise<Re
               <h1 className="text-2xl font-bold text-slate-900 m-0">{agent.name}</h1>
               <StatusBadge status={status} variant="member" />
             </div>
-            <p className="mb-1 mt-0 text-slate-600 text-[0.95rem]">
-              {agent.role.title}
-            </p>
-            <p className="m-0 text-slate-400 text-[0.85rem]">
-              {agent.role.domain}
-            </p>
+            <p className="mb-1 mt-0 text-slate-600 text-[0.95rem]">{agent.role.title}</p>
+            <p className="m-0 text-slate-400 text-[0.85rem]">{agent.role.domain}</p>
           </div>
 
           {/* Role Details */}
           <div className={card}>
-            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">Responsibilities</div>
+            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">
+              Responsibilities
+            </div>
             <ul className="mt-1 mb-0 pl-5 text-slate-600 text-[0.85rem] leading-[1.8]">
               {agent.role.responsibilities.map((r, i) => (
                 <li key={i}>{r}</li>
@@ -93,10 +90,15 @@ export default async function AgentDetailPage({ params }: PageProps): Promise<Re
 
           {/* Skills */}
           <div className={card}>
-            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">Skills</div>
+            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">
+              Skills
+            </div>
             <div className="flex flex-wrap gap-2 mt-1">
               {agent.skills.map((skill) => (
-                <div key={skill.name} className="inline-flex items-center gap-[0.35rem] py-1 px-[0.6rem] rounded-md bg-slate-100 text-[0.8rem] text-slate-600">
+                <div
+                  key={skill.name}
+                  className="inline-flex items-center gap-[0.35rem] py-1 px-[0.6rem] rounded-md bg-slate-100 text-[0.8rem] text-slate-600"
+                >
                   <span>{skill.name}</span>
                   <StatusBadge status={skill.level} variant="skill" />
                 </div>
@@ -106,7 +108,9 @@ export default async function AgentDetailPage({ params }: PageProps): Promise<Re
 
           {/* Personality */}
           <div className={card}>
-            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">Personality</div>
+            <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">
+              Personality
+            </div>
             <p className="mt-1 mb-0 text-slate-600 text-[0.85rem] leading-[1.6]">
               {agent.personality}
             </p>
@@ -116,13 +120,15 @@ export default async function AgentDetailPage({ params }: PageProps): Promise<Re
           <div className={card}>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">Model</div>
-                <p className="mt-1 mb-0 text-slate-600 text-[0.85rem]">
-                  {agent.model}
-                </p>
+                <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">
+                  Model
+                </div>
+                <p className="mt-1 mb-0 text-slate-600 text-[0.85rem]">{agent.model}</p>
               </div>
               <div>
-                <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">Tools</div>
+                <div className="text-[0.7rem] font-semibold uppercase tracking-wider text-slate-400 mb-[0.35rem]">
+                  Tools
+                </div>
                 <div className="flex flex-wrap gap-[0.3rem] mt-1">
                   {agent.tools.map((tool) => (
                     <span

@@ -7,11 +7,7 @@ import {
   type MemberStatus,
   type TeamConfig,
 } from "./types.js";
-import {
-  TeamNotFoundError,
-  DuplicateMemberError,
-  MemberNotFoundError,
-} from "../errors.js";
+import { TeamNotFoundError, DuplicateMemberError, MemberNotFoundError } from "../errors.js";
 
 export class TeamManager {
   private teams: Map<string, TeamConfig> = new Map();
@@ -96,9 +92,7 @@ export class TeamManager {
     if (idx === -1) {
       throw new MemberNotFoundError(agentId, teamId);
     }
-    const members = team.members.map((m) =>
-      m.agent.id === agentId ? { ...m, status } : m,
-    );
+    const members = team.members.map((m) => (m.agent.id === agentId ? { ...m, status } : m));
     return this.updateTeam(teamId, { members });
   }
 

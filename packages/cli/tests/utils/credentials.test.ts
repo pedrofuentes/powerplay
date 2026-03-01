@@ -6,7 +6,8 @@ const mockKeytar = {
   setPassword: vi.fn<(service: string, account: string, password: string) => Promise<void>>(),
   getPassword: vi.fn<(service: string, account: string) => Promise<string | null>>(),
   deletePassword: vi.fn<(service: string, account: string) => Promise<boolean>>(),
-  findCredentials: vi.fn<(service: string) => Promise<Array<{ account: string; password: string }>>>(),
+  findCredentials:
+    vi.fn<(service: string) => Promise<Array<{ account: string; password: string }>>>(),
 };
 
 vi.mock("keytar", () => ({
@@ -74,7 +75,7 @@ describe("setCredential", () => {
     expect(mockKeytar.setPassword).toHaveBeenCalledWith(
       "powerplay",
       "anthropic-key",
-      "sk-ant-test123"
+      "sk-ant-test123",
     );
   });
 
@@ -250,7 +251,7 @@ describe("migrateCredential", () => {
     expect(mockKeytar.setPassword).toHaveBeenCalledWith(
       "powerplay",
       "anthropic-key",
-      "sk-migrate-test"
+      "sk-migrate-test",
     );
   });
 

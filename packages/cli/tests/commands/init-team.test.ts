@@ -197,7 +197,9 @@ describe("setupTeam", () => {
     const result = await setupTeam(rl as never);
 
     expect(result).toBe("big-team");
-    expect(captured.dim.some((s) => s.includes("Enterprise") && s.includes("recommended"))).toBe(true);
+    expect(captured.dim.some((s) => s.includes("Enterprise") && s.includes("recommended"))).toBe(
+      true,
+    );
   });
 
   // ── Category team with no roles available ───────────────────────────────
@@ -238,7 +240,9 @@ describe("setupTeam", () => {
     const result = await setupTeam(rl as never);
 
     expect(result).toBe("minimal-team");
-    expect(captured.warn.some((w) => w.includes("No role templates") || w.includes("minimal team"))).toBe(true);
+    expect(
+      captured.warn.some((w) => w.includes("No role templates") || w.includes("minimal team")),
+    ).toBe(true);
   });
 
   // ── Team name defaults to "my-team" when empty ──────────────────────────

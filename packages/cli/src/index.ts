@@ -5,10 +5,7 @@ import { VERSION } from "@powerplay/core";
 import { createConfigCommand } from "./commands/config.js";
 import { createTeamCommand } from "./commands/team.js";
 import { createPlanCommand } from "./commands/plan.js";
-import {
-  createApproveCommand,
-  createRejectCommand,
-} from "./commands/approve.js";
+import { createApproveCommand, createRejectCommand } from "./commands/approve.js";
 import { createStatusCommand } from "./commands/status.js";
 import { createChatCommand } from "./commands/chat.js";
 import { createRunCommand } from "./commands/run.js";
@@ -23,9 +20,7 @@ const program = new Command();
 
 program
   .name("powerplay")
-  .description(
-    "Manage a team of AI agents — delegate, plan, and collaborate from your terminal",
-  )
+  .description("Manage a team of AI agents — delegate, plan, and collaborate from your terminal")
   .version(VERSION)
   .option("-v, --verbose", "enable debug logging")
   .hook("preAction", (thisCommand) => {
@@ -48,5 +43,18 @@ program.addCommand(createJobsCommand());
 program.addCommand(createUpdateCommand());
 program.addCommand(createSecurityCommand());
 program.addCommand(createCredentialsCommand());
+
+// ── Graceful Shutdown ────────────────────────────────────────────────────────
+
+function handleShutdown(signal: string): void {
+  console.error(`\nReceived ${signal}. Shutting down gracefully...`);
+  // Give pending I/O operations time to complete
+  setTimeout(() => {
+    process.exit(0);
+  }, 1000);
+}
+
+process.on("SIGINT", () => handleShutdown("SIGINT"));
+process.on("SIGTERM", () => handleShutdown("SIGTERM"));
 
 program.parse();

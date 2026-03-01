@@ -1,9 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
-import {
-  writeFileSync,
-  mkdirSync,
-  rmSync,
-} from "node:fs";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -39,11 +35,7 @@ const { fakeHome, fakeTmp, fixtureRoot, projectsRoot } = vi.hoisted(() => {
   fs.mkdirSync(path.join(home, ".powerplay"), { recursive: true });
   fs.mkdirSync(tmp, { recursive: true });
   fs.mkdirSync(projects, { recursive: true });
-  fs.writeFileSync(
-    path.join(home, ".powerplay", "config.json"),
-    "{}",
-    "utf-8",
-  );
+  fs.writeFileSync(path.join(home, ".powerplay", "config.json"), "{}", "utf-8");
 
   return {
     fakeHome: home as string,
@@ -381,10 +373,7 @@ describe("Directory Trust", () => {
       const dir1 = makeProjectDir("norm-1");
       const dir2 = makeProjectDir("norm-2");
       setConfig({
-        trustedDirectories: [
-          dir1,
-          { path: dir2, mode: "read-only" },
-        ],
+        trustedDirectories: [dir1, { path: dir2, mode: "read-only" }],
       });
       const dirs = config.getTrustedDirectories();
       expect(dirs).toHaveLength(2);
@@ -418,8 +407,8 @@ describe("Directory Trust", () => {
       });
       const dirs = config.getAllTrustedDirectories();
       expect(dirs).toHaveLength(2);
-      const expired = dirs.find(d => d.path.includes("all-expired"));
-      const active = dirs.find(d => d.path.includes("all-active"));
+      const expired = dirs.find((d) => d.path.includes("all-expired"));
+      const active = dirs.find((d) => d.path.includes("all-active"));
       expect(expired?.expired).toBe(true);
       expect(active?.expired).toBeFalsy();
     });
@@ -556,27 +545,19 @@ describe("Protected Files", () => {
 
     // ── Glob patterns with ** ───────────────────────────────────────────
     it("protects credentials.json in subdirectories", () => {
-      expect(
-        config.isFileProtected(join(base, "config", "credentials.json")),
-      ).toBe(true);
+      expect(config.isFileProtected(join(base, "config", "credentials.json"))).toBe(true);
     });
 
     it("protects service-account*.json in subdirectories", () => {
-      expect(
-        config.isFileProtected(join(base, "gcp", "service-account-key.json")),
-      ).toBe(true);
+      expect(config.isFileProtected(join(base, "gcp", "service-account-key.json"))).toBe(true);
     });
 
     it("protects .aws/credentials", () => {
-      expect(
-        config.isFileProtected(join(base, ".aws", "credentials")),
-      ).toBe(true);
+      expect(config.isFileProtected(join(base, ".aws", "credentials"))).toBe(true);
     });
 
     it("protects .kube/config", () => {
-      expect(
-        config.isFileProtected(join(base, ".kube", "config")),
-      ).toBe(true);
+      expect(config.isFileProtected(join(base, ".kube", "config"))).toBe(true);
     });
 
     // ── Negative cases ──────────────────────────────────────────────────
@@ -634,12 +615,8 @@ describe("Protected Files", () => {
     });
 
     it("includes cloud credential patterns", () => {
-      const hasAws = config.DEFAULT_PROTECTED_PATTERNS.some(
-        (p: string) => p.includes(".aws"),
-      );
-      const hasKube = config.DEFAULT_PROTECTED_PATTERNS.some(
-        (p: string) => p.includes(".kube"),
-      );
+      const hasAws = config.DEFAULT_PROTECTED_PATTERNS.some((p: string) => p.includes(".aws"));
+      const hasKube = config.DEFAULT_PROTECTED_PATTERNS.some((p: string) => p.includes(".kube"));
       expect(hasAws).toBe(true);
       expect(hasKube).toBe(true);
     });

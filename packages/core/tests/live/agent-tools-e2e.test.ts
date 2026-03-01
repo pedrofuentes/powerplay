@@ -1,17 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import {
-  mkdtempSync,
-  rmSync,
-  existsSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  BuiltinToolExecutor,
-  BUILTIN_TOOL_DEFINITIONS,
-} from "../../src/engine/tools/builtin.js";
+import { BuiltinToolExecutor, BUILTIN_TOOL_DEFINITIONS } from "../../src/engine/tools/builtin.js";
 import { SecurityManager } from "../../src/security/manager.js";
 import { getDefaultSecurityPolicy } from "../../src/security/types.js";
 
@@ -166,7 +157,8 @@ describe("Agent-driven tool execution E2E", () => {
     it("agent runs a command that writes a file then reads it", async () => {
       // Agent uses terminal to create a file
       const writeResult = await executor.execute(agentId, "run_command", {
-        command: 'node -e "require(\'fs\').writeFileSync(\'from-terminal.txt\', \'terminal wrote this\')"',
+        command:
+          "node -e \"require('fs').writeFileSync('from-terminal.txt', 'terminal wrote this')\"",
       });
       expect(writeResult.success).toBe(true);
 

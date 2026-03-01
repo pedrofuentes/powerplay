@@ -12,8 +12,21 @@ import { AgentRoleSchema, AgentDefinitionSchema, RoleCategory } from "../../src/
 
 // ── Role template IDs ───────────────────────────────────────────────────────
 
-const ORIGINAL_ROLE_IDS = ["manager", "architect", "developer", "tester", "reviewer", "devops"] as const;
-const NEW_ENG_ROLE_IDS = ["frontend", "ux-designer", "product-manager", "data-scientist", "systems-engineer"] as const;
+const ORIGINAL_ROLE_IDS = [
+  "manager",
+  "architect",
+  "developer",
+  "tester",
+  "reviewer",
+  "devops",
+] as const;
+const NEW_ENG_ROLE_IDS = [
+  "frontend",
+  "ux-designer",
+  "product-manager",
+  "data-scientist",
+  "systems-engineer",
+] as const;
 const RESEARCH_ROLE_IDS = ["research-lead", "analyst"] as const;
 const CONTENT_ROLE_IDS = ["content-strategist", "copywriter"] as const;
 const DESIGN_ROLE_IDS = ["creative-director", "graphic-designer"] as const;
@@ -304,7 +317,14 @@ describe("error handling", () => {
 
 describe("RoleCategory", () => {
   it("accepts valid categories", () => {
-    const validCategories = ["engineering", "research", "content", "design", "marketing", "general"];
+    const validCategories = [
+      "engineering",
+      "research",
+      "content",
+      "design",
+      "marketing",
+      "general",
+    ];
     for (const cat of validCategories) {
       expect(RoleCategory.safeParse(cat).success).toBe(true);
     }

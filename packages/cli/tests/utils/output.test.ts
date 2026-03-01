@@ -95,10 +95,13 @@ describe("output utilities", () => {
 
   describe("table", () => {
     it("should print headers and rows in aligned columns", () => {
-      table(["Name", "Role", "Status"], [
-        ["Alice", "Manager", "active"],
-        ["Bob", "Developer", "idle"],
-      ]);
+      table(
+        ["Name", "Role", "Status"],
+        [
+          ["Alice", "Manager", "active"],
+          ["Bob", "Developer", "idle"],
+        ],
+      );
       // Should have at least 4 lines: header, separator, 2 data rows
       expect(consoleLogs.length).toBeGreaterThanOrEqual(4);
 
@@ -129,10 +132,13 @@ describe("output utilities", () => {
     });
 
     it("should handle columns with varying widths", () => {
-      table(["Short", "A Very Long Column Header"], [
-        ["x", "y"],
-        ["longer value here", "z"],
-      ]);
+      table(
+        ["Short", "A Very Long Column Header"],
+        [
+          ["x", "y"],
+          ["longer value here", "z"],
+        ],
+      );
       // Should not throw and should produce output
       expect(consoleLogs.length).toBeGreaterThanOrEqual(3);
     });
@@ -260,9 +266,7 @@ describe("output utilities", () => {
       const result10 = progressBar(5, 10, 10);
       const result50 = progressBar(5, 10, 50);
       // Wider bar should produce a longer string
-      expect(stripAnsi(result50).length).toBeGreaterThan(
-        stripAnsi(result10).length,
-      );
+      expect(stripAnsi(result50).length).toBeGreaterThan(stripAnsi(result10).length);
     });
 
     it("should use default width of 30", () => {

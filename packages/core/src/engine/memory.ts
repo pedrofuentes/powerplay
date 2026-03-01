@@ -37,10 +37,7 @@ export class MemoryManager {
   /**
    * Estimates total tokens for a conversation history + system prompt.
    */
-  estimateHistoryTokens(
-    history: ConversationMessage[],
-    systemPrompt: string,
-  ): number {
+  estimateHistoryTokens(history: ConversationMessage[], systemPrompt: string): number {
     let total = this.estimateTokens(systemPrompt);
     for (const msg of history) {
       total += this.estimateTokens(msg.content);
@@ -106,7 +103,12 @@ export class MemoryManager {
     modelId: string,
     provider: AIProvider,
     maxTokens: number,
-    tokenTracker?: { isOverBudget(): boolean; record(usage: { inputTokens: number; outputTokens: number; timestamp: Date }): void; getBudget(): number | undefined; totalTokens: number },
+    tokenTracker?: {
+      isOverBudget(): boolean;
+      record(usage: { inputTokens: number; outputTokens: number; timestamp: Date }): void;
+      getBudget(): number | undefined;
+      totalTokens: number;
+    },
   ): Promise<MemoryCompressionResult> {
     const tokensBefore = this.estimateHistoryTokens(history, systemPrompt);
 
@@ -126,13 +128,10 @@ export class MemoryManager {
     const recentMessages = history.slice(splitIndex);
 
     // Check if there's an existing summary in the older messages
-    const hasExistingSummary =
-      olderMessages[0]?.content.startsWith(SUMMARY_MARKER);
+    const hasExistingSummary = olderMessages[0]?.content.startsWith(SUMMARY_MARKER);
 
     // Build the conversation text for summarization
-    const conversationText = olderMessages
-      .map((m) => `${m.role}: ${m.content}`)
-      .join("\n\n");
+    const conversationText = olderMessages.map((m) => `${m.role}: ${m.content}`).join("\n\n");
 
     const summarizationPrompt = hasExistingSummary
       ? `You are summarizing a conversation. The conversation begins with a previous summary, followed by newer messages. Create an updated comprehensive summary that merges the old summary with new information.
@@ -209,7 +208,12 @@ Respond ONLY with the summary text, no preamble.`;
     modelId: string,
     provider: AIProvider,
     maxTokens: number,
-    tokenTracker?: { isOverBudget(): boolean; record(usage: { inputTokens: number; outputTokens: number; timestamp: Date }): void; getBudget(): number | undefined; totalTokens: number },
+    tokenTracker?: {
+      isOverBudget(): boolean;
+      record(usage: { inputTokens: number; outputTokens: number; timestamp: Date }): void;
+      getBudget(): number | undefined;
+      totalTokens: number;
+    },
   ): Promise<MemoryCompressionResult> {
     if (!this.shouldCompress(history, systemPrompt, modelId, provider)) {
       return {

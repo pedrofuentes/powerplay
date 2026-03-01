@@ -1,7 +1,5 @@
 import { Command } from "commander";
-import {
-  loadConfig,
-} from "../utils/config.js";
+import { loadConfig } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import {
   header,
@@ -42,7 +40,11 @@ export function createStatusCommand(): Command {
 
 // ── Live Dashboard ──────────────────────────────────────────────────────────
 
-async function runDashboard(team: TeamConfig, teamName: string, intervalSec: number): Promise<void> {
+async function runDashboard(
+  team: TeamConfig,
+  teamName: string,
+  intervalSec: number,
+): Promise<void> {
   const interval = Math.max(1, intervalSec) * 1000;
 
   // Handle Ctrl+C gracefully
@@ -75,7 +77,9 @@ async function runDashboard(team: TeamConfig, teamName: string, intervalSec: num
     console.log(
       chalk.bold.blue("║") +
         chalk.dim(`  ${teamName} • ${now} • refreshing every ${intervalSec}s`) +
-        " ".repeat(Math.max(0, 61 - `  ${teamName} • ${now} • refreshing every ${intervalSec}s`.length)) +
+        " ".repeat(
+          Math.max(0, 61 - `  ${teamName} • ${now} • refreshing every ${intervalSec}s`.length),
+        ) +
         chalk.bold.blue("║"),
     );
     console.log(
@@ -104,13 +108,24 @@ async function runDashboard(team: TeamConfig, teamName: string, intervalSec: num
 
     if (total > 0) {
       console.log(
-        chalk.dim("○") + chalk.dim(` Pending: ${pending}`) + "  " +
-        chalk.blue("◐") + chalk.blue(` Planned: ${planned}`) + "  " +
-        chalk.cyan("●") + chalk.cyan(` Approved: ${approved}`) + "  " +
-        chalk.yellow("◉") + chalk.yellow(` In Progress: ${inProgress}`) + "  " +
-        chalk.magenta("◎") + chalk.magenta(` Review: ${review}`) + "  " +
-        chalk.green("✓") + chalk.green(` Done: ${completed}`) +
-        (rejected > 0 ? "  " + chalk.red("✗") + chalk.red(` Rejected: ${rejected}`) : ""),
+        chalk.dim("○") +
+          chalk.dim(` Pending: ${pending}`) +
+          "  " +
+          chalk.blue("◐") +
+          chalk.blue(` Planned: ${planned}`) +
+          "  " +
+          chalk.cyan("●") +
+          chalk.cyan(` Approved: ${approved}`) +
+          "  " +
+          chalk.yellow("◉") +
+          chalk.yellow(` In Progress: ${inProgress}`) +
+          "  " +
+          chalk.magenta("◎") +
+          chalk.magenta(` Review: ${review}`) +
+          "  " +
+          chalk.green("✓") +
+          chalk.green(` Done: ${completed}`) +
+          (rejected > 0 ? "  " + chalk.red("✗") + chalk.red(` Rejected: ${rejected}`) : ""),
       );
       console.log(chalk.dim(`  Progress: ${progressBar(completed, total, 40)}`));
     } else {
@@ -167,7 +182,7 @@ function displayDashboardAgents(team: TeamConfig, _tasks: Task[]): void {
       ? computed.waitingOn
       : computed?.currentTask
         ? computed.currentTask.slice(0, 35)
-        : member.currentTask ?? "—";
+        : (member.currentTask ?? "—");
 
     agentRows.push([
       agentStatus(member.agent.name, status),
@@ -251,7 +266,7 @@ function displayStatus(team: TeamConfig): void {
       ? computed.waitingOn
       : computed?.currentTask
         ? computed.currentTask.slice(0, 35)
-        : member.currentTask ?? "—";
+        : (member.currentTask ?? "—");
 
     agentRows.push([
       agentStatus(member.agent.name, status),

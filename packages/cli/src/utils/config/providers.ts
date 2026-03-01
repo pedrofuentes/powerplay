@@ -11,8 +11,7 @@ import type { EffectiveConfig } from "./schema.js";
 export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): ProviderConfig {
   const config = effectiveConfig ?? loadConfig();
 
-  const providerType =
-    process.env["POWERPLAY_PROVIDER"] ?? config.provider ?? "anthropic";
+  const providerType = process.env["POWERPLAY_PROVIDER"] ?? config.provider ?? "anthropic";
 
   if (providerType === "github-models") {
     const token = process.env["GITHUB_TOKEN"] ?? config.githubToken;
@@ -28,19 +27,14 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
   if (providerType === "copilot") {
     const accessToken = config.copilotAccessToken;
     if (!accessToken) {
-      throw new Error(
-        "GitHub Copilot requires authentication. " +
-          "Run: powerplay init copilot",
-      );
+      throw new Error("GitHub Copilot requires authentication. " + "Run: powerplay init copilot");
     }
     return { type: "copilot", accessToken };
   }
 
   if (providerType === "cloudflare-gateway") {
-    const accountId =
-      process.env["CLOUDFLARE_ACCOUNT_ID"] ?? config.cloudflareAccountId;
-    const gatewayId =
-      process.env["CLOUDFLARE_GATEWAY_ID"] ?? config.cloudflareGatewayId;
+    const accountId = process.env["CLOUDFLARE_ACCOUNT_ID"] ?? config.cloudflareAccountId;
+    const gatewayId = process.env["CLOUDFLARE_GATEWAY_ID"] ?? config.cloudflareGatewayId;
 
     if (!accountId || !gatewayId) {
       throw new Error(
@@ -51,8 +45,7 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
       );
     }
 
-    const cfApiToken =
-      process.env["CLOUDFLARE_API_TOKEN"] ?? config.cloudflareApiToken;
+    const cfApiToken = process.env["CLOUDFLARE_API_TOKEN"] ?? config.cloudflareApiToken;
     const cfUpstream = config.cfUpstream;
     const cfUpstreamApiKey = config.cfUpstreamApiKey;
 
@@ -87,8 +80,7 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
   }
 
   if (providerType === "openai") {
-    const apiKey =
-      process.env["OPENAI_API_KEY"] ?? config.openaiApiKey;
+    const apiKey = process.env["OPENAI_API_KEY"] ?? config.openaiApiKey;
     if (!apiKey) {
       throw new Error(
         "OpenAI provider requires an API key. " +
@@ -99,8 +91,7 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
   }
 
   if (providerType === "ollama") {
-    const baseURL =
-      process.env["OLLAMA_BASE_URL"] ?? config.ollamaBaseUrl;
+    const baseURL = process.env["OLLAMA_BASE_URL"] ?? config.ollamaBaseUrl;
     return { type: "ollama", baseURL };
   }
 
@@ -113,7 +104,7 @@ export function resolveProviderConfig(effectiveConfig?: EffectiveConfig): Provid
  * Checks credentials in order: environment > keychain > config file
  */
 export async function resolveProviderConfigAsync(
-  effectiveConfig?: EffectiveConfig
+  effectiveConfig?: EffectiveConfig,
 ): Promise<ProviderConfig> {
   const config = effectiveConfig ?? loadConfig();
 
@@ -127,8 +118,7 @@ export async function resolveProviderConfigAsync(
     // Keychain not available
   }
 
-  const providerType =
-    process.env["POWERPLAY_PROVIDER"] ?? config.provider ?? "anthropic";
+  const providerType = process.env["POWERPLAY_PROVIDER"] ?? config.provider ?? "anthropic";
 
   if (providerType === "github-models") {
     // Check env > keychain > config
@@ -158,19 +148,14 @@ export async function resolveProviderConfigAsync(
       accessToken = config.copilotAccessToken;
     }
     if (!accessToken) {
-      throw new Error(
-        "GitHub Copilot requires authentication. " +
-          "Run: powerplay init copilot",
-      );
+      throw new Error("GitHub Copilot requires authentication. " + "Run: powerplay init copilot");
     }
     return { type: "copilot", accessToken };
   }
 
   if (providerType === "cloudflare-gateway") {
-    const accountId =
-      process.env["CLOUDFLARE_ACCOUNT_ID"] ?? config.cloudflareAccountId;
-    const gatewayId =
-      process.env["CLOUDFLARE_GATEWAY_ID"] ?? config.cloudflareGatewayId;
+    const accountId = process.env["CLOUDFLARE_ACCOUNT_ID"] ?? config.cloudflareAccountId;
+    const gatewayId = process.env["CLOUDFLARE_GATEWAY_ID"] ?? config.cloudflareGatewayId;
 
     if (!accountId || !gatewayId) {
       throw new Error(
@@ -192,8 +177,7 @@ export async function resolveProviderConfigAsync(
 
     let cfUpstreamApiKey: string | undefined;
     if (getCredentialFn) {
-      cfUpstreamApiKey =
-        (await getCredentialFn("cf-upstream-api-key")) ?? undefined;
+      cfUpstreamApiKey = (await getCredentialFn("cf-upstream-api-key")) ?? undefined;
     }
     if (!cfUpstreamApiKey) {
       cfUpstreamApiKey = config.cfUpstreamApiKey;
@@ -248,8 +232,7 @@ export async function resolveProviderConfigAsync(
   }
 
   if (providerType === "ollama") {
-    const baseURL =
-      process.env["OLLAMA_BASE_URL"] ?? config.ollamaBaseUrl;
+    const baseURL = process.env["OLLAMA_BASE_URL"] ?? config.ollamaBaseUrl;
     return { type: "ollama", baseURL };
   }
 

@@ -289,10 +289,13 @@ export class Orchestrator {
 
     for (const cap of caps) {
       if (cap.value === 0) {
-        logger.warn(`${cap.key} is set to unlimited — removes protection against ${cap.description}`, {
-          key: cap.key,
-          description: cap.description,
-        });
+        logger.warn(
+          `${cap.key} is set to unlimited — removes protection against ${cap.description}`,
+          {
+            key: cap.key,
+            description: cap.description,
+          },
+        );
       }
     }
   }
@@ -340,7 +343,7 @@ export class Orchestrator {
         const providerDelay = (lastError as { retryAfterMs?: number }).retryAfterMs;
         const baseDelay = Math.min(1000 * Math.pow(2, attempt), 30000);
         const jitter = baseDelay * 0.2 * Math.random(); // ±20% jitter
-        const delay = providerDelay ?? (baseDelay + jitter);
+        const delay = providerDelay ?? baseDelay + jitter;
 
         this.emit({
           type: "task_retry",
@@ -351,7 +354,12 @@ export class Orchestrator {
           error: lastError.message,
         });
 
-        this.logDebug("Retrying task", { taskId, attempt: attempt + 1, maxRetries, delayMs: delay });
+        this.logDebug("Retrying task", {
+          taskId,
+          attempt: attempt + 1,
+          maxRetries,
+          delayMs: delay,
+        });
 
         await new Promise((r) => setTimeout(r, delay));
       }

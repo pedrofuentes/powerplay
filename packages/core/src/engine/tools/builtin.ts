@@ -200,7 +200,10 @@ export class BuiltinToolExecutor {
     if (existsSync(resolved)) {
       const real = realpathSync(resolved);
       if (!real.startsWith(this.workingDir)) {
-        throw new ValidationError(`Symlink target escapes working directory: ${relativePath}`, "path");
+        throw new ValidationError(
+          `Symlink target escapes working directory: ${relativePath}`,
+          "path",
+        );
       }
       return real;
     }
@@ -210,7 +213,10 @@ export class BuiltinToolExecutor {
     if (existsSync(parentDir)) {
       const realParent = realpathSync(parentDir);
       if (!realParent.startsWith(this.workingDir)) {
-        throw new ValidationError(`Symlink target escapes working directory: ${relativePath}`, "path");
+        throw new ValidationError(
+          `Symlink target escapes working directory: ${relativePath}`,
+          "path",
+        );
       }
     }
     return resolved;

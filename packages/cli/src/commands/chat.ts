@@ -1,14 +1,7 @@
 import { Command } from "commander";
 import { loadEffectiveConfig } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
-import {
-  header,
-  success,
-  error,
-  info,
-  warn,
-  dim,
-} from "../utils/output.js";
+import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import { createInterface } from "node:readline/promises";
 import {
@@ -28,49 +21,51 @@ export function createChatCommand(): Command {
     .description("Chat with an agent")
     .option("--no-stream", "Disable streaming (wait for full response)")
     .option("--delegate", "Run in background and exit immediately")
-    .action(async (agentName: string | undefined, opts: { stream: boolean; delegate?: boolean }) => {
-      try {
-        const config = loadEffectiveConfig();
-        const providerConfig = resolveProviderOrWarn(config);
-        if (!providerConfig) return;
+    .action(
+      async (agentName: string | undefined, opts: { stream: boolean; delegate?: boolean }) => {
+        try {
+          const config = loadEffectiveConfig();
+          const providerConfig = resolveProviderOrWarn(config);
+          if (!providerConfig) return;
 
-        const team = resolveActiveTeam(config, { useProjectConfig: true });
-        if (!team) return;
+          const team = resolveActiveTeam(config, { useProjectConfig: true });
+          if (!team) return;
 
-        // Resolve target agent name
-        const targetAgent = agentName ?? "manager";
-        const resolvedAgent = resolveAgent(team, targetAgent);
-        if (!resolvedAgent) {
-          error(`Agent "${targetAgent}" not found in team "${team.name}".`);
-          listAvailableAgents(team);
-          return;
+          // Resolve target agent name
+          const targetAgent = agentName ?? "manager";
+          const resolvedAgent = resolveAgent(team, targetAgent);
+          if (!resolvedAgent) {
+            error(`Agent "${targetAgent}" not found in team "${team.name}".`);
+            listAvailableAgents(team);
+            return;
+          }
+
+          // Background delegation
+          if (opts.delegate) {
+            warn("Chat mode does not support --delegate (interactive input required).");
+            return;
+          }
+
+          // Create orchestrator for chat
+          const taskStore = new TaskStore();
+          const sessionStore = new SessionStore();
+          const knowledgeStore = new KnowledgeStore();
+          const provider = createProvider(providerConfig);
+          const orchestrator = new Orchestrator({
+            team,
+            provider,
+            defaultModel: config.defaultModel,
+            taskStore,
+            sessionStore,
+            knowledgeStore,
+          });
+
+          await startChatLoop(team, resolvedAgent, orchestrator, opts.stream);
+        } catch (err) {
+          error(err instanceof Error ? err.message : String(err));
         }
-
-        // Background delegation
-        if (opts.delegate) {
-          warn("Chat mode does not support --delegate (interactive input required).");
-          return;
-        }
-
-        // Create orchestrator for chat
-        const taskStore = new TaskStore();
-        const sessionStore = new SessionStore();
-        const knowledgeStore = new KnowledgeStore();
-        const provider = createProvider(providerConfig);
-        const orchestrator = new Orchestrator({
-          team,
-          provider,
-          defaultModel: config.defaultModel,
-          taskStore,
-          sessionStore,
-          knowledgeStore,
-        });
-
-        await startChatLoop(team, resolvedAgent, orchestrator, opts.stream);
-      } catch (err) {
-        error(err instanceof Error ? err.message : String(err));
-      }
-    });
+      },
+    );
 }
 
 // ── Chat loop ───────────────────────────────────────────────────────────────
@@ -177,9 +172,7 @@ async function startChatLoop(
           console.log(`${currentAgent.name}: ${response}`);
         }
       } catch (chatErr) {
-        error(
-          `Chat error: ${chatErr instanceof Error ? chatErr.message : String(chatErr)}`,
-        );
+        error(`Chat error: ${chatErr instanceof Error ? chatErr.message : String(chatErr)}`);
       }
 
       console.log();
@@ -191,10 +184,7 @@ async function startChatLoop(
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function resolveAgent(
-  team: TeamConfig,
-  name: string,
-): ResolvedAgent | undefined {
+function resolveAgent(team: TeamConfig, name: string): ResolvedAgent | undefined {
   // Check if asking for manager
   if (
     name === "manager" ||

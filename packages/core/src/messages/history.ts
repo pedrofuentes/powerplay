@@ -24,18 +24,14 @@ export class ConversationHistory {
       }
     }
 
-    result.sort(
-      (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
-    );
+    result.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
     return result;
   }
 
   getThread(channel: string): Message[] {
     const history = this.bus.getHistory(channel);
     // getHistory without limit returns in insertion order (chronological)
-    return [...history].sort(
-      (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
-    );
+    return [...history].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
   }
 
   getLatestPerChannel(limit?: number): Map<string, Message> {
@@ -80,9 +76,7 @@ export class ConversationHistory {
       }
     }
 
-    results.sort(
-      (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
-    );
+    results.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
     return results;
   }
 }

@@ -82,10 +82,8 @@ describe("update command (real imports)", () => {
 
     // Default execSync: pnpm detected, npm view returns current version
     vi.mocked(execSync).mockImplementation((cmd: string) => {
-      if (typeof cmd === "string" && cmd.includes("npm view"))
-        return "1.0.0" as never;
-      if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-        return "9.0.0" as never;
+      if (typeof cmd === "string" && cmd.includes("npm view")) return "1.0.0" as never;
+      if (typeof cmd === "string" && cmd.includes("pnpm --version")) return "9.0.0" as never;
       throw new Error("not found");
     });
   });
@@ -97,17 +95,13 @@ describe("update command (real imports)", () => {
       const cmd = createUpdateCommand();
       await cmd.parseAsync([], { from: "user" });
 
-      expect(captured.success.some((m) => m.includes("latest version"))).toBe(
-        true,
-      );
+      expect(captured.success.some((m) => m.includes("latest version"))).toBe(true);
     });
 
     it("installs update when newer version available", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("npm view"))
-          return "2.0.0" as never;
-        if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-          return "9.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("npm view")) return "2.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("pnpm --version")) return "9.0.0" as never;
         throw new Error("not found");
       });
 
@@ -120,10 +114,8 @@ describe("update command (real imports)", () => {
 
     it("shows error when install fails", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("npm view"))
-          return "2.0.0" as never;
-        if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-          return "9.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("npm view")) return "2.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("pnpm --version")) return "9.0.0" as never;
         throw new Error("not found");
       });
 
@@ -132,17 +124,13 @@ describe("update command (real imports)", () => {
       const cmd = createUpdateCommand();
       await cmd.parseAsync([], { from: "user" });
 
-      expect(captured.error.some((m) => m.includes("Update failed"))).toBe(
-        true,
-      );
+      expect(captured.error.some((m) => m.includes("Update failed"))).toBe(true);
     });
 
     it("--check only checks and shows update message", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("npm view"))
-          return "2.0.0" as never;
-        if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-          return "9.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("npm view")) return "2.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("pnpm --version")) return "9.0.0" as never;
         throw new Error("not found");
       });
 
@@ -150,17 +138,13 @@ describe("update command (real imports)", () => {
       await cmd.parseAsync(["--check"], { from: "user" });
 
       expect(spawn).not.toHaveBeenCalled();
-      expect(
-        captured.info.some((m) => m.includes("powerplay update")),
-      ).toBe(true);
+      expect(captured.info.some((m) => m.includes("powerplay update"))).toBe(true);
     });
 
     it("--channel beta uses beta channel", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("npm view"))
-          return "1.0.0" as never;
-        if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-          return "9.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("npm view")) return "1.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("pnpm --version")) return "9.0.0" as never;
         throw new Error("not found");
       });
 
@@ -176,30 +160,22 @@ describe("update command (real imports)", () => {
         from: "user",
       });
 
-      expect(
-        captured.error.some((m) => m.includes('Invalid channel')),
-      ).toBe(true);
+      expect(captured.error.some((m) => m.includes("Invalid channel"))).toBe(true);
     });
 
     it("channel subcommand with no name shows current", async () => {
       const cmd = createUpdateCommand();
       await cmd.parseAsync(["channel"], { from: "user" });
 
-      expect(captured.info.some((m) => m.includes("Current channel"))).toBe(
-        true,
-      );
-      expect(
-        captured.dim.some((m) => m.includes("Available channels")),
-      ).toBe(true);
+      expect(captured.info.some((m) => m.includes("Current channel"))).toBe(true);
+      expect(captured.dim.some((m) => m.includes("Available channels"))).toBe(true);
     });
 
     it("channel subcommand with valid name saves config", async () => {
       const cmd = createUpdateCommand();
       await cmd.parseAsync(["channel", "beta"], { from: "user" });
 
-      expect(saveConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ releaseChannel: "beta" }),
-      );
+      expect(saveConfig).toHaveBeenCalledWith(expect.objectContaining({ releaseChannel: "beta" }));
       expect(captured.success.some((m) => m.includes("beta"))).toBe(true);
     });
 
@@ -209,9 +185,7 @@ describe("update command (real imports)", () => {
         from: "user",
       });
 
-      expect(
-        captured.error.some((m) => m.includes('Invalid channel')),
-      ).toBe(true);
+      expect(captured.error.some((m) => m.includes("Invalid channel"))).toBe(true);
     });
   });
 
@@ -222,10 +196,7 @@ describe("update command (real imports)", () => {
       vi.mocked(execSync).mockReturnValue("2.5.0\n" as never);
       const result = await getLatestVersion("stable");
       expect(result).toBe("2.5.0");
-      expect(execSync).toHaveBeenCalledWith(
-        expect.stringContaining("@latest"),
-        expect.any(Object),
-      );
+      expect(execSync).toHaveBeenCalledWith(expect.stringContaining("@latest"), expect.any(Object));
     });
 
     it("returns null on error", async () => {
@@ -240,8 +211,7 @@ describe("update command (real imports)", () => {
   describe("checkForUpdates", () => {
     it("returns updateAvailable true when newer version exists", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("npm view"))
-          return "3.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("npm view")) return "3.0.0" as never;
         throw new Error("not found");
       });
 
@@ -253,8 +223,7 @@ describe("update command (real imports)", () => {
 
     it("returns updateAvailable false when same version", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("npm view"))
-          return "1.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("npm view")) return "1.0.0" as never;
         throw new Error("not found");
       });
 
@@ -276,8 +245,7 @@ describe("update command (real imports)", () => {
   describe("installUpdate", () => {
     it("spawns with pnpm args when pnpm detected", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-          return "9.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("pnpm --version")) return "9.0.0" as never;
         throw new Error("not found");
       });
 
@@ -336,10 +304,8 @@ describe("update command (real imports)", () => {
 
     it("spawns with yarn args when yarn detected", async () => {
       vi.mocked(execSync).mockImplementation((cmd: string) => {
-        if (typeof cmd === "string" && cmd.includes("pnpm --version"))
-          throw new Error("not found");
-        if (typeof cmd === "string" && cmd.includes("yarn --version"))
-          return "4.0.0" as never;
+        if (typeof cmd === "string" && cmd.includes("pnpm --version")) throw new Error("not found");
+        if (typeof cmd === "string" && cmd.includes("yarn --version")) return "4.0.0" as never;
         throw new Error("not found");
       });
 
@@ -368,9 +334,7 @@ describe("update command (real imports)", () => {
       });
 
       await runPostUpdateTasks();
-      expect(
-        captured.warn.some((m) => m.includes("corrupt config")),
-      ).toBe(true);
+      expect(captured.warn.some((m) => m.includes("corrupt config"))).toBe(true);
     });
   });
 });

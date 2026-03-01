@@ -94,9 +94,7 @@ describe("renderStream", () => {
 
   it("renders error events in red", async () => {
     const { writable, output } = createMockWritable();
-    const events: StreamEvent[] = [
-      { type: "error", error: "Something went wrong" },
-    ];
+    const events: StreamEvent[] = [{ type: "error", error: "Something went wrong" }];
 
     await renderStream(eventsFrom(events), { output: writable });
 
@@ -106,10 +104,7 @@ describe("renderStream", () => {
 
   it("adds newline on message_stop", async () => {
     const { writable, output } = createMockWritable();
-    const events: StreamEvent[] = [
-      { type: "text_delta", text: "Done" },
-      { type: "message_stop" },
-    ];
+    const events: StreamEvent[] = [{ type: "text_delta", text: "Done" }, { type: "message_stop" }];
 
     await renderStream(eventsFrom(events), { output: writable });
 

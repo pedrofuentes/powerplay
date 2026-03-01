@@ -25,6 +25,7 @@ powerplay init
 ```
 
 The wizard walks through:
+
 1. Provider selection (Anthropic, Cloudflare AI Gateway, GitHub Models, GitHub Copilot)
 2. API key / authentication configuration
 3. Model selection from the provider's catalog
@@ -57,6 +58,7 @@ powerplay init copilot
 ```
 
 Starts a device code authentication flow:
+
 1. Displays a verification code
 2. Opens GitHub authorization URL
 3. Polls for authorization completion
@@ -117,16 +119,16 @@ powerplay team create --preset fullstack
 
 Available presets:
 
-| Preset | Agents |
-|--------|--------|
-| `solo` | Manager + Developer |
-| `startup` | Manager + Architect + 2 Developers |
-| `enterprise` | Manager + Architect + 3 Developers + Tester + Reviewer + DevOps |
-| `fullstack` | Manager + PM + Architect + 2 Devs + Frontend + UX + Graphic Designer + Tester |
-| `research-team` | Research Lead + Analyst + Data Scientist |
-| `design-team` | Creative Director + UX Designer + Graphic Designer |
-| `content-team` | Content Strategist + Copywriter |
-| `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager |
+| Preset           | Agents                                                                        |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `solo`           | Manager + Developer                                                           |
+| `startup`        | Manager + Architect + 2 Developers                                            |
+| `enterprise`     | Manager + Architect + 3 Developers + Tester + Reviewer + DevOps               |
+| `fullstack`      | Manager + PM + Architect + 2 Devs + Frontend + UX + Graphic Designer + Tester |
+| `research-team`  | Research Lead + Analyst + Data Scientist                                      |
+| `design-team`    | Creative Director + UX Designer + Graphic Designer                            |
+| `content-team`   | Content Strategist + Copywriter                                               |
+| `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager                       |
 
 ### `team list`
 
@@ -188,6 +190,7 @@ powerplay plan "Design a landing page with signup flow"
 ```
 
 The manager agent:
+
 1. Analyzes the objective
 2. Creates tasks with titles, descriptions, and priorities
 3. Assigns each task to the appropriate specialist agent
@@ -279,6 +282,7 @@ powerplay status -w -i 5       # Live dashboard, 5-second refresh
 ### Status Display
 
 Shows:
+
 - **Team overview:** name, agent count, creation date
 - **Agent table:** name, role, computed status, details
 - **Task table:** ID, title, status, assignee, priority
@@ -286,14 +290,14 @@ Shows:
 
 ### Agent Statuses
 
-| Status | Indicator | Meaning |
-|--------|-----------|---------|
-| `idle` | dim | No active tasks |
-| `active` | green | Ready |
-| `busy` | yellow | Executing a task |
-| `⏳ waiting on you` | magenta | Needs your approval or review |
-| `⏳ waiting on agent` | cyan | Blocked by another agent's task |
-| `⛔ blocked` | red | Task failed |
+| Status                | Indicator | Meaning                         |
+| --------------------- | --------- | ------------------------------- |
+| `idle`                | dim       | No active tasks                 |
+| `active`              | green     | Ready                           |
+| `busy`                | yellow    | Executing a task                |
+| `⏳ waiting on you`   | magenta   | Needs your approval or review   |
+| `⏳ waiting on agent` | cyan      | Blocked by another agent's task |
+| `⛔ blocked`          | red       | Task failed                     |
 
 ---
 
@@ -356,11 +360,11 @@ powerplay update --channel beta # Update to a specific channel
 
 ### Release Channels
 
-| Channel | npm Tag | Stability |
-|---------|---------|-----------|
-| `stable` | `@latest` | Production-ready releases |
-| `beta` | `@beta` | Release candidates |
-| `edge` | `@next` | Nightly development builds |
+| Channel  | npm Tag   | Stability                  |
+| -------- | --------- | -------------------------- |
+| `stable` | `@latest` | Production-ready releases  |
+| `beta`   | `@beta`   | Release candidates         |
+| `edge`   | `@next`   | Nightly development builds |
 
 ### `update channel`
 
@@ -406,6 +410,7 @@ powerplay security status
 ```
 
 Displays:
+
 - Command policy mode and rule counts
 - File system sandbox settings
 - Tool/plugin policy
@@ -685,16 +690,16 @@ Interactively selects a team and optionally overrides the global provider and mo
 
 ## Environment Variables
 
-| Variable | Description |
-|----------|-------------|
+| Variable            | Description                                     |
+| ------------------- | ----------------------------------------------- |
 | `ANTHROPIC_API_KEY` | Anthropic API key (alternative to `config set`) |
-| `GITHUB_TOKEN` | GitHub token for GitHub Models provider |
+| `GITHUB_TOKEN`      | GitHub token for GitHub Models provider         |
 
 ---
 
 ## Exit Codes
 
-| Code | Meaning |
-|------|---------|
-| 0 | Success |
-| 1 | Error (missing config, team not found, execution failure) |
+| Code | Meaning                                                   |
+| ---- | --------------------------------------------------------- |
+| 0    | Success                                                   |
+| 1    | Error (missing config, team not found, execution failure) |

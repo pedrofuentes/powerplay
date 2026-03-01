@@ -35,8 +35,9 @@ const CONFIG_TO_CREDENTIAL: Record<string, CredentialKey> = {
  * Create the credentials command.
  */
 export function createCredentialsCommand(): Command {
-  const credentials = new Command("credentials")
-    .description("Manage API keys and tokens in the system keychain");
+  const credentials = new Command("credentials").description(
+    "Manage API keys and tokens in the system keychain",
+  );
 
   // ── status ────────────────────────────────────────────────────────────────
   credentials
@@ -48,21 +49,10 @@ export function createCredentialsCommand(): Command {
       console.log(chalk.bold("\nCredential Storage\n"));
 
       if (available) {
-        console.log(
-          chalk.green("✓") + " System keychain is available\n"
-        );
+        console.log(chalk.green("✓") + " System keychain is available\n");
       } else {
-        console.log(
-          chalk.red("✗") +
-            " System keychain is " +
-            chalk.red("not available") +
-            "\n"
-        );
-        console.log(
-          chalk.dim(
-            "Credentials will be stored in plain text in config.json.\n"
-          )
-        );
+        console.log(chalk.red("✗") + " System keychain is " + chalk.red("not available") + "\n");
+        console.log(chalk.dim("Credentials will be stored in plain text in config.json.\n"));
       }
 
       const config = loadConfig();
@@ -125,9 +115,7 @@ export function createCredentialsCommand(): Command {
       const available = await isKeychainAvailable();
       if (!available) {
         console.log(chalk.red("System keychain is not available."));
-        console.log(
-          chalk.dim("Falling back to config file storage (less secure).")
-        );
+        console.log(chalk.dim("Falling back to config file storage (less secure)."));
 
         // Fall back to config
         if (!value) {
@@ -136,9 +124,7 @@ export function createCredentialsCommand(): Command {
             output: process.stdout,
           });
           try {
-            value = await rl.question(
-              `Enter ${CREDENTIAL_NAMES[credKey]}: `
-            );
+            value = await rl.question(`Enter ${CREDENTIAL_NAMES[credKey]}: `);
           } finally {
             rl.close();
           }
@@ -153,7 +139,9 @@ export function createCredentialsCommand(): Command {
         const configKey = CREDENTIAL_CONFIG_KEYS[credKey];
         (config as Record<string, unknown>)[configKey] = value;
         saveConfig(config);
-        console.log(chalk.yellow(`⚠ Stored in config file (plaintext): ${CREDENTIAL_NAMES[credKey]}`));
+        console.log(
+          chalk.yellow(`⚠ Stored in config file (plaintext): ${CREDENTIAL_NAMES[credKey]}`),
+        );
         return;
       }
 
@@ -164,9 +152,7 @@ export function createCredentialsCommand(): Command {
           output: process.stdout,
         });
         try {
-          value = await rl.question(
-            `Enter ${CREDENTIAL_NAMES[credKey]}: `
-          );
+          value = await rl.question(`Enter ${CREDENTIAL_NAMES[credKey]}: `);
         } finally {
           rl.close();
         }
@@ -228,9 +214,7 @@ export function createCredentialsCommand(): Command {
         return;
       }
 
-      const configValue = (config as Record<string, unknown>)[configKey] as
-        | string
-        | undefined;
+      const configValue = (config as Record<string, unknown>)[configKey] as string | undefined;
       if (configValue) {
         console.log(chalk.yellow("Source: config file (plaintext)"));
         if (options.show) {
@@ -281,11 +265,7 @@ export function createCredentialsCommand(): Command {
       const available = await isKeychainAvailable();
       if (!available) {
         console.log(chalk.red("System keychain is not available."));
-        console.log(
-          chalk.dim(
-            "Cannot migrate credentials. They will remain in config.json."
-          )
-        );
+        console.log(chalk.dim("Cannot migrate credentials. They will remain in config.json."));
         return;
       }
 
@@ -296,9 +276,7 @@ export function createCredentialsCommand(): Command {
       console.log(chalk.bold("\nMigrating credentials to system keychain\n"));
 
       for (const [configKey, credKey] of Object.entries(CONFIG_TO_CREDENTIAL)) {
-        const value = (config as Record<string, unknown>)[configKey] as
-          | string
-          | undefined;
+        const value = (config as Record<string, unknown>)[configKey] as string | undefined;
 
         if (!value) continue;
 
@@ -338,9 +316,7 @@ export function createCredentialsCommand(): Command {
       if (options.dryRun) {
         console.log(chalk.cyan(`Would migrate ${migrated} credential(s).`));
       } else if (migrated > 0) {
-        console.log(
-          chalk.green(`✓ Migrated ${migrated} credential(s) to keychain.`)
-        );
+        console.log(chalk.green(`✓ Migrated ${migrated} credential(s) to keychain.`));
         if (skipped > 0) {
           console.log(chalk.dim(`  Skipped ${skipped} (already in keychain).`));
         }

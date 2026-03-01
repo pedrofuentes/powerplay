@@ -8,11 +8,7 @@ export const metadata: Metadata = {
   description: "AI agent team management dashboard",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: ReactNode;
-}): React.JSX.Element {
+export default function RootLayout({ children }: { children: ReactNode }): React.JSX.Element {
   return (
     <html lang="en">
       <body className="m-0 font-[system-ui,-apple-system,sans-serif] flex min-h-screen bg-[#f8f9fa]">

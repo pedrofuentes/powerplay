@@ -1,9 +1,4 @@
-import {
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  existsSync,
-} from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { TeamStore } from "@powerplay/core";
@@ -123,9 +118,7 @@ export function loadProjectConfig(dir: string = process.cwd()): ProjectConfig | 
       const issues = result.error.issues
         .map((i) => `  ${i.path.join(".")}: ${i.message}`)
         .join("\n");
-      console.warn(
-        `Warning: .powerplay.json has invalid fields:\n${issues}`,
-      );
+      console.warn(`Warning: .powerplay.json has invalid fields:\n${issues}`);
       return null;
     }
     return result.data;

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getTaskStore } from "@/lib/store";
 import { requireAuth } from "@/lib/auth";
+
+const ApproveTaskSchema = z.object({
+  feedback: z.string().optional(),
+});
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -27,9 +32,25 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
     );
   }
 
+  let feedback: string | undefined;
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const parsed = ApproveTaskSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: parsed.error.issues },
+        { status: 400 },
+      );
+    }
+    feedback = parsed.data.feedback;
+  } catch {
+    // No body or invalid JSON — feedback remains undefined
+  }
+
   const updated = {
     ...task,
     status: "approved" as const,
+    ...(feedback !== undefined && { result: feedback }),
     updatedAt: new Date(),
   };
   store.save(updated);

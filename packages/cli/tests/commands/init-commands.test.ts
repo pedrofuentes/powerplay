@@ -373,9 +373,7 @@ describe("setupModel", () => {
   it("shows warning and uses default catalog when fetchAvailableModels fails", async () => {
     vi.mocked(createProvider).mockReturnValue({
       name: "copilot",
-      models: [
-        { id: "default-model", description: "Default" },
-      ],
+      models: [{ id: "default-model", description: "Default" }],
       fetchAvailableModels: vi.fn(async () => {
         throw new Error("Fetch failed");
       }),

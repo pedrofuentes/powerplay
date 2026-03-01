@@ -14,10 +14,7 @@ const nextConfig: NextConfig = {
           plugin.constructor?.name === "TraceEntryPointsPlugin"
         ) {
           const home = os.homedir().replace(/\\/g, "/");
-          (plugin as { traceIgnores: string[] }).traceIgnores.push(
-            `${home}/**`,
-            `${home}/**/*`,
-          );
+          (plugin as { traceIgnores: string[] }).traceIgnores.push(`${home}/**`, `${home}/**/*`);
         }
       }
     }

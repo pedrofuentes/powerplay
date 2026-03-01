@@ -85,7 +85,10 @@ export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Ele
           ))}
         </div>
       )}
-      <form onSubmit={handleSubmit} className="flex gap-2 py-3 px-4 border-t border-slate-200 bg-slate-50">
+      <form
+        onSubmit={handleSubmit}
+        className="flex gap-2 py-3 px-4 border-t border-slate-200 bg-slate-50"
+      >
         <input
           type="text"
           value={input}
@@ -93,7 +96,10 @@ export function ChatPanel({ agentId, agentName }: ChatPanelProps): React.JSX.Ele
           placeholder={`Message ${agentName}...`}
           className="flex-1 py-2 px-3 border border-slate-300 rounded-lg text-sm outline-none"
         />
-        <button type="submit" className="py-2 px-4 bg-blue-500 text-white border-none rounded-lg text-sm font-semibold cursor-pointer">
+        <button
+          type="submit"
+          className="py-2 px-4 bg-blue-500 text-white border-none rounded-lg text-sm font-semibold cursor-pointer"
+        >
           Send
         </button>
       </form>

@@ -52,9 +52,7 @@ const mockDeviceFlow = {
 vi.mock("@powerplay/core", () => ({
   CopilotProvider: Object.assign(
     vi.fn(() => ({
-      fetchAvailableModels: vi.fn(async () => [
-        { id: "gpt-4o", description: "GPT-4o" },
-      ]),
+      fetchAvailableModels: vi.fn(async () => [{ id: "gpt-4o", description: "GPT-4o" }]),
     })),
     {
       startDeviceFlow: vi.fn(async () => mockDeviceFlow),
@@ -147,10 +145,7 @@ describe("init command (index.ts)", () => {
     } as never);
     vi.mocked(setupTeam).mockResolvedValue("test-team");
     vi.mocked(hasProjectConfig).mockReturnValue(false);
-    mockTeamStore.list.mockReturnValue([
-      { name: "team-a" },
-      { name: "team-b" },
-    ]);
+    mockTeamStore.list.mockReturnValue([{ name: "team-a" }, { name: "team-b" }]);
   });
 
   // ── Main init action ──────────────────────────────────────────────────
@@ -198,9 +193,7 @@ describe("init command (index.ts)", () => {
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
 
-      expect(
-        captured.header.some((m) => m.includes("Setup Complete")),
-      ).toBe(false);
+      expect(captured.header.some((m) => m.includes("Setup Complete"))).toBe(false);
     });
 
     it("shows Setup Complete when setupTeam returns team name", async () => {
@@ -210,12 +203,8 @@ describe("init command (index.ts)", () => {
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
 
-      expect(
-        captured.header.some((m) => m.includes("Setup Complete")),
-      ).toBe(true);
-      expect(
-        captured.success.some((m) => m.includes("my-team")),
-      ).toBe(true);
+      expect(captured.header.some((m) => m.includes("Setup Complete"))).toBe(true);
+      expect(captured.success.some((m) => m.includes("my-team"))).toBe(true);
     });
   });
 
@@ -250,9 +239,7 @@ describe("init command (index.ts)", () => {
       const cmd = createInitCommand();
       await cmd.parseAsync(["model"], { from: "user" });
 
-      expect(
-        captured.warn.some((m) => m.includes("No provider configured")),
-      ).toBe(true);
+      expect(captured.warn.some((m) => m.includes("No provider configured"))).toBe(true);
       expect(setupProvider).toHaveBeenCalled();
       expect(setupModel).toHaveBeenCalled();
     });
@@ -278,9 +265,7 @@ describe("init command (index.ts)", () => {
       await cmd.parseAsync(["team"], { from: "user" });
 
       expect(setupTeam).not.toHaveBeenCalled();
-      expect(captured.dim.some((m) => m.includes("Keeping current"))).toBe(
-        true,
-      );
+      expect(captured.dim.some((m) => m.includes("Keeping current"))).toBe(true);
     });
 
     it("calls setupTeam when user says yes to reconfigure", async () => {
@@ -318,22 +303,16 @@ describe("init command (index.ts)", () => {
           provider: "copilot",
         }),
       );
-      expect(
-        captured.success.some((m) => m.includes("authenticated")),
-      ).toBe(true);
+      expect(captured.success.some((m) => m.includes("authenticated"))).toBe(true);
     });
 
     it("shows error on auth failure", async () => {
-      mockDeviceFlow.pollForToken.mockRejectedValueOnce(
-        new Error("auth timeout"),
-      );
+      mockDeviceFlow.pollForToken.mockRejectedValueOnce(new Error("auth timeout"));
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["copilot"], { from: "user" });
 
-      expect(captured.error.some((m) => m.includes("auth timeout"))).toBe(
-        true,
-      );
+      expect(captured.error.some((m) => m.includes("auth timeout"))).toBe(true);
     });
   });
 
@@ -346,9 +325,7 @@ describe("init command (index.ts)", () => {
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
 
-      expect(
-        captured.warn.some((m) => m.includes("No teams found")),
-      ).toBe(true);
+      expect(captured.warn.some((m) => m.includes("No teams found"))).toBe(true);
     });
 
     it("saves project config when team is selected", async () => {
@@ -358,12 +335,8 @@ describe("init command (index.ts)", () => {
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
 
-      expect(saveProjectConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ team: "team-a" }),
-      );
-      expect(captured.success.some((m) => m.includes(".powerplay.json"))).toBe(
-        true,
-      );
+      expect(saveProjectConfig).toHaveBeenCalledWith(expect.objectContaining({ team: "team-a" }));
+      expect(captured.success.some((m) => m.includes(".powerplay.json"))).toBe(true);
     });
 
     it("keeps existing config when user declines overwrite", async () => {
@@ -374,9 +347,7 @@ describe("init command (index.ts)", () => {
       await cmd.parseAsync(["project"], { from: "user" });
 
       expect(saveProjectConfig).not.toHaveBeenCalled();
-      expect(
-        captured.dim.some((m) => m.includes("Keeping existing")),
-      ).toBe(true);
+      expect(captured.dim.some((m) => m.includes("Keeping existing"))).toBe(true);
     });
 
     it("shows error on invalid team selection", async () => {
@@ -397,9 +368,7 @@ describe("init command (index.ts)", () => {
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
 
-      expect(saveProjectConfig).toHaveBeenCalledWith(
-        expect.objectContaining({ team: "team-b" }),
-      );
+      expect(saveProjectConfig).toHaveBeenCalledWith(expect.objectContaining({ team: "team-b" }));
     });
 
     it("allows provider override in project config", async () => {

@@ -8,9 +8,7 @@ import type {
 /**
  * Create a mock AIProvider with `chat` and `stream` stubs.
  */
-export function makeMockProvider(
-  overrides: Partial<AIProvider> = {},
-): AIProvider {
+export function makeMockProvider(overrides: Partial<AIProvider> = {}): AIProvider {
   const models: ModelInfo[] = [
     {
       id: "claude-sonnet",

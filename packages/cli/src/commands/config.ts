@@ -10,7 +10,7 @@ const VALID_KEYS: Record<string, string> = {
   "anthropic-key": "anthropicKey",
   "default-team": "defaultTeam",
   "active-team-id": "activeTeamId",
-  "provider": "provider",
+  provider: "provider",
   "default-model": "defaultModel",
   "cloudflare-account-id": "cloudflareAccountId",
   "cloudflare-gateway-id": "cloudflareGatewayId",
@@ -44,7 +44,7 @@ function getCachedProvider() {
 
 function getValidModels(): Set<string> {
   if (cachedModelSet) return cachedModelSet;
-  
+
   try {
     const provider = getCachedProvider();
     cachedModelSet = new Set(provider.models.map((m) => m.id));
@@ -62,19 +62,17 @@ function getValidModels(): Set<string> {
 export async function validateModel(modelId: string): Promise<{ valid: boolean; error?: string }> {
   try {
     const provider = getCachedProvider();
-    
+
     // Get the actual API model ID for catalog models (O(1) via Set lookup)
     const validModels = getValidModels();
     const isInCatalog = validModels.has(modelId);
-    const catalogModel = isInCatalog 
-      ? provider.models.find((m) => m.id === modelId) 
-      : undefined;
+    const catalogModel = isInCatalog ? provider.models.find((m) => m.id === modelId) : undefined;
     const apiModelId = catalogModel?.apiId ?? modelId;
-    
+
     if (provider.validateModel) {
       return await provider.validateModel(apiModelId);
     }
-    
+
     // Provider doesn't support validation, allow the model
     return { valid: true };
   } catch (err) {
@@ -98,9 +96,7 @@ export function createConfigCommand(): Command {
       try {
         const configKey = resolveKey(key);
         if (!configKey) {
-          error(
-            `Unknown config key "${key}". Valid keys: ${Object.keys(VALID_KEYS).join(", ")}`,
-          );
+          error(`Unknown config key "${key}". Valid keys: ${Object.keys(VALID_KEYS).join(", ")}`);
           return;
         }
 
@@ -127,25 +123,26 @@ export function createConfigCommand(): Command {
         if (key === "default-model") {
           const validModels = getValidModels();
           const isInCatalog = validModels.has(finalValue);
-          const looksLikeCustomModel = finalValue.includes("-") || finalValue.includes("/") || finalValue.includes(":");
-          
+          const looksLikeCustomModel =
+            finalValue.includes("-") || finalValue.includes("/") || finalValue.includes(":");
+
           if (!isInCatalog && !looksLikeCustomModel) {
             error(
               `Invalid model "${finalValue}". Valid models: ${[...validModels].join(", ")}\n` +
-              `Or use a custom API model ID (e.g., "gpt-4o-2024-08-06").`,
+                `Or use a custom API model ID (e.g., "gpt-4o-2024-08-06").`,
             );
             return;
           }
-          
+
           // Validate the model via API test call
           info(`Validating model "${finalValue}"...`);
           const result = await validateModel(finalValue);
-          
+
           if (!result.valid) {
             error(`Model "${finalValue}" validation failed: ${result.error}`);
             return;
           }
-          
+
           if (!isInCatalog) {
             warn(`Using custom model "${finalValue}" (not in catalog).`);
           }
@@ -183,9 +180,7 @@ export function createConfigCommand(): Command {
       try {
         const configKey = resolveKey(key);
         if (!configKey) {
-          error(
-            `Unknown config key "${key}". Valid keys: ${Object.keys(VALID_KEYS).join(", ")}`,
-          );
+          error(`Unknown config key "${key}". Valid keys: ${Object.keys(VALID_KEYS).join(", ")}`);
           return;
         }
 
@@ -195,8 +190,7 @@ export function createConfigCommand(): Command {
         if (value === undefined) {
           dim(`${key} is not set`);
         } else {
-          const displayValue =
-            SENSITIVE_KEYS.has(key) ? maskKey(String(value)) : String(value);
+          const displayValue = SENSITIVE_KEYS.has(key) ? maskKey(String(value)) : String(value);
           info(`${key} = ${displayValue}`);
         }
       } catch (err) {
@@ -217,10 +211,9 @@ export function createConfigCommand(): Command {
         for (const [displayKey, configKey] of Object.entries(VALID_KEYS)) {
           const value = (config as Record<string, unknown>)[configKey];
           if (value !== undefined) {
-            const displayValue =
-              SENSITIVE_KEYS.has(displayKey)
-                ? maskKey(String(value))
-                : String(value);
+            const displayValue = SENSITIVE_KEYS.has(displayKey)
+              ? maskKey(String(value))
+              : String(value);
             info(`${displayKey} = ${displayValue}`);
           } else {
             dim(`${displayKey} = (not set)`);

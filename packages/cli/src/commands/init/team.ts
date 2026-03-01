@@ -1,16 +1,5 @@
-import {
-  loadConfig,
-  saveConfig,
-  getTeamStore,
-} from "../../utils/config.js";
-import {
-  header,
-  success,
-  error,
-  info,
-  warn,
-  dim,
-} from "../../utils/output.js";
+import { loadConfig, saveConfig, getTeamStore } from "../../utils/config.js";
+import { header, success, error, info, warn, dim } from "../../utils/output.js";
 import {
   TeamBuilder,
   loadTeamPreset,
@@ -45,7 +34,9 @@ const DOMAIN_CHOICES: Array<{
  * Interactive team setup: domain selection, project info, and team creation.
  * Returns the team name if successful, undefined otherwise.
  */
-export async function setupTeam(rl: ReturnType<typeof createInterface>): Promise<string | undefined> {
+export async function setupTeam(
+  rl: ReturnType<typeof createInterface>,
+): Promise<string | undefined> {
   try {
     // Step 1: Ask domain
     info("What kind of team are you building?");
@@ -53,13 +44,11 @@ export async function setupTeam(rl: ReturnType<typeof createInterface>): Promise
       dim(`  ${choice.key}. ${choice.label} — ${choice.description}`);
     }
 
-    const domainInput = (
-      await rl.question("Choose a domain (1-6): ")
-    ).trim().toLowerCase();
+    const domainInput = (await rl.question("Choose a domain (1-6): ")).trim().toLowerCase();
 
-    const domainChoice = DOMAIN_CHOICES.find(
-      (c) => c.key === domainInput || c.label.toLowerCase() === domainInput,
-    ) ?? DOMAIN_CHOICES[0];
+    const domainChoice =
+      DOMAIN_CHOICES.find((c) => c.key === domainInput || c.label.toLowerCase() === domainInput) ??
+      DOMAIN_CHOICES[0];
 
     const selectedCategory = domainChoice.category;
 
@@ -67,22 +56,12 @@ export async function setupTeam(rl: ReturnType<typeof createInterface>): Promise
 
     // Step 2: Ask about project
     info("Tell us about your project.");
-    const projectType = (
-      await rl.question(
-        "What type of project? ",
-      )
-    ).trim();
+    const projectType = (await rl.question("What type of project? ")).trim();
 
-    const techStack = (
-      await rl.question(
-        "Tools or tech stack? ",
-      )
-    ).trim();
+    const techStack = (await rl.question("Tools or tech stack? ")).trim();
 
     const teamSize = (
-      await rl.question(
-        "Team size preference? (small=2-3, medium=4-5, large=6+): ",
-      )
+      await rl.question("Team size preference? (small=2-3, medium=4-5, large=6+): ")
     ).trim();
 
     console.log();
@@ -116,9 +95,7 @@ export async function setupTeam(rl: ReturnType<typeof createInterface>): Promise
 
         console.log();
         const presetInput = (
-          await rl.question(
-            `Choose a preset (1-${presets.length + 1}, default=${defaultIdx}): `,
-          )
+          await rl.question(`Choose a preset (1-${presets.length + 1}, default=${defaultIdx}): `)
         ).trim();
 
         const presetIdx = presetInput ? parseInt(presetInput, 10) - 1 : defaultIdx - 1;
@@ -131,9 +108,7 @@ export async function setupTeam(rl: ReturnType<typeof createInterface>): Promise
     }
 
     // Step 4: Create and save team
-    const teamName = (
-      await rl.question("Team name: ")
-    ).trim() || "my-team";
+    const teamName = (await rl.question("Team name: ")).trim() || "my-team";
 
     console.log();
 
@@ -171,9 +146,7 @@ function recommendPreset(
   }
 
   if (size.includes("large")) {
-    const enterprise = presets.find((p) =>
-      p.name.toLowerCase().includes("enterprise"),
-    );
+    const enterprise = presets.find((p) => p.name.toLowerCase().includes("enterprise"));
     if (enterprise) return presetId(enterprise);
   }
 
@@ -265,9 +238,7 @@ async function createCategoryTeam(
   }
 
   const selection = (
-    await rl.question(
-      "Enter role numbers (comma-separated, first becomes manager): ",
-    )
+    await rl.question("Enter role numbers (comma-separated, first becomes manager): ")
   ).trim();
 
   const indices = selection
@@ -324,17 +295,13 @@ async function createCustomTeam(
   }
 
   if (roles.length === 0) {
-    warn(
-      "No role templates found. Creating a minimal team with default roles.",
-    );
+    warn("No role templates found. Creating a minimal team with default roles.");
 
     const config = loadConfig();
     config.defaultTeam = teamName;
     saveConfig(config);
 
-    warn(
-      "Add role templates to templates/roles/ and recreate: powerplay team create",
-    );
+    warn("Add role templates to templates/roles/ and recreate: powerplay team create");
     return;
   }
 
@@ -359,9 +326,7 @@ async function createCustomTeam(
   }
 
   const selection = (
-    await rl.question(
-      "Enter role numbers (comma-separated, first becomes manager): ",
-    )
+    await rl.question("Enter role numbers (comma-separated, first becomes manager): ")
   ).trim();
 
   const flatRoles = Array.from(categories.values()).flat();

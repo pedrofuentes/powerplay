@@ -118,15 +118,15 @@ Tasks follow a strict state machine. The `TaskBoard` enforces valid transitions:
 
 Agents have a computed status derived from their task assignments:
 
-| Status | Meaning | Action |
-|--------|---------|--------|
-| `idle` | No active tasks | Available for work |
-| `active` | Ready and available | — |
-| `busy` | Executing a task right now | Wait for completion |
-| `waiting-on-user` | Needs user approval or review | User should `approve` or review |
-| `waiting-on-agent` | Blocked by another agent's task | Check dependency chain |
-| `blocked` | Task failed, needs intervention | Investigate the error |
-| `offline` | Agent unavailable | — |
+| Status             | Meaning                         | Action                          |
+| ------------------ | ------------------------------- | ------------------------------- |
+| `idle`             | No active tasks                 | Available for work              |
+| `active`           | Ready and available             | —                               |
+| `busy`             | Executing a task right now      | Wait for completion             |
+| `waiting-on-user`  | Needs user approval or review   | User should `approve` or review |
+| `waiting-on-agent` | Blocked by another agent's task | Check dependency chain          |
+| `blocked`          | Task failed, needs intervention | Investigate the error           |
+| `offline`          | Agent unavailable               | —                               |
 
 ### Orchestrator
 
@@ -140,17 +140,17 @@ The `Orchestrator` is the central coordination class. It ties together:
 
 Key methods:
 
-| Method | Description |
-|--------|-------------|
-| `plan(objective)` | Manager decomposes objective into tasks |
-| `approvePlan()` | Approve all pending/planned tasks |
-| `rejectPlan(reason)` | Reject all pending/planned tasks |
-| `approveTask(id)` | Approve a single task |
-| `rejectTask(id, reason)` | Reject a single task |
-| `execute()` | Run all approved tasks, respecting dependencies |
-| `runTask(id)` | Run a single task |
-| `getAgentStatuses()` | Compute agent statuses from task state |
-| `subscribe(listener)` | Listen for orchestrator events |
+| Method                   | Description                                     |
+| ------------------------ | ----------------------------------------------- |
+| `plan(objective)`        | Manager decomposes objective into tasks         |
+| `approvePlan()`          | Approve all pending/planned tasks               |
+| `rejectPlan(reason)`     | Reject all pending/planned tasks                |
+| `approveTask(id)`        | Approve a single task                           |
+| `rejectTask(id, reason)` | Reject a single task                            |
+| `execute()`              | Run all approved tasks, respecting dependencies |
+| `runTask(id)`            | Run a single task                               |
+| `getAgentStatuses()`     | Compute agent statuses from task state          |
+| `subscribe(listener)`    | Listen for orchestrator events                  |
 
 ### AI Provider System
 
@@ -169,12 +169,12 @@ interface AIProvider {
 
 The provider factory (`createProvider()`) routes based on `ProviderConfig.type`:
 
-| Type | Provider | Description |
-|------|----------|-------------|
-| `anthropic` | `AnthropicProvider` | Anthropic Messages API (native) |
-| `cloudflare-gateway` | `CloudflareGatewayProvider` | Routes through Cloudflare AI Gateway to any upstream |
-| `github-models` | `GitHubModelsProvider` | GitHub Models marketplace |
-| `copilot` | `CopilotProvider` | GitHub Copilot subscription (device code OAuth, premium models) |
+| Type                 | Provider                    | Description                                                     |
+| -------------------- | --------------------------- | --------------------------------------------------------------- |
+| `anthropic`          | `AnthropicProvider`         | Anthropic Messages API (native)                                 |
+| `cloudflare-gateway` | `CloudflareGatewayProvider` | Routes through Cloudflare AI Gateway to any upstream            |
+| `github-models`      | `GitHubModelsProvider`      | GitHub Models marketplace                                       |
+| `copilot`            | `CopilotProvider`           | GitHub Copilot subscription (device code OAuth, premium models) |
 
 Cloudflare Gateway supports 7 upstream providers: Anthropic, OpenAI, Groq, Mistral, DeepSeek, xAI (Grok), Google AI Studio.
 
@@ -182,13 +182,13 @@ Cloudflare Gateway supports 7 upstream providers: Anthropic, OpenAI, Groq, Mistr
 
 The engine layer implements several caching strategies to minimize overhead:
 
-| Cache | Location | Strategy |
-|-------|----------|----------|
-| **Model Maps** | `model-cache.ts` | WeakMap keyed by provider instance. O(1) lookups for model aliases. |
-| **Regex Patterns** | `executor.ts` | Known alias patterns compiled once at module load. |
-| **Role Templates** | `loader.ts` | In-memory Map caches parsed YAML templates after first load. |
-| **Team Presets** | `loader.ts` | Same caching strategy as role templates. |
-| **Provider Instance** | `config.ts` (CLI) | Reused within CLI command lifecycle. |
+| Cache                 | Location          | Strategy                                                            |
+| --------------------- | ----------------- | ------------------------------------------------------------------- |
+| **Model Maps**        | `model-cache.ts`  | WeakMap keyed by provider instance. O(1) lookups for model aliases. |
+| **Regex Patterns**    | `executor.ts`     | Known alias patterns compiled once at module load.                  |
+| **Role Templates**    | `loader.ts`       | In-memory Map caches parsed YAML templates after first load.        |
+| **Team Presets**      | `loader.ts`       | Same caching strategy as role templates.                            |
+| **Provider Instance** | `config.ts` (CLI) | Reused within CLI command lifecycle.                                |
 
 The WeakMap-based caches allow provider instances to be garbage collected when no longer referenced, preventing memory leaks in long-running processes.
 
@@ -198,27 +198,27 @@ The WeakMap-based caches allow provider instances to be garbage collected when n
 
 Each command is a separate file in `packages/cli/src/commands/`:
 
-| File | Command | Description |
-|------|---------|-------------|
-| `init.ts` | `powerplay init` | Interactive onboarding wizard |
-| `config.ts` | `powerplay config` | Configuration management |
-| `team.ts` | `powerplay team` | Team CRUD operations |
-| `plan.ts` | `powerplay plan` | Task decomposition |
-| `approve.ts` | `powerplay approve/reject` | Approval workflow |
-| `run.ts` | `powerplay run` | Task execution |
-| `status.ts` | `powerplay status` | Dashboard (static + live watch mode) |
-| `chat.ts` | `powerplay chat` | Agent chat interface |
-| `models.ts` | `powerplay models` | List available AI models |
-| `jobs.ts` | `powerplay jobs` | Background job management |
+| File         | Command                    | Description                          |
+| ------------ | -------------------------- | ------------------------------------ |
+| `init.ts`    | `powerplay init`           | Interactive onboarding wizard        |
+| `config.ts`  | `powerplay config`         | Configuration management             |
+| `team.ts`    | `powerplay team`           | Team CRUD operations                 |
+| `plan.ts`    | `powerplay plan`           | Task decomposition                   |
+| `approve.ts` | `powerplay approve/reject` | Approval workflow                    |
+| `run.ts`     | `powerplay run`            | Task execution                       |
+| `status.ts`  | `powerplay status`         | Dashboard (static + live watch mode) |
+| `chat.ts`    | `powerplay chat`           | Agent chat interface                 |
+| `models.ts`  | `powerplay models`         | List available AI models             |
+| `jobs.ts`    | `powerplay jobs`           | Background job management            |
 
 ### Utilities
 
-| File | Purpose |
-|------|---------|
-| `utils/config.ts` | Config loading, team store access, provider resolution |
-| `utils/output.ts` | Formatted terminal output (colors, tables, progress bars) |
-| `utils/stream-renderer.ts` | Real-time streaming output for AI responses |
-| `utils/jobs.ts` | Background worker delegation |
+| File                       | Purpose                                                   |
+| -------------------------- | --------------------------------------------------------- |
+| `utils/config.ts`          | Config loading, team store access, provider resolution    |
+| `utils/output.ts`          | Formatted terminal output (colors, tables, progress bars) |
+| `utils/stream-renderer.ts` | Real-time streaming output for AI responses               |
+| `utils/jobs.ts`            | Background worker delegation                              |
 
 ## Web Package (`@powerplay/web`)
 
@@ -226,23 +226,23 @@ Next.js 15 App Router application.
 
 ### Routes
 
-| Route | Description |
-|-------|-------------|
-| `/` | Dashboard — team overview, agent grid, task stats |
-| `/team` | Team composition view |
-| `/agents` | Agent list with detail panels |
-| `/agents/[id]` | Individual agent detail + chat |
-| `/tasks` | Kanban board (task lifecycle columns) |
-| `/approvals` | Review and approve/reject planned tasks |
+| Route          | Description                                       |
+| -------------- | ------------------------------------------------- |
+| `/`            | Dashboard — team overview, agent grid, task stats |
+| `/team`        | Team composition view                             |
+| `/agents`      | Agent list with detail panels                     |
+| `/agents/[id]` | Individual agent detail + chat                    |
+| `/tasks`       | Kanban board (task lifecycle columns)             |
+| `/approvals`   | Review and approve/reject planned tasks           |
 
 ### API Routes
 
-| Route | Method | Description |
-|-------|--------|-------------|
-| `/api/teams` | GET | List teams |
-| `/api/tasks` | GET | List tasks |
-| `/api/tasks/[id]/approve` | POST | Approve a task |
-| `/api/tasks/[id]/reject` | POST | Reject a task |
+| Route                     | Method | Description    |
+| ------------------------- | ------ | -------------- |
+| `/api/teams`              | GET    | List teams     |
+| `/api/tasks`              | GET    | List tasks     |
+| `/api/tasks/[id]/approve` | POST   | Approve a task |
+| `/api/tasks/[id]/reject`  | POST   | Reject a task  |
 
 ## Data Storage
 
@@ -264,6 +264,7 @@ All persistent data is stored as JSON files:
 ### Role Templates (`templates/roles/`)
 
 YAML files defining agent roles. Each role has:
+
 - `title`, `domain`, `category`
 - `capabilities` — what the agent can do
 - `systemPrompt` — the system message sent to the AI
@@ -271,6 +272,7 @@ YAML files defining agent roles. Each role has:
 ### Team Presets (`templates/teams/`)
 
 YAML files defining team compositions. Each preset lists:
+
 - `name`, `description`, `category`
 - `roles` — list of role template names to include
 - `manager` — which role serves as manager

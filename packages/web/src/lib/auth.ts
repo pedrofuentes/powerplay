@@ -24,10 +24,7 @@ export function requireAuth(request: NextRequest): NextResponse | null {
 
   const provided = authHeader.slice(7); // Remove "Bearer " prefix
   if (provided !== token) {
-    return NextResponse.json(
-      { error: "Invalid authentication token" },
-      { status: 403 },
-    );
+    return NextResponse.json({ error: "Invalid authentication token" }, { status: 403 });
   }
 
   return null; // Auth passed

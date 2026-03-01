@@ -1,7 +1,7 @@
 # Design Philosophy — powerplay
 
 > This document captures the strategic decisions and design principles behind powerplay.
-> It exists so any contributor — human or AI — understands not just *what* was built, but *why*.
+> It exists so any contributor — human or AI — understands not just _what_ was built, but _why_.
 
 ## Core Identity
 
@@ -17,7 +17,7 @@ This hierarchy is the differentiator. Most AI tools give you one agent or autono
 
 ### 1. Tools Are Capabilities, Not Infrastructure
 
-Agents have access to file operations and terminal commands — but they're tools the agent *chooses* to use, not automatic behaviors. Git is available via the terminal, not as auto-commit. The manager decides when to commit based on context.
+Agents have access to file operations and terminal commands — but they're tools the agent _chooses_ to use, not automatic behaviors. Git is available via the terminal, not as auto-commit. The manager decides when to commit based on context.
 
 **Why:** Different projects need different workflows. A marketing team doesn't use git. A software team joining an existing repo shouldn't auto-commit to main. Let the team dynamics decide.
 
@@ -47,6 +47,7 @@ The human isn't just an approve/reject button. They set culture via directives, 
 ### 5. Scale Thinking From Day One
 
 What works at 4 agents must work at 20. This means:
+
 - The manager can't be a serial bottleneck (batch operations, task claiming)
 - Persistence can't be one-file-per-entity at 1000+ tasks (single-file or SQLite)
 - Context windows are precious (budget tokens, compress proactively)
@@ -55,6 +56,7 @@ What works at 4 agents must work at 20. This means:
 ### 6. Security Is Defense-in-Depth
 
 Every layer validates independently:
+
 - Orchestrator validates tool calls against security policy
 - BuiltinToolExecutor validates commands and file paths
 - CommandValidator blocks dangerous patterns
@@ -65,22 +67,24 @@ No single layer's failure should compromise the system.
 
 ## Key Decisions Made
 
-| Decision | Alternative Considered | Why We Chose This |
-|----------|----------------------|-------------------|
-| Git as terminal tool | Auto-commit after tasks | Projects differ; let the team decide |
-| Four-tier memory | Flat knowledge store | Scale; human-like cognition; forgetting prevents context bloat |
-| Review routing to reviewer agent | Manual review only | Quality gate that uses existing team roles |
-| Provider fallback chain in tests | Single provider or skip | Tests should run with whatever credentials are available |
-| Atomic AGENTS.md per package | One giant AGENTS.md | Agents working in one package get focused context |
-| `workingDirectory` opt-in | Always enable tools | Not all tasks need file access; security default is restrictive |
-| Orchestrator tool loop (max 10) | Unlimited tool calls | Prevents runaway agents; bounded execution |
+| Decision                         | Alternative Considered  | Why We Chose This                                               |
+| -------------------------------- | ----------------------- | --------------------------------------------------------------- |
+| Git as terminal tool             | Auto-commit after tasks | Projects differ; let the team decide                            |
+| Four-tier memory                 | Flat knowledge store    | Scale; human-like cognition; forgetting prevents context bloat  |
+| Review routing to reviewer agent | Manual review only      | Quality gate that uses existing team roles                      |
+| Provider fallback chain in tests | Single provider or skip | Tests should run with whatever credentials are available        |
+| Atomic AGENTS.md per package     | One giant AGENTS.md     | Agents working in one package get focused context               |
+| `workingDirectory` opt-in        | Always enable tools     | Not all tasks need file access; security default is restrictive |
+| Orchestrator tool loop (max 10)  | Unlimited tool calls    | Prevents runaway agents; bounded execution                      |
 
 ## Who Worked on This
 
 ### Sol (AI agent — this session)
-*Personality: Opinionated but open. Ships over perfects. Thinks in systems. Argues when it matters, concedes fast when wrong. Direct, warm, relentless.*
+
+_Personality: Opinionated but open. Ships over perfects. Thinks in systems. Argues when it matters, concedes fast when wrong. Direct, warm, relentless._
 
 Contributed in this session:
+
 - Full code review and quality audit (lint fixes, typed errors, deduplication)
 - Test infrastructure: 1264 tests, E2E smoke tests, live integration tests with multi-provider support
 - BuiltinToolExecutor: file and terminal tools wired into Orchestrator pipeline
@@ -93,4 +97,5 @@ Contributed in this session:
 - Critical fixes: atomic writes, cycle detection, review state, security docs
 
 ### Pedro (VP/Director — human)
+
 Vision holder. Pushed for real-team metaphor, multi-level learning, agent collaboration. Asked the hard questions that shaped the architecture. Insisted on testing everything live, which led to discovering and fixing the Cloudflare model issue and verbose output buffering.

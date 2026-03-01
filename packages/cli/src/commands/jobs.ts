@@ -1,23 +1,13 @@
 import { Command } from "commander";
 import { readFileSync, existsSync } from "node:fs";
-import {
-  header,
-  error,
-  info,
-  warn,
-  dim,
-  success,
-  table,
-} from "../utils/output.js";
+import { header, error, info, warn, dim, success, table } from "../utils/output.js";
 import { JobStore } from "../utils/jobs.js";
 import chalk from "chalk";
 
 // ── Jobs command ────────────────────────────────────────────────────────────
 
 export function createJobsCommand(): Command {
-  const jobs = new Command("jobs").description(
-    "Manage background jobs",
-  );
+  const jobs = new Command("jobs").description("Manage background jobs");
 
   // Default action: list
   jobs.action(() => {
@@ -66,18 +56,10 @@ function listJobs(): void {
   const rows = jobs.map((job) => {
     const started = new Date(job.startedAt);
     const elapsed = job.completedAt
-      ? formatDuration(
-          new Date(job.completedAt).getTime() - started.getTime(),
-        )
+      ? formatDuration(new Date(job.completedAt).getTime() - started.getTime())
       : formatDuration(Date.now() - started.getTime());
 
-    return [
-      job.id,
-      job.command,
-      formatStatus(job.status),
-      formatTime(started),
-      elapsed,
-    ];
+    return [job.id, job.command, formatStatus(job.status), formatTime(started), elapsed];
   });
 
   table(headers, rows);

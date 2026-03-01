@@ -300,14 +300,14 @@ interface OrchestratorOptions {
   tokenTracker?: TokenTracker;
 
   // Cost safeguard limits (0 = unlimited, logs a warning at startup)
-  maxManagerIterations?: number;   // Default: 20
-  maxTasksPerPlan?: number;        // Default: 25
-  maxTokensPerTask?: number;       // Default: 100000
-  maxConcurrentTasks?: number;     // Default: 5
+  maxManagerIterations?: number; // Default: 20
+  maxTasksPerPlan?: number; // Default: 25
+  maxTokensPerTask?: number; // Default: 100000
+  maxConcurrentTasks?: number; // Default: 5
   maxMessagesPerAgentPerTask?: number; // Default: 10
   maxSessionResumeTokens?: number; // Default: 50000
   circuitBreakerThreshold?: number; // Default: 5 (0 = disabled)
-  maxDiskUsageMB?: number;         // Default: 500
+  maxDiskUsageMB?: number; // Default: 500
 }
 ```
 
@@ -325,7 +325,14 @@ type OrchestratorEvent =
   | { type: "task_started"; taskId: string }
   | { type: "task_completed"; taskId: string; result: AgentRunResult }
   | { type: "task_failed"; taskId: string; error: string }
-  | { type: "task_retry"; taskId: string; attempt: number; maxRetries: number; delayMs: number; error: string }
+  | {
+      type: "task_retry";
+      taskId: string;
+      attempt: number;
+      maxRetries: number;
+      delayMs: number;
+      error: string;
+    }
   | { type: "execution_complete"; summary: string }
   | { type: "message"; from: string; to: string; content: string }
   | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string };
@@ -442,8 +449,8 @@ class BuiltinToolExecutor {
 interface BuiltinToolExecutorOptions {
   workingDirectory: string;
   securityManager?: SecurityManager;
-  maxOutputSize?: number;       // Default: 100KB
-  maxDiskUsageMB?: number;      // Default: 500 (0 = unlimited)
+  maxOutputSize?: number; // Default: 100KB
+  maxDiskUsageMB?: number; // Default: 500 (0 = unlimited)
 }
 
 interface ToolResult {
@@ -461,13 +468,13 @@ interface Artifact {
 
 **Available tools:**
 
-| Tool | Description |
-|------|-------------|
-| `read_file` | Read a file's contents (truncated to `maxOutputSize`) |
-| `write_file` | Create or overwrite a file (enforces disk budget) |
-| `delete_file` | Delete a file |
-| `list_directory` | List files and directories at a path |
-| `run_command` | Execute a shell command with timeout (default 10s) |
+| Tool             | Description                                           |
+| ---------------- | ----------------------------------------------------- |
+| `read_file`      | Read a file's contents (truncated to `maxOutputSize`) |
+| `write_file`     | Create or overwrite a file (enforces disk budget)     |
+| `delete_file`    | Delete a file                                         |
+| `list_directory` | List files and directories at a path                  |
+| `run_command`    | Execute a shell command with timeout (default 10s)    |
 
 All paths are resolved relative to `workingDirectory` and must not escape it (symlink-aware).
 
@@ -481,8 +488,16 @@ class SecurityManager {
 
   // Core checks
   checkCommand(agentId: string, command: string): Promise<{ allowed: boolean; reason: string }>;
-  checkFileOp(agentId: string, path: string, operation: FileOperation): Promise<{ allowed: boolean; reason: string }>;
-  checkToolCall(agentId: string, toolName: string, input: Record<string, unknown>): Promise<{ allowed: boolean; reason: string }>;
+  checkFileOp(
+    agentId: string,
+    path: string,
+    operation: FileOperation,
+  ): Promise<{ allowed: boolean; reason: string }>;
+  checkToolCall(
+    agentId: string,
+    toolName: string,
+    input: Record<string, unknown>,
+  ): Promise<{ allowed: boolean; reason: string }>;
 
   // Synchronous variants (no user prompting)
   checkCommandSync(agentId: string, command: string): ValidationResult;
@@ -577,11 +592,16 @@ Shared helpers for converting raw API errors into typed Powerplay errors. Used i
 ```typescript
 // Convert any provider API error into a typed error (ProviderError, ProviderAuthError,
 // ProviderRateLimitError, or ModelTokenLimitError) based on status code and message.
-function handleProviderApiError(err: unknown, model: string, providerName: string, options?: {
-  suggestions?: string[];
-  onAuth?: () => void;
-  authMessage?: string;
-}): never;
+function handleProviderApiError(
+  err: unknown,
+  model: string,
+  providerName: string,
+  options?: {
+    suggestions?: string[];
+    onAuth?: () => void;
+    authMessage?: string;
+  },
+): never;
 
 // Helpers
 function extractErrorMessage(err: unknown): string;

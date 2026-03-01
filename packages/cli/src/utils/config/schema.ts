@@ -18,7 +18,9 @@ export const CliConfigSchema = z
     anthropicKey: z.string().optional(),
     defaultTeam: z.string().optional(),
     activeTeamId: z.string().optional(),
-    provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot", "openai", "ollama"]).optional(),
+    provider: z
+      .enum(["anthropic", "cloudflare-gateway", "github-models", "copilot", "openai", "ollama"])
+      .optional(),
     defaultModel: z.string().optional(),
     openaiApiKey: z.string().optional(),
     ollamaBaseUrl: z.string().optional(),
@@ -38,9 +40,7 @@ export const CliConfigSchema = z
     /** Custom sandbox path (defaults to ./sandbox relative to cwd) */
     sandboxPath: z.string().optional(),
     /** Directories permanently trusted for agent file operations (legacy: string[]) */
-    trustedDirectories: z.array(
-      z.union([z.string(), TrustedDirectoryEntrySchema])
-    ).optional(),
+    trustedDirectories: z.array(z.union([z.string(), TrustedDirectoryEntrySchema])).optional(),
     /** Files explicitly unprotected (override default protected patterns) */
     unprotectedFiles: z.array(z.string()).optional(),
     /** Protect git-tracked files more strictly */
@@ -54,13 +54,17 @@ export type CliConfig = z.infer<typeof CliConfigSchema> & {
 
 // ── Project Config (.powerplay.json) ────────────────────────────────────────
 
-export const ProjectConfigSchema = z.object({
-  team: z.string(),
-  provider: z.enum(["anthropic", "cloudflare-gateway", "github-models", "copilot", "openai", "ollama"]).optional(),
-  defaultModel: z.string().optional(),
-  sandboxPath: z.string().optional(),
-  devMode: z.boolean().optional(),
-}).strict();
+export const ProjectConfigSchema = z
+  .object({
+    team: z.string(),
+    provider: z
+      .enum(["anthropic", "cloudflare-gateway", "github-models", "copilot", "openai", "ollama"])
+      .optional(),
+    defaultModel: z.string().optional(),
+    sandboxPath: z.string().optional(),
+    devMode: z.boolean().optional(),
+  })
+  .strict();
 
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 
