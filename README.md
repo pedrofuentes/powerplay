@@ -40,12 +40,12 @@ pnpm build
 
 You act as VP/director — the manager agent runs the team for you. Here's the chain of command:
 
-| Role | Who | Responsibility |
-|------|-----|----------------|
-| **VP/Director** | You | Review plans, approve/reject tasks, chat with any agent |
-| **Manager agent** | AI | Coordinates the team, decomposes objectives into tasks, assigns work |
-| **Specialist agents** | AI (architect, developer, tester, etc.) | Execute assigned tasks |
-| **Orchestrator** | Core engine | Handles multi-agent coordination and the message bus for inter-agent communication |
+| Role                  | Who                                     | Responsibility                                                                     |
+| --------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- |
+| **VP/Director**       | You                                     | Review plans, approve/reject tasks, chat with any agent                            |
+| **Manager agent**     | AI                                      | Coordinates the team, decomposes objectives into tasks, assigns work               |
+| **Specialist agents** | AI (architect, developer, tester, etc.) | Execute assigned tasks                                                             |
+| **Orchestrator**      | Core engine                             | Handles multi-agent coordination and the message bus for inter-agent communication |
 
 Tasks flow through a lifecycle managed by the orchestrator:
 
@@ -168,44 +168,44 @@ powerplay status                    # 5. Monitor progress
 
 ## CLI Command Reference
 
-| Command | Description |
-|---------|-------------|
-| `powerplay init` | AI-assisted team onboarding wizard |
-| `powerplay init model` | Configure or change the default AI model |
-| `powerplay init team` | Create or reconfigure your AI agent team |
-| `powerplay init copilot` | Authenticate with GitHub Copilot (premium models) |
-| `powerplay init project` | Initialize per-project configuration (`.powerplay.json`) |
-| `powerplay config set <key> <value>` | Set configuration value |
-| `powerplay config get <key>` | Get configuration value |
-| `powerplay config list` | List all configuration |
-| `powerplay config path` | Show config file path |
-| `powerplay team create` | Create a new team |
-| `powerplay team list` | List saved teams |
-| `powerplay team show <name>` | Show team details |
-| `powerplay team use <name>` | Set active team |
-| `powerplay team delete <name>` | Delete a team |
-| `powerplay team export <name> [file]` | Export team configuration to JSON file |
-| `powerplay team import <file>` | Import team configuration from JSON file |
-| `powerplay plan "<objective>"` | Decompose objective into tasks |
-| `powerplay approve [taskId]` | Approve planned tasks |
-| `powerplay reject [taskId] -r <reason>` | Reject with feedback |
-| `powerplay run [taskId]` | Execute approved tasks |
-| `powerplay status` | Show team and task dashboard |
-| `powerplay chat [agent]` | Interactive chat with an agent |
-| `powerplay models` | List available AI models for the current provider |
-| `powerplay jobs` | Manage background jobs |
-| `powerplay security status` | Show security configuration |
-| `powerplay security trust [dir]` | Permanently trust a directory |
-| `powerplay security untrust <dir>` | Remove trust from a directory |
-| `powerplay security list-trusted` | List all trusted directories |
-| `powerplay security protected-files` | List protected file patterns |
-| `powerplay security git-protect` | Toggle git-tracked file protection |
-| `powerplay credentials status` | Show credential storage status |
-| `powerplay credentials set <key>` | Store credential in system keychain |
-| `powerplay credentials migrate` | Migrate plaintext credentials to keychain |
-| `powerplay update` | Check for and install updates |
-| `powerplay update --check` | Check for updates without installing |
-| `powerplay update channel <name>` | Set update channel (stable, beta, edge) |
+| Command                                 | Description                                              |
+| --------------------------------------- | -------------------------------------------------------- |
+| `powerplay init`                        | AI-assisted team onboarding wizard                       |
+| `powerplay init model`                  | Configure or change the default AI model                 |
+| `powerplay init team`                   | Create or reconfigure your AI agent team                 |
+| `powerplay init copilot`                | Authenticate with GitHub Copilot (premium models)        |
+| `powerplay init project`                | Initialize per-project configuration (`.powerplay.json`) |
+| `powerplay config set <key> <value>`    | Set configuration value                                  |
+| `powerplay config get <key>`            | Get configuration value                                  |
+| `powerplay config list`                 | List all configuration                                   |
+| `powerplay config path`                 | Show config file path                                    |
+| `powerplay team create`                 | Create a new team                                        |
+| `powerplay team list`                   | List saved teams                                         |
+| `powerplay team show <name>`            | Show team details                                        |
+| `powerplay team use <name>`             | Set active team                                          |
+| `powerplay team delete <name>`          | Delete a team                                            |
+| `powerplay team export <name> [file]`   | Export team configuration to JSON file                   |
+| `powerplay team import <file>`          | Import team configuration from JSON file                 |
+| `powerplay plan "<objective>"`          | Decompose objective into tasks                           |
+| `powerplay approve [taskId]`            | Approve planned tasks                                    |
+| `powerplay reject [taskId] -r <reason>` | Reject with feedback                                     |
+| `powerplay run [taskId]`                | Execute approved tasks                                   |
+| `powerplay status`                      | Show team and task dashboard                             |
+| `powerplay chat [agent]`                | Interactive chat with an agent                           |
+| `powerplay models`                      | List available AI models for the current provider        |
+| `powerplay jobs`                        | Manage background jobs                                   |
+| `powerplay security status`             | Show security configuration                              |
+| `powerplay security trust [dir]`        | Permanently trust a directory                            |
+| `powerplay security untrust <dir>`      | Remove trust from a directory                            |
+| `powerplay security list-trusted`       | List all trusted directories                             |
+| `powerplay security protected-files`    | List protected file patterns                             |
+| `powerplay security git-protect`        | Toggle git-tracked file protection                       |
+| `powerplay credentials status`          | Show credential storage status                           |
+| `powerplay credentials set <key>`       | Store credential in system keychain                      |
+| `powerplay credentials migrate`         | Migrate plaintext credentials to keychain                |
+| `powerplay update`                      | Check for and install updates                            |
+| `powerplay update --check`              | Check for updates without installing                     |
+| `powerplay update channel <name>`       | Set update channel (stable, beta, edge)                  |
 
 ## Directory Trust
 
@@ -226,16 +226,19 @@ Trust this directory? [y]es / [a]lways / [n]o:
 Agents can read and write files in the working directory. The trust mechanism ensures you're aware which directories agents can modify.
 
 **Trust modes:**
+
 - **Full** (default): Read, write, and delete access
 - **Read-only**: Agents can read but not modify files
 
 **Automatic trust:**
 Some directories are automatically trusted:
+
 - System temp directories (`$TEMP`, `/tmp`)
 - Directories with `.powerplay.json` config file
 - Sandbox directories (when dev mode is enabled)
 
 **Manage trusted directories:**
+
 ```bash
 # Trust current directory (full access)
 powerplay security trust
@@ -266,6 +269,7 @@ powerplay security status
 Certain sensitive files (`.env`, `*.pem`, SSH keys) are protected even within trusted directories. See `powerplay security protected-files` for the full list.
 
 **Skip the prompt:**
+
 ```bash
 # Trust for this session only
 powerplay run --trust
@@ -292,40 +296,40 @@ The web dashboard provides:
 
 Built-in role templates in `templates/roles/`, organized by category:
 
-| Category | Role | Domain |
-|----------|------|--------|
-| General | Manager | Management |
-| Engineering | Architect | Architecture |
-| Engineering | Developer | Implementation |
-| Engineering | Frontend | Frontend Development |
-| Engineering | Systems Engineer | Systems Engineering |
-| Engineering | Tester | Testing |
-| Engineering | Reviewer | Review |
-| Engineering | DevOps | Infrastructure |
-| Research | Research Lead | Research Leadership |
-| Research | Analyst | Analysis |
-| Research | Data Scientist | Data Science |
-| Design | Creative Director | Creative Direction |
-| Design | UX Designer | UX Design |
-| Design | Graphic Designer | Graphic Design |
-| Content | Content Strategist | Content Strategy |
-| Content | Copywriter | Copywriting |
-| Marketing | Marketing Strategist | Marketing Strategy |
-| Marketing | Growth Analyst | Growth Analytics |
-| Marketing | Product Manager | Product Management |
+| Category    | Role                 | Domain               |
+| ----------- | -------------------- | -------------------- |
+| General     | Manager              | Management           |
+| Engineering | Architect            | Architecture         |
+| Engineering | Developer            | Implementation       |
+| Engineering | Frontend             | Frontend Development |
+| Engineering | Systems Engineer     | Systems Engineering  |
+| Engineering | Tester               | Testing              |
+| Engineering | Reviewer             | Review               |
+| Engineering | DevOps               | Infrastructure       |
+| Research    | Research Lead        | Research Leadership  |
+| Research    | Analyst              | Analysis             |
+| Research    | Data Scientist       | Data Science         |
+| Design      | Creative Director    | Creative Direction   |
+| Design      | UX Designer          | UX Design            |
+| Design      | Graphic Designer     | Graphic Design       |
+| Content     | Content Strategist   | Content Strategy     |
+| Content     | Copywriter           | Copywriting          |
+| Marketing   | Marketing Strategist | Marketing Strategy   |
+| Marketing   | Growth Analyst       | Growth Analytics     |
+| Marketing   | Product Manager      | Product Management   |
 
 ### Team Presets
 
-| Category | Preset | Composition |
-|----------|--------|-------------|
-| Engineering | `solo` | Manager + Developer |
-| Engineering | `startup` | Manager + Architect + 2 Developers |
-| Engineering | `enterprise` | Manager + Architect + 3 Developers + Tester + Reviewer + DevOps |
-| Engineering | `fullstack` | Manager + Product Manager + Architect + 2 Developers + Frontend + UX Designer + Graphic Designer + Tester |
-| Research | `research-team` | Research Lead + Analyst + Data Scientist |
-| Design | `design-team` | Creative Director + UX Designer + Graphic Designer |
-| Content | `content-team` | Content Strategist + Copywriter |
-| Marketing | `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager |
+| Category    | Preset           | Composition                                                                                               |
+| ----------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| Engineering | `solo`           | Manager + Developer                                                                                       |
+| Engineering | `startup`        | Manager + Architect + 2 Developers                                                                        |
+| Engineering | `enterprise`     | Manager + Architect + 3 Developers + Tester + Reviewer + DevOps                                           |
+| Engineering | `fullstack`      | Manager + Product Manager + Architect + 2 Developers + Frontend + UX Designer + Graphic Designer + Tester |
+| Research    | `research-team`  | Research Lead + Analyst + Data Scientist                                                                  |
+| Design      | `design-team`    | Creative Director + UX Designer + Graphic Designer                                                        |
+| Content     | `content-team`   | Content Strategist + Copywriter                                                                           |
+| Marketing   | `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager                                                   |
 
 ## Data Storage
 
@@ -354,11 +358,13 @@ Each project can have its own `.powerplay.json` file that specifies which team t
 ```
 
 Create one interactively:
+
 ```bash
 powerplay init project
 ```
 
 **Configuration hierarchy:**
+
 1. Project `.powerplay.json` — team (required), optional provider/model overrides
 2. Global `~/.powerplay/config.json` — API keys, default provider, default model
 
@@ -380,11 +386,11 @@ Your data in `~/.powerplay/` is automatically migrated when you upgrade. Schema 
 
 **Update channels:**
 
-| Channel | Description |
-|---------|-------------|
-| `stable` (default) | Production-ready releases |
-| `beta` | Release candidates |
-| `edge` | Development/nightly builds |
+| Channel            | Description                |
+| ------------------ | -------------------------- |
+| `stable` (default) | Production-ready releases  |
+| `beta`             | Release candidates         |
+| `edge`             | Development/nightly builds |
 
 ```bash
 # Switch to beta channel
@@ -437,6 +443,7 @@ powerplay run --dry-run
 > ```
 
 **VS Code:** Open the project and use the built-in debug configurations (`.vscode/launch.json`):
+
 - **Debug CLI Command** — step-debug any CLI command with breakpoints
 - **Debug Current Test File** — open a `*.test.ts` file and press F5
 - **Debug Core/CLI Tests** — run an entire test suite with debugger attached
@@ -445,7 +452,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1649 tests, fully offline)
+pnpm test              # Unit tests (1784 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -467,24 +474,26 @@ powerplay config list
 ```
 
 When dev mode is enabled:
+
 - All agent file operations are restricted to the sandbox directory
 - The sandbox directory is auto-created if it doesn't exist
 - A warning is shown when running tasks indicating sandbox mode is active
 - The `sandbox/` directory is git-ignored by default
 
 To disable:
+
 ```bash
 powerplay config set dev-mode false
 ```
 
 ### Test Coverage
 
-| Package | Tests | Description |
-|---------|-------|-------------|
-| `@powerplay/core` | 1010 | Domain logic, AI engine, providers, persistence, E2E workflows |
-| `@powerplay/cli` | 621 | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
-| `@powerplay/web` | 18 | API routes, store utilities |
-| **Total** | **1649** | All tests use mocked APIs (no real API calls) |
+| Package           | Tests    | Description                                                                                         |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `@powerplay/core` | 1070     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/cli`  | 625      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
+| **Total**         | **1784** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

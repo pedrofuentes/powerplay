@@ -4,11 +4,13 @@ This guide walks you through testing every feature of the CLI and web dashboard.
 Run commands from the project root: `s:\Pedro\Projects\powerplay`
 
 **Shorthand used throughout:** `powerplay` (or `pp`) means:
+
 ```
 node packages\cli\dist\index.js
 ```
 
 You can create a shell alias for convenience:
+
 ```powershell
 function powerplay { node "s:\Pedro\Projects\powerplay\packages\cli\dist\index.js" @args }
 ```
@@ -38,7 +40,7 @@ pnpm build
 # 1b. Run all automated tests
 pnpm test
 
-# Expected: 1649 tests pass (1010 core + 621 cli + 18 web)
+# Expected: 1784 tests pass (1070 core + 625 cli + 89 web)
 
 # 1c. Verify CLI binary works
 powerplay --version
@@ -235,11 +237,11 @@ The token is sent as the `cf-aig-authorization: Bearer <token>` header.
 
 There are three ways to use the Cloudflare AI Gateway:
 
-| Mode | Anthropic API Key | CF Gateway Token | Use case |
-|---|---|---|---|
-| Unauthenticated | Required | Not needed | Basic gateway (caching, logging) |
-| Authenticated | Required | Required | Gateway with auth enabled |
-| Unified billing | Not needed | Required | Cloudflare handles billing |
+| Mode            | Anthropic API Key | CF Gateway Token | Use case                         |
+| --------------- | ----------------- | ---------------- | -------------------------------- |
+| Unauthenticated | Required          | Not needed       | Basic gateway (caching, logging) |
+| Authenticated   | Required          | Required         | Gateway with auth enabled        |
+| Unified billing | Not needed        | Required         | Cloudflare handles billing       |
 
 For **unified billing**, you only need the gateway token — no Anthropic key:
 
@@ -254,6 +256,7 @@ powerplay init
 ```
 
 Provider can also be set via environment variables:
+
 ```bash
 set POWERPLAY_PROVIDER=cloudflare-gateway
 set CLOUDFLARE_ACCOUNT_ID=your-account-id
@@ -475,13 +478,13 @@ pnpm --filter @powerplay/web dev
 
 ### 9b. Test pages (open in browser)
 
-| URL | What to check |
-|-----|---------------|
-| `http://localhost:3000` | Dashboard loads, shows team overview and agent grid |
-| `http://localhost:3000/team` | Team page shows agent composition |
-| `http://localhost:3000/agents` | Agent list with cards |
-| `http://localhost:3000/tasks` | Task board (kanban columns) |
-| `http://localhost:3000/approvals` | Approval queue |
+| URL                               | What to check                                       |
+| --------------------------------- | --------------------------------------------------- |
+| `http://localhost:3000`           | Dashboard loads, shows team overview and agent grid |
+| `http://localhost:3000/team`      | Team page shows agent composition                   |
+| `http://localhost:3000/agents`    | Agent list with cards                               |
+| `http://localhost:3000/tasks`     | Task board (kanban columns)                         |
+| `http://localhost:3000/approvals` | Approval queue                                      |
 
 ### 9c. API endpoints
 
@@ -537,18 +540,18 @@ powerplay status
 
 ## Test Results Checklist
 
-| # | Section | Result |
-|---|---------|--------|
-| 1 | Build & Test Smoke Check | [ ] Pass / [ ] Fail |
-| 2 | Configuration Management | [ ] Pass / [ ] Fail |
-| 3 | Team Management (CRUD) | [ ] Pass / [ ] Fail |
-| 4 | API Key Setup | [ ] Pass / [ ] Fail |
-| 5 | Planning & Approval | [ ] Pass / [ ] Fail |
-| 6 | Task Execution | [ ] Pass / [ ] Fail |
-| 7 | Agent Chat | [ ] Pass / [ ] Fail |
-| 8 | Init Wizard | [ ] Pass / [ ] Fail |
-| 9 | Web Dashboard | [ ] Pass / [ ] Fail |
-| 10 | Edge Cases | [ ] Pass / [ ] Fail |
+| #   | Section                  | Result              |
+| --- | ------------------------ | ------------------- |
+| 1   | Build & Test Smoke Check | [ ] Pass / [ ] Fail |
+| 2   | Configuration Management | [ ] Pass / [ ] Fail |
+| 3   | Team Management (CRUD)   | [ ] Pass / [ ] Fail |
+| 4   | API Key Setup            | [ ] Pass / [ ] Fail |
+| 5   | Planning & Approval      | [ ] Pass / [ ] Fail |
+| 6   | Task Execution           | [ ] Pass / [ ] Fail |
+| 7   | Agent Chat               | [ ] Pass / [ ] Fail |
+| 8   | Init Wizard              | [ ] Pass / [ ] Fail |
+| 9   | Web Dashboard            | [ ] Pass / [ ] Fail |
+| 10  | Edge Cases               | [ ] Pass / [ ] Fail |
 
 ---
 
@@ -559,6 +562,7 @@ The CLI includes automated end-to-end tests that spawn the actual built binary a
 **Location:** `packages/cli/tests/e2e/cli-smoke.test.ts`
 
 **What they test:**
+
 - `powerplay --version` — outputs version string
 - `powerplay --help` — lists available commands
 - `powerplay config path` — outputs config directory
@@ -566,6 +570,7 @@ The CLI includes automated end-to-end tests that spawn the actual built binary a
 - Error paths (e.g., showing nonexistent team returns error)
 
 **How they work:**
+
 - Tests use `execFileSync("node", [CLI_PATH, ...args])` to spawn the CLI
 - A temporary HOME directory isolates tests from real user data
 - Cleanup runs in `afterAll` to remove temp files
@@ -637,6 +642,7 @@ pnpm test:live
 ```
 
 Without `POWERPLAY_LIVE_PROVIDER`, the tests try providers in this order:
+
 1. Configured provider (from `~/.powerplay/config.json`)
 2. Cloudflare Gateway
 3. Anthropic direct
@@ -666,14 +672,14 @@ POWERPLAY_LIVE_TESTS=true pnpm --filter @powerplay/core test:live
 
 ### What is tested
 
-| File | Providers / features covered |
-|------|------------------------------|
-| `provider.test.ts` | Chat, streaming, model validation, error handling |
-| `streaming.test.ts` | Incremental chunk delivery, lifecycle events |
-| `workflow-live.test.ts` | Full E2E: plan → approve → chat with real AI |
-| `terminal.test.ts` | Terminal tool validation + real execution |
-| `filesystem.test.ts` | Filesystem tool validation + real I/O |
-| `agent-tools-e2e.test.ts` | Agent-driven file and terminal operations |
+| File                      | Providers / features covered                      |
+| ------------------------- | ------------------------------------------------- |
+| `provider.test.ts`        | Chat, streaming, model validation, error handling |
+| `streaming.test.ts`       | Incremental chunk delivery, lifecycle events      |
+| `workflow-live.test.ts`   | Full E2E: plan → approve → chat with real AI      |
+| `terminal.test.ts`        | Terminal tool validation + real execution         |
+| `filesystem.test.ts`      | Filesystem tool validation + real I/O             |
+| `agent-tools-e2e.test.ts` | Agent-driven file and terminal operations         |
 
 ### Cost considerations
 
@@ -705,6 +711,7 @@ All persisted data lives at `C:\Users\pedro\.powerplay\`:
 ```
 
 To reset everything for a clean test:
+
 ```powershell
 Remove-Item -Recurse -Force "$env:USERPROFILE\.powerplay"
 ```

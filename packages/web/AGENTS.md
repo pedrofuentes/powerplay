@@ -7,7 +7,7 @@ Next.js 15 web dashboard (App Router) with Tailwind CSS.
 ```bash
 pnpm --filter @powerplay/web dev      # Start dev server (localhost:3000)
 pnpm --filter @powerplay/web build    # Production build
-pnpm --filter @powerplay/web test     # Run 18+ tests
+pnpm --filter @powerplay/web test     # Run 89+ tests
 pnpm --filter @powerplay/web lint     # Lint (includes jsx-a11y accessibility rules)
 ```
 
@@ -44,6 +44,7 @@ src/
 
 ## Testing
 
-- Tests in `tests/api/` for API routes, `tests/lib/` for utilities
+- Tests in `tests/api/` for API routes, `tests/lib/` for utilities, `tests/integration/` for integration tests
 - Mock `@powerplay/core` store classes
+- Integration tests in `tests/integration/` use in-memory Map-backed stores for realistic data flow
 - Test request/response contracts for all API endpoints
