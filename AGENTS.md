@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 1649+ tests)
+pnpm test             # Run all tests (must pass — 1784+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -49,6 +49,7 @@ powerplay/
 Every change must follow this TDD workflow. No exceptions.
 
 **Project conventions:**
+
 - All tests use mocks — no real API calls. The suite runs fully offline.
 - Test files live in `packages/<pkg>/tests/` mirroring `src/`.
 - Use `vi.mock()` for modules, `vi.fn()` for functions.
@@ -56,6 +57,7 @@ Every change must follow this TDD workflow. No exceptions.
 - Use provider mocks: `makeMockProvider()`, `mockAnthropicResponse()` from test helpers.
 
 #### Step 1: Analyze Before Anything
+
 - Before writing ANY code, list every behavior the change must exhibit
 - Define the contract for each function/module:
   - Preconditions: what must be true of inputs
@@ -65,11 +67,13 @@ Every change must follow this TDD workflow. No exceptions.
 - If any requirement is ambiguous, ask for clarification — do not assume
 
 #### Step 2: Write Tests FIRST
+
 - Write tests BEFORE any implementation code exists
 - Tests must be runnable and must FAIL before implementation (red phase)
 - Run `pnpm test` to confirm they fail for the right reasons
 
 Cover all of the following categories:
+
 - **Happy path**: expected inputs produce expected outputs
 - **Edge cases**: empty inputs, nulls, zero values, single-element collections, boundary values, max/min limits
 - **Error handling**: invalid inputs, malformed data, timeouts — throw typed errors from `core/src/errors.ts`
@@ -81,12 +85,14 @@ Cover all of the following categories:
 Write tests that CHALLENGE the implementation, not tests that CONFIRM it. For every function, ask: "How could this break?" — then write a test for each answer. Tests exist to find bugs, not to prove correctness. If every test passes on the first try, your tests are too weak.
 
 #### Step 3: Implement Minimally
+
 - Write the MINIMUM code to make all tests pass (green phase)
 - Do NOT add behavior that isn't covered by a test
 - If you need new behavior, go back to Step 2 and add a test first
 - Run `pnpm test` — every test must pass
 
 #### Step 4: Mandatory Self-Review
+
 After implementation, assume the code is broken and try to prove it:
 
 - Are there any input combinations not tested?
@@ -101,6 +107,7 @@ After implementation, assume the code is broken and try to prove it:
 If ANY of the above reveals a gap: write the missing test FIRST, confirm it fails, then fix the implementation.
 
 #### TDD Rules
+
 - When modifying existing code, run `pnpm test` FIRST to establish a passing baseline before making any changes.
 - NEVER write implementation and tests simultaneously
 - NEVER write implementation first and backfill tests
@@ -132,18 +139,19 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 
 **Every change must include documentation updates.** Do not consider work complete until docs are updated, committed, and pushed.
 
-| Change | Update |
-|--------|--------|
-| New CLI command | [README.md](README.md) command table + [docs/cli-reference.md](docs/cli-reference.md) |
-| New feature | [README.md](README.md) relevant section |
-| Completed roadmap item | [ROADMAP.md](ROADMAP.md) |
-| Test count changed | [README.md](README.md) test coverage table + [TESTING.md](TESTING.md) + this file |
-| New role/preset | [README.md](README.md) roles/presets table + `templates/` |
-| New debug/test tooling | [TESTING.md](TESTING.md) + [CONTRIBUTING.md](CONTRIBUTING.md) + this file |
-| Changed package structure | Package-level `AGENTS.md` (`packages/*/AGENTS.md`) |
-| Security-sensitive change | [SECURITY-REVIEW.md](SECURITY-REVIEW.md) |
+| Change                    | Update                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| New CLI command           | [README.md](README.md) command table + [docs/cli-reference.md](docs/cli-reference.md) |
+| New feature               | [README.md](README.md) relevant section                                               |
+| Completed roadmap item    | [ROADMAP.md](ROADMAP.md)                                                              |
+| Test count changed        | [README.md](README.md) test coverage table + [TESTING.md](TESTING.md) + this file     |
+| New role/preset           | [README.md](README.md) roles/presets table + `templates/`                             |
+| New debug/test tooling    | [TESTING.md](TESTING.md) + [CONTRIBUTING.md](CONTRIBUTING.md) + this file             |
+| Changed package structure | Package-level `AGENTS.md` (`packages/*/AGENTS.md`)                                    |
+| Security-sensitive change | [SECURITY-REVIEW.md](SECURITY-REVIEW.md)                                              |
 
 **Completion checklist — every task must end with:**
+
 1. TDD workflow completed (Steps 1–4 above)
 2. `pnpm build` passes
 3. `pnpm test` passes (no skipped tests)
@@ -197,18 +205,21 @@ powerplay config set sandbox-path ./sandbox
 ```
 
 **VS Code:** Debug configurations are in `.vscode/launch.json`:
+
 - "Debug CLI Command" / "Debug CLI Command (Custom)" — F5 to step-debug any CLI command
 - "Debug Current Test File" — open a test file and F5
 - "Debug Core Tests" / "Debug CLI Tests" — run full test suite with debugger
 - "Debug Web (Next.js)" — debug the web dashboard server-side
 
 **Live integration tests** hit real AI APIs and are skipped by default:
+
 ```bash
 # Requires ANTHROPIC_API_KEY environment variable
 POWERPLAY_LIVE_TESTS=true pnpm test:live
 ```
 
 **Shared test helpers** are in `packages/core/tests/helpers/` and `packages/cli/tests/helpers/`:
+
 - `makeAgent()`, `makeTask()`, `makeTeam()`, `makeMember()` — test data factories
 - `makeMockProvider()`, `mockAnthropicResponse()` — AI provider mocks
 - `mockConfig()`, `mockTeamStore()` — CLI mock utilities
