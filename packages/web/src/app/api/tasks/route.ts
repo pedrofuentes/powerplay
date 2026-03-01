@@ -1,28 +1,29 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getTaskStore } from "@/lib/store";
+import { requireAuth } from "@/lib/auth";
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const authError = requireAuth(request);
+  if (authError) return authError;
+
   const store = getTaskStore();
   return NextResponse.json(store.list());
 }
 
-export async function POST(request: Request): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const authError = requireAuth(request);
+  if (authError) return authError;
+
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const { title, description, createdBy, assignee, priority } = body;
 
     if (!title || typeof title !== "string") {
-      return NextResponse.json(
-        { error: "title is required" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "title is required" }, { status: 400 });
     }
     if (!createdBy || typeof createdBy !== "string") {
-      return NextResponse.json(
-        { error: "createdBy is required" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "createdBy is required" }, { status: 400 });
     }
 
     const now = new Date();
@@ -48,9 +49,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return NextResponse.json(task, { status: 201 });
   } catch {
-    return NextResponse.json(
-      { error: "Invalid request body" },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 }
