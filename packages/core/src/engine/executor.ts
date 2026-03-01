@@ -46,6 +46,7 @@ export class AgentExecutor {
   private sessionStore?: SessionStore;
   private teamId?: string;
   private tokenTracker?: TokenTracker;
+  private maxSessionResumeTokens: number;
 
   constructor(options: AgentExecutorOptions) {
     if (options.provider) {
@@ -63,6 +64,7 @@ export class AgentExecutor {
     this.sessionStore = options.sessionStore;
     this.teamId = options.teamId;
     this.tokenTracker = options.tokenTracker;
+    this.maxSessionResumeTokens = options.maxSessionResumeTokens ?? 50_000;
   }
 
   // ── Session Management ──────────────────────────────────────────────────
@@ -72,11 +74,31 @@ export class AgentExecutor {
     if (this.sessionStore && this.teamId) {
       const persisted = this.findResumableSession(agent.id);
       if (persisted) {
+        let history = persisted.messages;
+
+        // Enforce maxSessionResumeTokens: trim history if it exceeds the limit
+        if (this.maxSessionResumeTokens > 0 && history.length > 0) {
+          const systemPrompt = this.buildSystemPrompt(agent);
+          const estimatedTokens = this.memoryManager.estimateHistoryTokens(history, systemPrompt);
+          if (estimatedTokens > this.maxSessionResumeTokens) {
+            // Keep only the most recent messages that fit within the budget
+            const trimmed: typeof history = [];
+            let tokenCount = this.memoryManager.estimateTokens(systemPrompt);
+            for (let i = history.length - 1; i >= 0; i--) {
+              const msgTokens = this.memoryManager.estimateTokens(history[i].content) + 4;
+              if (tokenCount + msgTokens > this.maxSessionResumeTokens) break;
+              tokenCount += msgTokens;
+              trimmed.unshift(history[i]);
+            }
+            history = trimmed;
+          }
+        }
+
         const session: AgentSession = {
           id: persisted.id,
           agentId: agent.id,
           agentDefinition: agent,
-          history: persisted.messages,
+          history,
           createdAt: persisted.createdAt,
           updatedAt: persisted.updatedAt,
         };
@@ -127,6 +149,25 @@ export class AgentExecutor {
 
   getMemoryManager(): MemoryManager {
     return this.memoryManager;
+  }
+
+  /**
+   * Force compression on a session's history regardless of threshold.
+   * Used before re-planning to prevent context accumulation.
+   */
+  async forceCompressSession(sessionId: string, agent: AgentDefinition): Promise<void> {
+    const session = this.getSession(sessionId);
+    if (!session || session.history.length <= 2) return;
+
+    const systemPrompt = this.buildSystemPrompt(agent);
+    const model = this.defaultModel;
+    await this.memoryManager.compress(
+      session.history,
+      systemPrompt,
+      model,
+      this.provider,
+      this.maxTokens,
+    );
   }
 
   // ── Session Persistence ────────────────────────────────────────────────

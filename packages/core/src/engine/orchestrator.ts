@@ -194,6 +194,7 @@ export class Orchestrator {
       if (resolvedTokenTracker) {
         executorOptions.tokenTracker = resolvedTokenTracker;
       }
+      executorOptions.maxSessionResumeTokens = this.maxSessionResumeTokens;
 
       this._executorOptions = executorOptions;
     }
@@ -578,6 +579,10 @@ export class Orchestrator {
   // ── Plan ──────────────────────────────────────────────────────────────
 
   async plan(objective: string): Promise<Task[]> {
+    // Compress manager context if re-planning (prevents context accumulation)
+    if (this.plannedTasks.length > 0) {
+      await this.manager.prepareForReplan();
+    }
     const tasks = await this.manager.decompose(objective);
     this.plannedTasks = tasks;
     this.persistAllPlannedTasks();

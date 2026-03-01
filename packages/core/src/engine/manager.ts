@@ -58,6 +58,17 @@ export class ManagerAgent {
     return this.sessionId;
   }
 
+  /**
+   * Compress the manager's session history before re-planning.
+   * This prevents accumulated context from inflating costs on repeated plan() calls.
+   */
+  async prepareForReplan(): Promise<void> {
+    if (!this.sessionId) return;
+    await this.executor.forceCompressSession(this.sessionId, this.managerDef).catch(() => {
+      // If compression fails (e.g., not enough messages), silently continue
+    });
+  }
+
   // ── Manager Tools ──────────────────────────────────────────────────────
 
   getManagerTools(): ToolDefinition[] {
