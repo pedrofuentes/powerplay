@@ -21,8 +21,14 @@ function getDefaultDataDir(): string {
   return join(homedir(), ".powerplay", "data");
 }
 
+/**
+ * JSON file-based persistence layer with in-memory caching.
+ * Each entity is stored as a separate JSON file, with atomic writes via temp-file rename.
+ * @public
+ */
 export class JsonStore<T extends { id: string }> {
   private dir: string;
+  private cache: Map<string, T> | null = null;
 
   constructor(collection: string, basePath?: string) {
     this.dir = join(basePath ?? getDefaultDataDir(), collection);
@@ -35,9 +41,18 @@ export class JsonStore<T extends { id: string }> {
     const tmpPath = filePath + ".tmp";
     writeFileSync(tmpPath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
     renameSync(tmpPath, filePath);
+    // Update cache
+    if (this.cache) {
+      this.cache.set(entity.id, entity);
+    }
   }
 
   get(id: string): T | null {
+    // Check cache first
+    if (this.cache) {
+      return this.cache.get(id) ?? null;
+    }
+
     const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
     if (!existsSync(filePath)) return null;
     try {
@@ -50,24 +65,30 @@ export class JsonStore<T extends { id: string }> {
   }
 
   list(): T[] {
+    if (this.cache) return Array.from(this.cache.values());
+
+    this.cache = new Map();
     if (!existsSync(this.dir)) return [];
     const files = readdirSync(this.dir).filter((f) => f.endsWith(".json"));
-    const results: T[] = [];
     for (const file of files) {
       try {
         const content = readFileSync(join(this.dir, file), "utf-8");
-        results.push(JSON.parse(content, dateReviver) as T);
+        const entity = JSON.parse(content, dateReviver) as T;
+        this.cache.set(entity.id, entity);
       } catch (err) {
         logger.warn("Skipping corrupt store file", { file, error: String(err) });
       }
     }
-    return results;
+    return Array.from(this.cache.values());
   }
 
   delete(id: string): boolean {
     const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
     if (!existsSync(filePath)) return false;
     unlinkSync(filePath);
+    if (this.cache) {
+      this.cache.delete(id);
+    }
     return true;
   }
 
@@ -80,6 +101,12 @@ export class JsonStore<T extends { id: string }> {
     for (const file of readdirSync(this.dir).filter((f) => f.endsWith(".json"))) {
       unlinkSync(join(this.dir, file));
     }
+    this.cache = null;
+  }
+
+  /** Force cache invalidation — next list()/get() will re-read from disk. */
+  invalidateCache(): void {
+    this.cache = null;
   }
 
   get count(): number {

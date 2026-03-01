@@ -98,6 +98,12 @@ export interface OrchestratorOptions {
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
 
+/**
+ * Central coordinator for AI agent team operations.
+ * Manages planning, approval workflows, task execution with retries/circuit breaking,
+ * budget enforcement, and result synthesis across a team of specialist agents.
+ * @public
+ */
 export class Orchestrator {
   private team: TeamConfig;
   private _executor?: AgentExecutor;
@@ -663,6 +669,12 @@ export class Orchestrator {
 
   // ── Plan ──────────────────────────────────────────────────────────────
 
+  /**
+   * Decomposes an objective into tasks via the manager agent.
+   * @param objective - High-level goal to break down into actionable tasks
+   * @returns Created tasks in pending status
+   * @public
+   */
   async plan(objective: string): Promise<Task[]> {
     this.log("Planning started", { objective });
     // Compress manager context if re-planning (prevents context accumulation)
@@ -690,6 +702,7 @@ export class Orchestrator {
 
   // ── Plan Approval / Rejection ─────────────────────────────────────────
 
+  /** Approves all planned/pending tasks, transitioning them to approved status. @public */
   async approvePlan(): Promise<void> {
     // Use plannedTasks if available (same session as plan()),
     // otherwise fall back to all pending/planned tasks on the board (loaded from persistence)
@@ -714,6 +727,11 @@ export class Orchestrator {
     this.emit({ type: "plan_approved" });
   }
 
+  /**
+   * Rejects all planned/pending tasks with the given reason.
+   * @param reason - Explanation for rejecting the plan
+   * @public
+   */
   async rejectPlan(reason: string): Promise<void> {
     // Use plannedTasks if available, otherwise fall back to pending/planned tasks from persistence
     const tasksToReject =
@@ -736,6 +754,12 @@ export class Orchestrator {
 
   // ── Individual Task Approval / Rejection ────────────────────────────
 
+  /**
+   * Approves a single task by ID, transitioning it from pending/planned to approved.
+   * @param taskId - ID of the task to approve
+   * @returns The updated task
+   * @public
+   */
   approveTask(taskId: string): Task {
     const task = this.taskBoard.getTask(taskId);
     if (!task) {
@@ -756,6 +780,13 @@ export class Orchestrator {
     return updated;
   }
 
+  /**
+   * Rejects a single task with a reason.
+   * @param taskId - ID of the task to reject
+   * @param reason - Explanation for rejection
+   * @returns The updated task
+   * @public
+   */
   rejectTask(taskId: string, reason: string): Task {
     const task = this.taskBoard.getTask(taskId);
     if (!task) {
@@ -770,6 +801,11 @@ export class Orchestrator {
 
   // ── Execute ───────────────────────────────────────────────────────────
 
+  /**
+   * Executes all approved tasks with dependency ordering, retries, circuit breaking, and budget enforcement.
+   * @returns Synthesized summary of completed work with per-task token usage breakdown
+   * @public
+   */
   async execute(): Promise<string> {
     this.log("Execution started", { taskCount: this.plannedTasks.length });
     // Assign tasks via the manager
@@ -1052,8 +1088,10 @@ export class Orchestrator {
   }
 
   /**
-   * Get computed agent statuses based on current task state.
-   * Useful for dashboards and status displays.
+   * Computes current status of all agents based on task board state.
+   * Returns idle, busy, waiting-on-user, waiting-on-agent, or blocked for each agent.
+   * @returns Map of agent ID to status info
+   * @public
    */
   getAgentStatuses(): Map<string, { status: string; waitingOn?: string; currentTask?: string }> {
     const statuses = this.computeAgentStatuses();
@@ -1238,6 +1276,12 @@ Provide a detailed result of your work.`;
 
   // ── Chat with Manager ──────────────────────────────────────────────────
 
+  /**
+   * Sends a message to the manager agent for interactive conversation.
+   * @param message - User message to send
+   * @returns The manager's response
+   * @public
+   */
   async chatWithManager(message: string): Promise<string> {
     return this.manager.chat(message);
   }

@@ -23,6 +23,11 @@ const VALID_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
 
 // ── TaskBoard ────────────────────────────────────────────────────────────────
 
+/**
+ * In-memory task state machine with event-driven notifications.
+ * Enforces valid state transitions, dependency constraints, and cycle detection.
+ * @public
+ */
 export class TaskBoard {
   private tasks: Map<string, Task> = new Map();
   private listeners: Set<(event: TaskEvent) => void> = new Set();
@@ -105,6 +110,13 @@ export class TaskBoard {
     return updated;
   }
 
+  /**
+   * Transitions a task to a new status, validating the transition and dependency constraints.
+   * @param id - Task ID
+   * @param newStatus - Target status
+   * @returns The updated task
+   * @public
+   */
   transition(id: string, newStatus: TaskStatus): Task {
     const existing = this.getTaskOrThrow(id);
     this.validateTransition(existing.status, newStatus);
@@ -282,6 +294,11 @@ export class TaskBoard {
     });
   }
 
+  /**
+   * Returns approved tasks whose dependencies are all completed (ready for execution).
+   * @returns Tasks that can be immediately executed
+   * @public
+   */
   getReadyTasks(): Task[] {
     return Array.from(this.tasks.values()).filter((task) => {
       if (task.status !== "approved") return false;

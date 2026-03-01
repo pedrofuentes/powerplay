@@ -34,6 +34,11 @@ export const SUPPORTED_MODELS: ModelInfo[] = AnthropicProvider.MODEL_CATALOG;
 
 // ── AgentExecutor ───────────────────────────────────────────────────────────
 
+/**
+ * Runs individual agent tasks against an AI provider.
+ * Manages sessions, model mapping, memory compression, and token budget enforcement.
+ * @public
+ */
 export class AgentExecutor {
   private provider: AIProvider;
   private sessions: Map<string, AgentSession> = new Map();
@@ -296,6 +301,14 @@ export class AgentExecutor {
 
   // ── Run (non-streaming) ───────────────────────────────────────────────
 
+  /**
+   * Executes a non-streaming agent interaction with tool support.
+   * @param sessionId - Active session ID
+   * @param userMessage - Message to send to the agent
+   * @param tools - Optional tool definitions available to the agent
+   * @returns Agent response with tool calls and token usage
+   * @public
+   */
   async run(
     sessionId: string,
     userMessage: string,
@@ -374,6 +387,13 @@ export class AgentExecutor {
 
   // ── Stream ────────────────────────────────────────────────────────────
 
+  /**
+   * Executes a streaming agent interaction, yielding events as they arrive.
+   * @param sessionId - Active session ID
+   * @param userMessage - Message to send to the agent
+   * @param tools - Optional tool definitions available to the agent
+   * @public
+   */
   async *stream(
     sessionId: string,
     userMessage: string,
