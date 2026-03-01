@@ -167,6 +167,7 @@ export class AgentExecutor {
       model,
       this.provider,
       this.maxTokens,
+      this.tokenTracker,
     );
   }
 
