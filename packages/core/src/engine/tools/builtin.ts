@@ -11,7 +11,9 @@ import {
   realpathSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { z } from "zod";
+import { ValidationError } from "../../errors.js";
 
 // ── Tool Definitions ────────────────────────────────────────────────────────
 
@@ -87,6 +89,32 @@ export const BUILTIN_TOOL_DEFINITIONS: ToolDefinition[] = [
   ...FILE_TOOL_DEFINITIONS,
   ...TERMINAL_TOOL_DEFINITIONS,
 ];
+
+// ── Input Validation Schemas ────────────────────────────────────────────────
+
+const ReadFileInputSchema = z.object({
+  path: z.string({ required_error: "Missing 'path' parameter" }).min(1, "path is required"),
+});
+
+const WriteFileInputSchema = z.object({
+  path: z.string({ required_error: "Missing 'path' parameter" }).min(1, "path is required"),
+  content: z.string({ required_error: "Missing 'content' parameter" }),
+});
+
+const DeleteFileInputSchema = z.object({
+  path: z.string({ required_error: "Missing 'path' parameter" }).min(1, "path is required"),
+});
+
+const ListDirectoryInputSchema = z.object({
+  path: z.string().optional().default("."),
+});
+
+const RunCommandInputSchema = z.object({
+  command: z
+    .string({ required_error: "Missing 'command' parameter" })
+    .min(1, "command is required"),
+  timeout: z.number().positive().optional().default(10000),
+});
 
 // ── Tool Executor ───────────────────────────────────────────────────────────
 
@@ -166,13 +194,13 @@ export class BuiltinToolExecutor {
     const resolved = resolve(this.workingDir, relativePath);
     // Basic check: path must stay within working directory
     if (!resolved.startsWith(this.workingDir)) {
-      throw new Error(`Path escapes working directory: ${relativePath}`);
+      throw new ValidationError(`Path escapes working directory: ${relativePath}`, "path");
     }
     // Follow symlinks to prevent symlink escape from sandbox
     if (existsSync(resolved)) {
       const real = realpathSync(resolved);
       if (!real.startsWith(this.workingDir)) {
-        throw new Error(`Symlink target escapes working directory: ${relativePath}`);
+        throw new ValidationError(`Symlink target escapes working directory: ${relativePath}`, "path");
       }
       return real;
     }
@@ -182,18 +210,17 @@ export class BuiltinToolExecutor {
     if (existsSync(parentDir)) {
       const realParent = realpathSync(parentDir);
       if (!realParent.startsWith(this.workingDir)) {
-        throw new Error(`Symlink target escapes working directory: ${relativePath}`);
+        throw new ValidationError(`Symlink target escapes working directory: ${relativePath}`, "path");
       }
     }
     return resolved;
   }
 
-  private async readFile(
-    agentId: string,
-    input: Record<string, unknown>,
-  ): Promise<ToolResult> {
-    const path = input.path as string;
-    if (!path) return { success: false, output: "", error: "Missing 'path' parameter" };
+  private async readFile(agentId: string, input: Record<string, unknown>): Promise<ToolResult> {
+    const parsed = ReadFileInputSchema.safeParse(input);
+    if (!parsed.success)
+      return { success: false, output: "", error: parsed.error.issues[0].message };
+    const { path } = parsed.data;
 
     try {
       const fullPath = this.resolvePath(path);
@@ -220,15 +247,11 @@ export class BuiltinToolExecutor {
     }
   }
 
-  private async writeFile(
-    agentId: string,
-    input: Record<string, unknown>,
-  ): Promise<ToolResult> {
-    const path = input.path as string;
-    const content = input.content as string;
-    if (!path) return { success: false, output: "", error: "Missing 'path' parameter" };
-    if (content === undefined)
-      return { success: false, output: "", error: "Missing 'content' parameter" };
+  private async writeFile(agentId: string, input: Record<string, unknown>): Promise<ToolResult> {
+    const parsed = WriteFileInputSchema.safeParse(input);
+    if (!parsed.success)
+      return { success: false, output: "", error: parsed.error.issues[0].message };
+    const { path, content } = parsed.data;
 
     try {
       const fullPath = this.resolvePath(path);
@@ -242,7 +265,10 @@ export class BuiltinToolExecutor {
 
       // Enforce project disk budget
       const contentBytes = Buffer.byteLength(content, "utf-8");
-      if (this.maxDiskUsageBytes > 0 && this.totalBytesWritten + contentBytes > this.maxDiskUsageBytes) {
+      if (
+        this.maxDiskUsageBytes > 0 &&
+        this.totalBytesWritten + contentBytes > this.maxDiskUsageBytes
+      ) {
         const usedMB = this.totalBytesWritten / (1024 * 1024);
         const budgetMB = this.maxDiskUsageBytes / (1024 * 1024);
         return {
@@ -266,12 +292,11 @@ export class BuiltinToolExecutor {
     }
   }
 
-  private async deleteFile(
-    agentId: string,
-    input: Record<string, unknown>,
-  ): Promise<ToolResult> {
-    const path = input.path as string;
-    if (!path) return { success: false, output: "", error: "Missing 'path' parameter" };
+  private async deleteFile(agentId: string, input: Record<string, unknown>): Promise<ToolResult> {
+    const parsed = DeleteFileInputSchema.safeParse(input);
+    if (!parsed.success)
+      return { success: false, output: "", error: parsed.error.issues[0].message };
+    const { path } = parsed.data;
 
     try {
       const fullPath = this.resolvePath(path);
@@ -299,7 +324,10 @@ export class BuiltinToolExecutor {
     agentId: string,
     input: Record<string, unknown>,
   ): Promise<ToolResult> {
-    const path = (input.path as string) || ".";
+    const parsed = ListDirectoryInputSchema.safeParse(input);
+    if (!parsed.success)
+      return { success: false, output: "", error: parsed.error.issues[0].message };
+    const { path } = parsed.data;
 
     try {
       const fullPath = this.resolvePath(path);
@@ -328,14 +356,11 @@ export class BuiltinToolExecutor {
 
   // ── Terminal Operations ─────────────────────────────────────────────────
 
-  private async runCommand(
-    agentId: string,
-    input: Record<string, unknown>,
-  ): Promise<ToolResult> {
-    const command = input.command as string;
-    if (!command) return { success: false, output: "", error: "Missing 'command' parameter" };
-
-    const timeout = (input.timeout as number) || 10000;
+  private async runCommand(agentId: string, input: Record<string, unknown>): Promise<ToolResult> {
+    const parsed = RunCommandInputSchema.safeParse(input);
+    if (!parsed.success)
+      return { success: false, output: "", error: parsed.error.issues[0].message };
+    const { command, timeout } = parsed.data;
 
     try {
       if (this.security) {
@@ -345,17 +370,34 @@ export class BuiltinToolExecutor {
         }
       }
 
-      const output = execSync(command, {
+      const result = spawnSync(command, [], {
+        shell: true,
         encoding: "utf-8",
         timeout,
         cwd: this.workingDir,
         maxBuffer: this.maxOutputSize,
+        killSignal: "SIGTERM",
       });
 
-      const trimmed = output.trim();
+      if (result.error) {
+        throw result.error;
+      }
+
+      if (result.status !== 0) {
+        return {
+          success: false,
+          output: (result.stdout || "").trim(),
+          error: (result.stderr || "").trim() || `Command exited with code ${result.status}`,
+        };
+      }
+
+      const trimmed = (result.stdout || "").trim();
       this.artifacts.push({ type: "command_output", content: trimmed });
       return { success: true, output: trimmed };
     } catch (err: unknown) {
+      if (err instanceof Error && err.message.includes("TIMEOUT")) {
+        return { success: false, output: "", error: `Command timed out after ${timeout}ms` };
+      }
       const execErr = err as { status?: number; stdout?: string; stderr?: string };
       return {
         success: false,

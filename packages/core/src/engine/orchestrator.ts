@@ -26,6 +26,7 @@ import {
   ProviderError,
   BudgetExceededError,
   CircuitOpenError,
+  ValidationError,
 } from "../errors.js";
 import type { SecurityManager } from "../security/manager.js";
 import { logger } from "../logger.js";
@@ -113,6 +114,7 @@ export class Orchestrator {
   private securityManager?: SecurityManager;
   private toolExecutor?: BuiltinToolExecutor;
   private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
+  private executingTasks: Set<string> = new Set();
   private tokenTracker?: TokenTracker;
 
   // Cost safeguard limits (0 = unlimited)
@@ -432,7 +434,7 @@ export class Orchestrator {
   private get executor(): AgentExecutor {
     if (!this._executor) {
       if (!this._executorOptions) {
-        throw new Error(
+        throw new ValidationError(
           "No AI provider configured. Pass 'provider' or 'apiKey' to Orchestrator options for AI operations.",
         );
       }
@@ -793,16 +795,21 @@ export class Orchestrator {
               return;
             }
 
-            // Stamp a unique executionId before starting
+            // Prevent concurrent execution of the same task
+            if (this.executingTasks.has(task.id)) {
+              return;
+            }
+            this.executingTasks.add(task.id);
+
+            // Atomically stamp executionId and transition to in_progress
             const executionId = nanoid();
             this.taskBoard.updateTask(task.id, { executionId });
+            this.taskBoard.transition(task.id, "in_progress");
+            this.persistTask(task.id);
 
             // Set agent to busy
             this.setAgentStatus(task.assignee, "busy", task.id);
-
             this.emit({ type: "task_started", taskId: task.id });
-            this.taskBoard.transition(task.id, "in_progress");
-            this.persistTask(task.id);
 
             const result = await this.runTaskWithRetry(task.id);
 
@@ -854,6 +861,7 @@ export class Orchestrator {
               taskId: task.id,
               result,
             });
+            this.executingTasks.delete(task.id);
           } catch (err) {
             const errorMsg = err instanceof Error ? err.message : String(err);
             this.taskBoard.reject(task.id, errorMsg);
@@ -867,6 +875,7 @@ export class Orchestrator {
               taskId: task.id,
               error: errorMsg,
             });
+            this.executingTasks.delete(task.id);
           }
         });
 
