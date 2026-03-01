@@ -7,6 +7,17 @@ import type {
   StreamEvent,
 } from "./types.js";
 import type { AgentExecutor } from "./executor.js";
+import { IterationLimitError, BudgetExceededError } from "../errors.js";
+import type { TokenTracker } from "./token-tracker.js";
+
+// ── Manager Limits ──────────────────────────────────────────────────────────
+
+export interface ManagerLimits {
+  maxIterations: number;
+  maxTasksPerPlan: number;
+  maxMessagesPerAgentPerTask: number;
+  tokenTracker?: TokenTracker;
+}
 
 // ── ManagerAgent ─────────────────────────────────────────────────────────────
 
@@ -16,15 +27,25 @@ export class ManagerAgent {
   private executor: AgentExecutor;
   private sessionId: string | null = null;
   private cachedMemberDescriptions: string | null = null;
+  private limits: ManagerLimits;
+  private taskCreationCount = 0;
+  private messageCountByAgent: Map<string, number> = new Map();
 
   constructor(
     managerDef: AgentDefinition,
     context: ExecutionContext,
     executor: AgentExecutor,
+    limits?: Partial<ManagerLimits>,
   ) {
     this.managerDef = managerDef;
     this.context = context;
     this.executor = executor;
+    this.limits = {
+      maxIterations: limits?.maxIterations ?? 20,
+      maxTasksPerPlan: limits?.maxTasksPerPlan ?? 25,
+      maxMessagesPerAgentPerTask: limits?.maxMessagesPerAgentPerTask ?? 10,
+      tokenTracker: limits?.tokenTracker,
+    };
   }
 
   // ── Session ───────────────────────────────────────────────────────────
@@ -215,6 +236,14 @@ export class ManagerAgent {
   ): Promise<string> {
     switch (name) {
       case "create_task": {
+        // Enforce task creation limit
+        const maxTasks = this.limits.maxTasksPerPlan;
+        if (maxTasks > 0 && this.taskCreationCount >= maxTasks) {
+          return JSON.stringify({
+            success: false,
+            error: `Task creation limit (${maxTasks}) reached. Cannot create more tasks. Finalize the current plan.`,
+          });
+        }
         const task = this.context.taskBoard.createTask({
           title: input.title as string,
           description: input.description as string,
@@ -227,6 +256,7 @@ export class ManagerAgent {
             | undefined,
           dependencies: (input.dependencies as string[]) ?? [],
         });
+        this.taskCreationCount++;
         return JSON.stringify({
           success: true,
           taskId: task.id,
@@ -283,13 +313,24 @@ export class ManagerAgent {
       }
 
       case "send_message": {
+        // Enforce message rate limit
+        const maxMsgs = this.limits.maxMessagesPerAgentPerTask;
+        const from = this.managerDef.id;
+        const currentCount = this.messageCountByAgent.get(from) ?? 0;
+        if (maxMsgs > 0 && currentCount >= maxMsgs) {
+          return JSON.stringify({
+            success: false,
+            error: `Message limit (${maxMsgs}) reached for agent "${from}". Cannot send more messages in this task.`,
+          });
+        }
         const message = this.context.messageBus.publish({
-          from: this.managerDef.id,
+          from,
           to: input.to as string,
           channel: `${this.context.teamId}-comms`,
           content: input.content as string,
           type: (input.type as "chat" | "delegation" | "status_update" | "result") ?? "chat",
         });
+        this.messageCountByAgent.set(from, currentCount + 1);
         return JSON.stringify({
           success: true,
           messageId: message.id,
@@ -377,6 +418,16 @@ export class ManagerAgent {
     return this.cachedMemberDescriptions;
   }
 
+  // ── Budget Check Helper ────────────────────────────────────────────────
+
+  private checkBudget(): void {
+    if (this.limits.tokenTracker?.isOverBudget()) {
+      const used = this.limits.tokenTracker.totalTokens;
+      const budget = this.limits.tokenTracker.getBudget()!;
+      throw new BudgetExceededError(budget, used);
+    }
+  }
+
   // ── Decompose Objective ───────────────────────────────────────────────
 
   async decompose(objective: string): Promise<Task[]> {
@@ -393,11 +444,19 @@ Objective: ${objective}
 
 Create tasks suited to your team's capabilities and skills. Consider dependencies between tasks and assign appropriate priorities.`;
 
+    this.taskCreationCount = 0;
     let result: AgentRunResult = await this.executor.run(sid, prompt, tools);
 
-    // Process tool calls in a loop
+    // Process tool calls in a loop (bounded)
     const createdTasks: Task[] = [];
+    const maxIter = this.limits.maxIterations;
+    let iterations = 0;
     while (result.toolCalls.length > 0) {
+      if (maxIter > 0 && iterations >= maxIter) {
+        throw new IterationLimitError(maxIter, "decompose");
+      }
+      iterations++;
+
       for (const call of result.toolCalls) {
         const toolResult = await this.handleToolCall(call.name, call.input);
         const parsed = JSON.parse(toolResult);
@@ -406,6 +465,9 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
           if (task) createdTasks.push(task);
         }
       }
+
+      // Re-check budget after each iteration
+      this.checkBudget();
 
       // Send tool results back for further processing
       const toolResultsSummary = `Tool calls processed. ${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
@@ -429,6 +491,7 @@ Objective: ${objective}
 
 Create tasks suited to your team's capabilities and skills. Consider dependencies between tasks and assign appropriate priorities.`;
 
+    this.taskCreationCount = 0;
     const createdTasks: Task[] = [];
     let currentToolCalls: Array<{
       id: string;
@@ -448,8 +511,15 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
       yield event;
     }
 
-    // Multi-turn tool-call loop
+    // Multi-turn tool-call loop (bounded)
+    const maxIter = this.limits.maxIterations;
+    let iterations = 0;
     while (currentToolCalls.length > 0) {
+      if (maxIter > 0 && iterations >= maxIter) {
+        throw new IterationLimitError(maxIter, "streamDecompose");
+      }
+      iterations++;
+
       for (const call of currentToolCalls) {
         const toolResult = await this.handleToolCall(call.name, call.input);
         const parsed = JSON.parse(toolResult);
@@ -458,6 +528,9 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
           if (task) createdTasks.push(task);
         }
       }
+
+      // Re-check budget after each iteration
+      this.checkBudget();
 
       currentToolCalls = [];
       const toolResultsSummary = `Tool calls processed. ${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
@@ -484,11 +557,25 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
   async chat(message: string): Promise<string> {
     const sid = this.ensureSession();
     const tools = this.getManagerTools();
-    const result = await this.executor.run(sid, message, tools);
+    let result = await this.executor.run(sid, message, tools);
 
-    // Handle any tool calls
-    for (const call of result.toolCalls) {
-      await this.handleToolCall(call.name, call.input);
+    // Handle tool calls in a bounded loop
+    const maxIter = this.limits.maxIterations;
+    let iterations = 0;
+    while (result.toolCalls.length > 0) {
+      if (maxIter > 0 && iterations >= maxIter) {
+        throw new IterationLimitError(maxIter, "chat");
+      }
+      iterations++;
+
+      for (const call of result.toolCalls) {
+        await this.handleToolCall(call.name, call.input);
+      }
+
+      // Re-check budget after each iteration
+      this.checkBudget();
+
+      result = await this.executor.run(sid, "Tool calls processed. Continue or respond.", tools);
     }
 
     return result.response;
@@ -541,7 +628,14 @@ Assign each task to the best-suited team member based on their skills.`;
     let result = await this.executor.run(sid, prompt, tools);
 
     const assignedTasks: Task[] = [];
+    const maxIter = this.limits.maxIterations;
+    let iterations = 0;
     while (result.toolCalls.length > 0) {
+      if (maxIter > 0 && iterations >= maxIter) {
+        throw new IterationLimitError(maxIter, "assignTasks");
+      }
+      iterations++;
+
       for (const call of result.toolCalls) {
         const toolResult = await this.handleToolCall(call.name, call.input);
         const parsed = JSON.parse(toolResult);
@@ -550,6 +644,9 @@ Assign each task to the best-suited team member based on their skills.`;
           if (task) assignedTasks.push(task);
         }
       }
+
+      // Re-check budget after each iteration
+      this.checkBudget();
 
       const summary = `Assignments processed. ${assignedTasks.length} task(s) assigned. Continue if more assignments are needed.`;
       result = await this.executor.run(sid, summary, tools);

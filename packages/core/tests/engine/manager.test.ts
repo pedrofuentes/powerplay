@@ -534,6 +534,13 @@ describe("ManagerAgent", () => {
           ],
         }),
       );
+      // Second call after tool processing — no more tool calls
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({
+          response: "Here is the status.",
+          toolCalls: [],
+        }),
+      );
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
       const result = await mgr.chat("Check task status");

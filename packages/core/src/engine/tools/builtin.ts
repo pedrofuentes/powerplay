@@ -94,6 +94,8 @@ export interface BuiltinToolExecutorOptions {
   workingDirectory: string;
   securityManager?: SecurityManager;
   maxOutputSize?: number;
+  /** Max total disk usage in MB for all file writes (0 = unlimited). Default: 500 */
+  maxDiskUsageMB?: number;
 }
 
 export interface ToolResult {
@@ -112,12 +114,15 @@ export class BuiltinToolExecutor {
   private readonly workingDir: string;
   private readonly security?: SecurityManager;
   private readonly maxOutputSize: number;
+  private readonly maxDiskUsageBytes: number;
+  private totalBytesWritten = 0;
   private artifacts: Artifact[] = [];
 
   constructor(options: BuiltinToolExecutorOptions) {
     this.workingDir = resolve(options.workingDirectory);
     this.security = options.securityManager;
     this.maxOutputSize = options.maxOutputSize ?? 102400; // 100KB
+    this.maxDiskUsageBytes = (options.maxDiskUsageMB ?? 500) * 1024 * 1024;
   }
 
   getToolDefinitions(): ToolDefinition[] {
@@ -235,12 +240,25 @@ export class BuiltinToolExecutor {
         }
       }
 
+      // Enforce project disk budget
+      const contentBytes = Buffer.byteLength(content, "utf-8");
+      if (this.maxDiskUsageBytes > 0 && this.totalBytesWritten + contentBytes > this.maxDiskUsageBytes) {
+        const usedMB = this.totalBytesWritten / (1024 * 1024);
+        const budgetMB = this.maxDiskUsageBytes / (1024 * 1024);
+        return {
+          success: false,
+          output: "",
+          error: `Disk budget exceeded: ${usedMB.toFixed(1)}MB used of ${budgetMB}MB allowed. Cannot write ${contentBytes} bytes.`,
+        };
+      }
+
       const dir = resolve(fullPath, "..");
       if (!existsSync(dir)) {
         mkdirSync(dir, { recursive: true });
       }
 
       writeFileSync(fullPath, content, "utf-8");
+      this.totalBytesWritten += contentBytes;
       this.artifacts.push({ type: "file_created", path });
       return { success: true, output: `Written ${content.length} bytes to ${path}` };
     } catch (err) {

@@ -63,7 +63,7 @@ export type {
 
 export * from "./engine/types.js";
 export { AgentExecutor, SUPPORTED_MODELS, type ModelInfo } from "./engine/executor.js";
-export { ManagerAgent } from "./engine/manager.js";
+export { ManagerAgent, type ManagerLimits } from "./engine/manager.js";
 export { Orchestrator, type OrchestratorEvent, type OrchestratorOptions } from "./engine/orchestrator.js";
 export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";
 export { MemoryManager, SUMMARY_MARKER } from "./engine/memory.js";

@@ -94,7 +94,7 @@ export interface AgentRunResult {
 // ── Memory Management ───────────────────────────────────────────────────────
 
 export interface MemoryManagerOptions {
-  /** Fraction of context window that triggers compression (default: 0.7) */
+  /** Fraction of context window that triggers compression (default: 0.5) */
   compressionThreshold?: number;
   /** Number of recent messages to keep verbatim after compression (default: 10) */
   keepRecentMessages?: number;

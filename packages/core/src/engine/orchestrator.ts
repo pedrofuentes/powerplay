@@ -18,7 +18,7 @@ import { ManagerAgent } from "./manager.js";
 import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
-import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError, ProviderRateLimitError, ProviderError } from "../errors.js";
+import { TaskNotFoundError, AgentNotFoundError, InvalidTransitionError, ProviderRateLimitError, ProviderError, BudgetExceededError, CircuitOpenError } from "../errors.js";
 import type { SecurityManager } from "../security/manager.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
@@ -57,6 +57,26 @@ export interface OrchestratorOptions {
   workingDirectory?: string;
   /** Token tracker for budget enforcement and usage tracking */
   tokenTracker?: TokenTracker;
+
+  // ── Cost Safeguard Limits ─────────────────────────────────────────────
+  // All limits support 0 = unlimited (with a warning logged at startup)
+
+  /** Max iterations for manager tool-call loops (decompose, assign, chat). 0 = unlimited. Default: 20 */
+  maxManagerIterations?: number;
+  /** Max tasks the manager can create during a single decomposition. 0 = unlimited. Default: 25 */
+  maxTasksPerPlan?: number;
+  /** Max tokens a single task can consume before being stopped. 0 = unlimited. Default: 100000 */
+  maxTokensPerTask?: number;
+  /** Max tasks that can execute concurrently. 0 = unlimited. Default: 5 */
+  maxConcurrentTasks?: number;
+  /** Max messages an agent can send per task via send_message. 0 = unlimited. Default: 10 */
+  maxMessagesPerAgentPerTask?: number;
+  /** Max tokens for a resumed session's context before compression. 0 = unlimited. Default: 50000 */
+  maxSessionResumeTokens?: number;
+  /** Consecutive failures before circuit breaker opens for a provider. 0 = disabled. Default: 5 */
+  circuitBreakerThreshold?: number;
+  /** Max disk usage in MB for all agent file writes in the project. 0 = unlimited. Default: 500 */
+  maxDiskUsageMB?: number;
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -79,6 +99,19 @@ export class Orchestrator {
   private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
   private tokenTracker?: TokenTracker;
 
+  // Cost safeguard limits (0 = unlimited)
+  private maxManagerIterations: number;
+  private maxTasksPerPlan: number;
+  private maxTokensPerTask: number;
+  private maxConcurrentTasks: number;
+  private maxMessagesPerAgentPerTask: number;
+  private maxSessionResumeTokens: number;
+  private circuitBreakerThreshold: number;
+  private maxDiskUsageMB: number;
+
+  // Circuit breaker state: provider name -> { failures, lastFailure }
+  private circuitState: Map<string, { failures: number; lastFailure: Date; openUntil?: Date }> = new Map();
+
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
     let team: TeamConfig;
@@ -93,6 +126,15 @@ export class Orchestrator {
       // Old signature: constructor(team, apiKey)
       team = teamOrOptions as TeamConfig;
       resolvedApiKey = apiKey;
+      // Use defaults for all safeguard limits
+      this.maxManagerIterations = 20;
+      this.maxTasksPerPlan = 25;
+      this.maxTokensPerTask = 100_000;
+      this.maxConcurrentTasks = 5;
+      this.maxMessagesPerAgentPerTask = 10;
+      this.maxSessionResumeTokens = 50_000;
+      this.circuitBreakerThreshold = 5;
+      this.maxDiskUsageMB = 500;
     } else {
       // New signature: constructor(options)
       const options = teamOrOptions as OrchestratorOptions;
@@ -107,11 +149,22 @@ export class Orchestrator {
       this.securityManager = options.securityManager;
       resolvedTokenTracker = options.tokenTracker;
 
+      // Store cost safeguard limits
+      this.maxManagerIterations = options.maxManagerIterations ?? 20;
+      this.maxTasksPerPlan = options.maxTasksPerPlan ?? 25;
+      this.maxTokensPerTask = options.maxTokensPerTask ?? 100_000;
+      this.maxConcurrentTasks = options.maxConcurrentTasks ?? 5;
+      this.maxMessagesPerAgentPerTask = options.maxMessagesPerAgentPerTask ?? 10;
+      this.maxSessionResumeTokens = options.maxSessionResumeTokens ?? 50_000;
+      this.circuitBreakerThreshold = options.circuitBreakerThreshold ?? 5;
+      this.maxDiskUsageMB = options.maxDiskUsageMB ?? 500;
+
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
         this.toolExecutor = new BuiltinToolExecutor({
           workingDirectory: options.workingDirectory,
           securityManager: options.securityManager,
+          maxDiskUsageMB: this.maxDiskUsageMB,
         });
       }
     }
@@ -161,18 +214,57 @@ export class Orchestrator {
     if (sessionStore) {
       this.resumeAgentSessions(sessionStore);
     }
+
+    // Warn about any unlimited caps
+    this.warnUnlimitedCaps();
+  }
+
+  // ── Unlimited Cap Warnings ─────────────────────────────────────────
+
+  private warnUnlimitedCaps(): void {
+    const caps: Array<{ key: string; value: number; description: string }> = [
+      { key: "maxManagerIterations", value: this.maxManagerIterations, description: "runaway manager loops" },
+      { key: "maxTasksPerPlan", value: this.maxTasksPerPlan, description: "unbounded task creation" },
+      { key: "maxTokensPerTask", value: this.maxTokensPerTask, description: "runaway per-task token usage" },
+      { key: "maxConcurrentTasks", value: this.maxConcurrentTasks, description: "unthrottled parallel execution" },
+      { key: "maxMessagesPerAgentPerTask", value: this.maxMessagesPerAgentPerTask, description: "agent conversation loops" },
+      { key: "maxSessionResumeTokens", value: this.maxSessionResumeTokens, description: "large resumed session context" },
+      { key: "circuitBreakerThreshold", value: this.circuitBreakerThreshold, description: "retries to degraded providers" },
+      { key: "maxDiskUsageMB", value: this.maxDiskUsageMB, description: "unbounded disk usage" },
+    ];
+
+    for (const cap of caps) {
+      if (cap.value === 0) {
+        console.warn(
+          `⚠ Warning: ${cap.key} is set to unlimited. This removes protection against ${cap.description} and may lead to unexpected costs.`,
+        );
+      }
+    }
   }
 
   // ── Retry / Recovery ───────────────────────────────────────────────
 
   private async runTaskWithRetry(taskId: string, maxRetries = 3): Promise<AgentRunResult> {
+    // Circuit breaker: check if provider is in open state
+    this.checkCircuitBreaker();
+
     let lastError: Error | undefined;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        return await this.runTask(taskId);
+        const result = await this.runTask(taskId);
+        // Success: reset circuit breaker
+        this.resetCircuitBreaker();
+        return result;
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
         const isTransient = this.isTransientError(lastError);
+
+        // Record failure for circuit breaker
+        if (isTransient) {
+          this.recordCircuitFailure();
+          this.checkCircuitBreaker();
+        }
+
         if (!isTransient || attempt === maxRetries) throw lastError;
 
         // Use provider-specified retry delay if available, otherwise exponential backoff
@@ -207,6 +299,46 @@ export class Orchestrator {
     const status = (err as { status?: number }).status;
     return status === 429 || status === 500 || status === 502 || status === 503 ||
       msg.includes("rate limit") || msg.includes("overloaded") || msg.includes("timeout");
+  }
+
+  // ── Circuit Breaker ─────────────────────────────────────────────────
+
+  private checkCircuitBreaker(): void {
+    if (this.circuitBreakerThreshold === 0) return;
+
+    const providerName = this._executorOptions ? "default" : "unknown";
+    const state = this.circuitState.get(providerName);
+    if (!state?.openUntil) return;
+
+    if (new Date() < state.openUntil) {
+      const remainingMs = state.openUntil.getTime() - Date.now();
+      throw new CircuitOpenError(providerName, remainingMs);
+    }
+
+    // Cooldown expired: allow a probe (half-open)
+    state.openUntil = undefined;
+  }
+
+  private recordCircuitFailure(): void {
+    if (this.circuitBreakerThreshold === 0) return;
+
+    const providerName = this._executorOptions ? "default" : "unknown";
+    const state = this.circuitState.get(providerName) ?? { failures: 0, lastFailure: new Date() };
+    state.failures++;
+    state.lastFailure = new Date();
+
+    if (state.failures >= this.circuitBreakerThreshold) {
+      // Open the circuit with exponential cooldown (base 30s, max 5min)
+      const cooldownMs = Math.min(30_000 * Math.pow(2, state.failures - this.circuitBreakerThreshold), 300_000);
+      state.openUntil = new Date(Date.now() + cooldownMs);
+    }
+
+    this.circuitState.set(providerName, state);
+  }
+
+  private resetCircuitBreaker(): void {
+    const providerName = this._executorOptions ? "default" : "unknown";
+    this.circuitState.delete(providerName);
   }
 
   // ── Session Resume ────────────────────────────────────────────────
@@ -250,7 +382,12 @@ export class Orchestrator {
    */
   private get manager(): ManagerAgent {
     if (!this._manager) {
-      this._manager = new ManagerAgent(this.team.manager, this.context, this.executor);
+      this._manager = new ManagerAgent(this.team.manager, this.context, this.executor, {
+        maxIterations: this.maxManagerIterations,
+        maxTasksPerPlan: this.maxTasksPerPlan,
+        maxMessagesPerAgentPerTask: this.maxMessagesPerAgentPerTask,
+        tokenTracker: this.tokenTracker,
+      });
     }
     return this._manager;
   }
@@ -559,8 +696,19 @@ export class Orchestrator {
     let readyTasks = this.taskBoard.getReadyTasks();
 
     while (readyTasks.length > 0) {
-      // Execute all ready tasks (could be parallelized in the future)
-      const results: Promise<void>[] = readyTasks.map(async (task) => {
+      // Throttle concurrency: batch tasks if maxConcurrentTasks is set
+      const maxConc = this.maxConcurrentTasks;
+      const batches: Task[][] = [];
+      if (maxConc > 0) {
+        for (let i = 0; i < readyTasks.length; i += maxConc) {
+          batches.push(readyTasks.slice(i, i + maxConc));
+        }
+      } else {
+        batches.push(readyTasks);
+      }
+
+      for (const batch of batches) {
+        const results: Promise<void>[] = batch.map(async (task) => {
         try {
           // Idempotency check: skip tasks with an existing executionId
           // (indicates a prior execution was in progress when interrupted)
@@ -653,9 +801,10 @@ export class Orchestrator {
             error: errorMsg,
           });
         }
-      });
+        });
 
-      await Promise.all(results);
+        await Promise.all(results);
+      }
 
       // Update statuses for agents waiting on dependencies
       this.updateAgentStatuses();
@@ -844,6 +993,9 @@ Provide a detailed result of your work.`;
     // Get tool definitions if executor is configured
     const tools = this.toolExecutor?.getToolDefinitions();
 
+    // Track per-task token usage for cap enforcement
+    const taskTokensBefore = this.tokenTracker?.totalTokens ?? 0;
+
     // Execute with tool loop
     let result = await this.executor.run(sessionId, prompt, tools);
     result = await this.validateToolCalls(result, agentDef.id);
@@ -852,6 +1004,21 @@ Provide a detailed result of your work.`;
     let iterations = 0;
     while (result.toolCalls.length > 0 && this.toolExecutor && iterations < 10) {
       iterations++;
+
+      // Budget re-check after each API call
+      if (this.tokenTracker?.isOverBudget()) {
+        const used = this.tokenTracker.totalTokens;
+        const budget = this.tokenTracker.getBudget()!;
+        throw new BudgetExceededError(budget, used);
+      }
+
+      // Per-task token cap check
+      if (this.maxTokensPerTask > 0 && this.tokenTracker) {
+        const taskTokens = this.tokenTracker.totalTokens - taskTokensBefore;
+        if (taskTokens >= this.maxTokensPerTask) {
+          throw new BudgetExceededError(this.maxTokensPerTask, taskTokens);
+        }
+      }
 
       const toolResults: string[] = [];
       for (const call of result.toolCalls) {

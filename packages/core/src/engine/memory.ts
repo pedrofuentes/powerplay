@@ -19,7 +19,7 @@ export class MemoryManager {
   private lastKnownInputTokens: number = 0;
 
   constructor(options: MemoryManagerOptions = {}) {
-    this.compressionThreshold = options.compressionThreshold ?? 0.7;
+    this.compressionThreshold = options.compressionThreshold ?? 0.5;
     this.keepRecentMessages = options.keepRecentMessages ?? 10;
     this.defaultContextWindow = options.defaultContextWindow ?? 200_000;
   }
