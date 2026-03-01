@@ -67,6 +67,8 @@ export interface AgentExecutorOptions {
   memoryOptions?: MemoryManagerOptions;
   /** Token tracker for budget enforcement */
   tokenTracker?: TokenTracker;
+  /** Max tokens for a resumed session's context before trimming (0 = unlimited) */
+  maxSessionResumeTokens?: number;
 }
 
 // ── Agent Run Result ────────────────────────────────────────────────────────

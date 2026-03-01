@@ -346,4 +346,127 @@ describe("Cost Safeguards", () => {
       expect(shouldTrigger).toBe(true);
     });
   });
+
+  // ── Session Resume Trimming ───────────────────────────────────────────
+
+  describe("session resume trimming", () => {
+    it("AgentExecutor trims resumed session history to maxSessionResumeTokens", async () => {
+      // Dynamically import to avoid SDK mock issues
+      const { AgentExecutor: RealExecutor } = await import("../../src/engine/executor.js");
+
+      const mockProvider = {
+        name: "test",
+        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        chat: vi.fn(),
+        stream: vi.fn(),
+      };
+
+      // Create a persisted session with large history
+      const bigHistory = Array.from({ length: 200 }, (_, i) => ({
+        role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+        content: "x".repeat(400), // ~100 tokens each
+      }));
+
+      const mockSessionStore = {
+        listByAgent: vi.fn().mockReturnValue([{
+          id: "sess-1",
+          agentId: "leader-1",
+          teamId: "team-1",
+          messages: bigHistory,
+          status: "paused",
+          totalTokensEstimate: 20_000,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }]),
+        save: vi.fn(),
+      };
+
+      const executor = new RealExecutor({
+        provider: mockProvider as never,
+        sessionStore: mockSessionStore as never,
+        teamId: "team-1",
+        maxSessionResumeTokens: 5_000, // Only allow 5K tokens
+      });
+
+      const session = executor.createSession(makeLeaderDef());
+
+      // History should be trimmed to fit within 5K tokens
+      expect(session.history.length).toBeLessThan(200);
+      expect(session.history.length).toBeGreaterThan(0);
+    });
+
+    it("does not trim when maxSessionResumeTokens is 0 (unlimited)", async () => {
+      const { AgentExecutor: RealExecutor } = await import("../../src/engine/executor.js");
+
+      const mockProvider = {
+        name: "test",
+        models: [{ id: "claude-sonnet", apiId: "claude-sonnet-4-6", name: "Sonnet", contextWindow: 200_000 }],
+        chat: vi.fn(),
+        stream: vi.fn(),
+      };
+
+      const bigHistory = Array.from({ length: 200 }, (_, i) => ({
+        role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
+        content: "x".repeat(400),
+      }));
+
+      const mockSessionStore = {
+        listByAgent: vi.fn().mockReturnValue([{
+          id: "sess-1",
+          agentId: "leader-1",
+          teamId: "team-1",
+          messages: bigHistory,
+          status: "paused",
+          totalTokensEstimate: 20_000,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }]),
+        save: vi.fn(),
+      };
+
+      const executor = new RealExecutor({
+        provider: mockProvider as never,
+        sessionStore: mockSessionStore as never,
+        teamId: "team-1",
+        maxSessionResumeTokens: 0, // Unlimited
+      });
+
+      const session = executor.createSession(makeLeaderDef());
+      expect(session.history.length).toBe(200);
+    });
+  });
+
+  // ── Re-plan Compression ───────────────────────────────────────────────
+
+  describe("re-plan compression", () => {
+    it("manager.prepareForReplan calls forceCompressSession", async () => {
+      const mockForceCompress = vi.fn().mockResolvedValue(undefined);
+      (mockExecutor as unknown as Record<string, unknown>).forceCompressSession = mockForceCompress;
+      (mockExecutor as unknown as Record<string, unknown>).getSession = vi.fn().mockReturnValue({
+        id: "session-1",
+        history: [
+          { role: "user", content: "first plan" },
+          { role: "assistant", content: "ok" },
+          { role: "user", content: "second plan" },
+        ],
+      });
+
+      const mgr = new ManagerAgent(makeLeaderDef(), context, mockExecutor, {
+        maxIterations: 20,
+        maxTasksPerPlan: 25,
+        maxMessagesPerAgentPerTask: 10,
+      });
+
+      // First, create a session by decomposing
+      const mockRun = vi.fn().mockResolvedValue(makeRunResult());
+      (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
+      await mgr.decompose("First objective");
+
+      // Now call prepareForReplan
+      await mgr.prepareForReplan();
+
+      // forceCompressSession should have been called
+      expect(mockForceCompress).toHaveBeenCalledWith("session-1", expect.objectContaining({ id: "leader-1" }));
+    });
+  });
 });
