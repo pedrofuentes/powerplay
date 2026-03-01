@@ -329,9 +329,24 @@ powerplay config set dev-mode false
 
 ---
 
-## Web Dashboard Authentication
+## Web Dashboard
 
-The web dashboard API is unauthenticated by default for local development. To secure it (recommended when exposing the dashboard on a network), set the `POWERPLAY_API_TOKEN` environment variable:
+The web dashboard (`packages/web`) is an optional Next.js interface for managing teams, tasks, and agents visually. It is **completely independent from the CLI** — the CLI works standalone and never requires the web server.
+
+The dashboard is designed for **local development use**. It reads from the same on-disk stores as the CLI (`~/.powerplay/data/`), so changes in either interface are visible in the other.
+
+### Starting the Dashboard
+
+```bash
+pnpm --filter @powerplay/web dev
+# Open http://localhost:3000
+```
+
+### API Authentication
+
+The dashboard exposes API routes (task CRUD, approvals, agent chat). These are **unauthenticated by default** since the server runs on `localhost`.
+
+To secure it when exposing beyond localhost (e.g., on a LAN or behind a reverse proxy), set the `POWERPLAY_API_TOKEN` environment variable:
 
 ```bash
 # Set a secret token (use a strong random value)
@@ -352,4 +367,4 @@ When `POWERPLAY_API_TOKEN` is **not set** (default):
 - All API requests are allowed without authentication
 - Suitable for local-only development (`localhost:3000`)
 
-**When to enable:** Any time the dashboard is accessible beyond localhost — e.g., on a LAN, behind a reverse proxy, or in a shared environment.
+> **Note:** The CLI (`powerplay` commands) is not affected by this token. The CLI reads/writes stores directly on disk and never goes through the web API.
