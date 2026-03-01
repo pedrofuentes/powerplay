@@ -11,6 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import type { AuditEntry, AuditLogConfig, AuditAction } from "./types.js";
+import { logger } from "../logger.js";
 
 /**
  * Audit logger that records security events.
@@ -100,9 +101,7 @@ export class AuditLogger {
     approvedBy?: AuditEntry["approvedBy"],
     details?: Record<string, unknown>,
   ): void {
-    const action = allowed
-      ? (`file_${operation}` as AuditAction)
-      : "file_blocked";
+    const action = allowed ? (`file_${operation}` as AuditAction) : "file_blocked";
 
     this.log({
       agentId,
@@ -154,11 +153,7 @@ export class AuditLogger {
   /**
    * Log a policy violation.
    */
-  logViolation(
-    agentId: string,
-    target: string,
-    details: Record<string, unknown>,
-  ): void {
+  logViolation(agentId: string, target: string, details: Record<string, unknown>): void {
     this.log({
       agentId,
       action: "policy_violation",
@@ -180,15 +175,14 @@ export class AuditLogger {
     }
 
     try {
-      const lines = this.buffer
-        .map((entry) => JSON.stringify(this.serializeEntry(entry)))
-        .join("\n") + "\n";
+      const lines =
+        this.buffer.map((entry) => JSON.stringify(this.serializeEntry(entry))).join("\n") + "\n";
 
       appendFileSync(this.logPath, lines, "utf-8");
       this.buffer = [];
     } catch (error) {
       // Log to console if file writing fails
-      console.error(`[AuditLogger] Failed to write to ${this.logPath}:`, error);
+      logger.error("Failed to write audit log", { logPath: this.logPath, error: String(error) });
     }
   }
 
@@ -307,9 +301,8 @@ export class AuditLogger {
     const pruned = entries.length - retained.length;
 
     if (pruned > 0) {
-      const lines = retained
-        .map((entry) => JSON.stringify(this.serializeEntry(entry)))
-        .join("\n") + "\n";
+      const lines =
+        retained.map((entry) => JSON.stringify(this.serializeEntry(entry))).join("\n") + "\n";
 
       writeFileSync(this.logPath, lines, "utf-8");
     }
