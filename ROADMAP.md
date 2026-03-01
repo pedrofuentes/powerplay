@@ -80,6 +80,19 @@
 - Session resume — agents remember prior context across CLI invocations
 - Agent output artifacts — files/commands tracked as structured artifacts
 
+### Phase 10: Cost Safeguards
+- Bounded manager loops — `decompose`, `streamDecompose`, `assignTasks`, `chat` capped at configurable `maxManagerIterations` (default: 20)
+- Budget re-check in all loops — `isOverBudget()` enforced after every API call in manager and orchestrator tool loops
+- Agent message rate limiting — `send_message` capped at `maxMessagesPerAgentPerTask` (default: 10) to prevent agent conversation loops
+- Max tasks per plan — `maxTasksPerPlan` (default: 25) limits task creation during decomposition
+- Per-task token cap — `maxTokensPerTask` (default: 100K) prevents a single runaway task from consuming the entire budget
+- Parallel execution throttle — `maxConcurrentTasks` (default: 5) semaphore for concurrent task execution
+- Provider circuit breaker — `circuitBreakerThreshold` (default: 5) consecutive failures opens circuit with exponential cooldown (30s–5min)
+- Earlier context compression — default threshold lowered from 70% to 50% of context window
+- Project disk budget — `maxDiskUsageMB` (default: 500) per-project cumulative file write limit
+- All limits configurable via `OrchestratorOptions`, support `0` = unlimited with startup warning
+- 9 new tests covering all safeguards
+
 ### Infrastructure
 - Test coverage expanded from 653 to 1264 tests
 - Background job system with worker process

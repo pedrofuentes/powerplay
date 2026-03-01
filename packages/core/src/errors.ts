@@ -35,6 +35,11 @@ export const ErrorCode = {
   // Budget / limit errors
   BUDGET_EXCEEDED: "BUDGET_EXCEEDED",
   MODEL_TOKEN_LIMIT: "MODEL_TOKEN_LIMIT",
+  ITERATION_LIMIT: "ITERATION_LIMIT",
+  TASK_LIMIT: "TASK_LIMIT",
+  MESSAGE_LIMIT: "MESSAGE_LIMIT",
+  DISK_BUDGET_EXCEEDED: "DISK_BUDGET_EXCEEDED",
+  CIRCUIT_OPEN: "CIRCUIT_OPEN",
 
   // Migration errors
   MIGRATION_ERROR: "MIGRATION_ERROR",
@@ -348,5 +353,85 @@ export class MigrationError extends PowerplayError {
     this.name = "MigrationError";
     this.fromVersion = fromVersion;
     this.toVersion = toVersion;
+  }
+}
+
+// ─── Safety Limit Errors ──────────────────────────────────────────────────────
+
+/** Thrown when a loop iteration limit is reached. @public */
+export class IterationLimitError extends PowerplayError {
+  readonly limit: number;
+  readonly context: string;
+
+  constructor(limit: number, context: string) {
+    super(
+      ErrorCode.ITERATION_LIMIT,
+      `Iteration limit (${limit}) reached in ${context}. This prevents runaway API calls. Increase maxManagerIterations if needed.`,
+    );
+    this.name = "IterationLimitError";
+    this.limit = limit;
+    this.context = context;
+  }
+}
+
+/** Thrown when the max tasks per plan limit is reached. @public */
+export class TaskLimitError extends PowerplayError {
+  readonly limit: number;
+
+  constructor(limit: number) {
+    super(
+      ErrorCode.TASK_LIMIT,
+      `Task creation limit (${limit}) reached. This prevents runaway task creation. Increase maxTasksPerPlan if needed.`,
+    );
+    this.name = "TaskLimitError";
+    this.limit = limit;
+  }
+}
+
+/** Thrown when an agent exceeds its message rate limit. @public */
+export class MessageLimitError extends PowerplayError {
+  readonly limit: number;
+  readonly agentId: string;
+
+  constructor(limit: number, agentId: string) {
+    super(
+      ErrorCode.MESSAGE_LIMIT,
+      `Agent "${agentId}" exceeded message limit (${limit}) for this task. This prevents agent conversation loops.`,
+    );
+    this.name = "MessageLimitError";
+    this.limit = limit;
+    this.agentId = agentId;
+  }
+}
+
+/** Thrown when the project disk usage budget is exceeded. @public */
+export class DiskBudgetExceededError extends PowerplayError {
+  readonly budgetMB: number;
+  readonly usedMB: number;
+
+  constructor(budgetMB: number, usedMB: number) {
+    super(
+      ErrorCode.DISK_BUDGET_EXCEEDED,
+      `Project disk budget exceeded: ${usedMB.toFixed(1)}MB used of ${budgetMB}MB allowed.`,
+    );
+    this.name = "DiskBudgetExceededError";
+    this.budgetMB = budgetMB;
+    this.usedMB = usedMB;
+  }
+}
+
+/** Thrown when a circuit breaker is open for a provider. @public */
+export class CircuitOpenError extends PowerplayError {
+  readonly provider: string;
+  readonly cooldownMs: number;
+
+  constructor(provider: string, cooldownMs: number) {
+    super(
+      ErrorCode.CIRCUIT_OPEN,
+      `Circuit breaker open for provider "${provider}". Too many consecutive failures. Retry after ${Math.ceil(cooldownMs / 1000)}s.`,
+    );
+    this.name = "CircuitOpenError";
+    this.provider = provider;
+    this.cooldownMs = cooldownMs;
   }
 }

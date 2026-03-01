@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 1591+ tests)
+pnpm test             # Run all tests (must pass — 1600+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -95,11 +95,13 @@ powerplay/
 - **Task dependencies:** The manager can set inter-task dependencies via the `set_dependency` tool during planning. The orchestrator respects these when scheduling execution.
 - **Agent-to-agent communication:** Agents can exchange messages directly via the `check_messages` tool, not just through the manager.
 - **Cost estimation:** Each task execution reports a per-task token breakdown (input/output tokens and estimated cost) in the execution summary.
-- **Hard budget stop:** A `BudgetExceededError` is thrown before any API call that would exceed the configured budget, preventing cost overruns.
+- **Hard budget stop:** A `BudgetExceededError` is thrown before any API call that would exceed the configured budget, preventing cost overruns. Budget is re-checked after every API call in all loops.
 - **Retry/recovery:** Transient API errors (rate limits, network timeouts) are retried automatically with exponential backoff.
+- **Circuit breaker:** After consecutive provider failures (default: 5), the circuit breaker opens with exponential cooldown to prevent wasting tokens on degraded providers.
 - **Session resume:** Agents remember prior context across CLI invocations, enabling continuity between `powerplay run` calls.
 - **Output artifacts:** Files created/deleted and command outputs are tracked as structured artifacts on each task result.
 - **Project boundary detection:** The orchestrator auto-detects the project root (via `package.json`, `.git`, etc.) for security trust and file scoping.
+- **Cost safeguards:** All manager loops are bounded (`maxManagerIterations`), task creation is capped (`maxTasksPerPlan`), per-task tokens are limited (`maxTokensPerTask`), parallel execution is throttled (`maxConcurrentTasks`), agent messages are rate-limited (`maxMessagesPerAgentPerTask`), and disk usage is budgeted (`maxDiskUsageMB`). All limits support `0` = unlimited with a startup warning.
 
 ## Domain Concepts
 
