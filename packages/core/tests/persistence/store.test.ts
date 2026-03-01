@@ -346,4 +346,77 @@ describe("JsonStore", () => {
     expect(loaded).not.toBeNull();
     expect(loaded!.id).toBe("!@#$%^&*()");
   });
+
+  // ── async methods ───────────────────────────────────────────────────────
+
+  describe("async methods", () => {
+    it("saveAsync and getAsync roundtrip", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      const entity = makeEntity({ id: "async-1", name: "async-entity", value: 99 });
+
+      await store.saveAsync(entity);
+      store.invalidateCache();
+      const loaded = await store.getAsync("async-1");
+
+      expect(loaded).not.toBeNull();
+      expect(loaded!.id).toBe("async-1");
+      expect(loaded!.name).toBe("async-entity");
+      expect(loaded!.value).toBe(99);
+      expect(loaded!.createdAt).toBeInstanceOf(Date);
+    });
+
+    it("listAsync returns all entities", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      await store.saveAsync(makeEntity({ id: "la-1", name: "alpha" }));
+      await store.saveAsync(makeEntity({ id: "la-2", name: "beta" }));
+      await store.saveAsync(makeEntity({ id: "la-3", name: "gamma" }));
+
+      store.invalidateCache();
+      const all = await store.listAsync();
+
+      expect(all).toHaveLength(3);
+      const ids = all.map((e) => e.id).sort();
+      expect(ids).toEqual(["la-1", "la-2", "la-3"]);
+    });
+
+    it("getAsync returns null for missing entity", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      const result = await store.getAsync("does-not-exist");
+      expect(result).toBeNull();
+    });
+
+    it("saveAsync updates cache when populated", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      // Populate cache via list
+      store.list();
+      await store.saveAsync(makeEntity({ id: "cached", name: "cached-entity" }));
+
+      // getAsync should find it from cache without disk read
+      const loaded = await store.getAsync("cached");
+      expect(loaded).not.toBeNull();
+      expect(loaded!.name).toBe("cached-entity");
+    });
+
+    it("listAsync skips corrupt files", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      await store.saveAsync(makeEntity({ id: "good-async" }));
+
+      writeFileSync(join(tmpDir, "items", "bad.json"), "<<<corrupt>>>", "utf-8");
+
+      store.invalidateCache();
+      const all = await store.listAsync();
+      expect(all).toHaveLength(1);
+      expect(all[0]!.id).toBe("good-async");
+    });
+
+    it("getAsync rejects empty id", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      await expect(store.getAsync("")).rejects.toThrow();
+    });
+
+    it("saveAsync rejects empty id", async () => {
+      const store = new JsonStore<TestEntity>("items", tmpDir);
+      await expect(store.saveAsync(makeEntity({ id: "" }))).rejects.toThrow();
+    });
+  });
 });

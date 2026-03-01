@@ -7,6 +7,7 @@ import {
   readdirSync,
   unlinkSync,
 } from "node:fs";
+import { readFile, writeFile, rename, mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { logger } from "../logger.js";
@@ -107,6 +108,59 @@ export class JsonStore<T extends { id: string }> {
   /** Force cache invalidation — next list()/get() will re-read from disk. */
   invalidateCache(): void {
     this.cache = null;
+  }
+
+  /** Async version of save() — uses non-blocking I/O. */
+  async saveAsync(entity: T): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    const filePath = join(this.dir, `${this.sanitizeId(entity.id)}.json`);
+    const tmpPath = filePath + ".tmp";
+    await writeFile(tmpPath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
+    await rename(tmpPath, filePath);
+    if (this.cache) {
+      this.cache.set(entity.id, entity);
+    }
+  }
+
+  /** Async version of get() — uses non-blocking I/O. */
+  async getAsync(id: string): Promise<T | null> {
+    if (this.cache) {
+      return this.cache.get(id) ?? null;
+    }
+
+    const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
+    try {
+      const content = await readFile(filePath, "utf-8");
+      return JSON.parse(content, dateReviver) as T;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      logger.warn("Failed to read store entry", { id, error: String(err) });
+      return null;
+    }
+  }
+
+  /** Async version of list() — uses non-blocking I/O. */
+  async listAsync(): Promise<T[]> {
+    if (this.cache) return Array.from(this.cache.values());
+
+    this.cache = new Map();
+    try {
+      const files = (await readdir(this.dir)).filter((f) => f.endsWith(".json"));
+      for (const file of files) {
+        try {
+          const content = await readFile(join(this.dir, file), "utf-8");
+          const entity = JSON.parse(content, dateReviver) as T;
+          this.cache.set(entity.id, entity);
+        } catch (err) {
+          logger.warn("Skipping corrupt store file", { file, error: String(err) });
+        }
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        logger.warn("Failed to list store directory", { dir: this.dir, error: String(err) });
+      }
+    }
+    return Array.from(this.cache.values());
   }
 
   get count(): number {
