@@ -1,11 +1,6 @@
 import type { AgentDefinition } from "../agents/types.js";
 import type { Task } from "../tasks/types.js";
-import type {
-  ExecutionContext,
-  ToolDefinition,
-  AgentRunResult,
-  StreamEvent,
-} from "./types.js";
+import type { ExecutionContext, ToolDefinition, AgentRunResult, StreamEvent } from "./types.js";
 import type { AgentExecutor } from "./executor.js";
 import { IterationLimitError, BudgetExceededError } from "../errors.js";
 import type { TokenTracker } from "./token-tracker.js";
@@ -21,6 +16,11 @@ export interface ManagerLimits {
 
 // ── ManagerAgent ─────────────────────────────────────────────────────────────
 
+/**
+ * Manager agent that decomposes objectives into tasks, assigns them to team members,
+ * and synthesizes results. Operates via AI-driven tool-call loops with bounded iterations.
+ * @public
+ */
 export class ManagerAgent {
   private managerDef: AgentDefinition;
   private context: ExecutionContext;
@@ -101,8 +101,7 @@ export class ManagerAgent {
       },
       {
         name: "assign_task",
-        description:
-          "Assign a task to a specific team member agent.",
+        description: "Assign a task to a specific team member agent.",
         input_schema: {
           type: "object",
           properties: {
@@ -120,23 +119,20 @@ export class ManagerAgent {
       },
       {
         name: "check_status",
-        description:
-          "Check the current status of all tasks or a specific task on the board.",
+        description: "Check the current status of all tasks or a specific task on the board.",
         input_schema: {
           type: "object",
           properties: {
             taskId: {
               type: "string",
-              description:
-                "Optional task ID to check. If not provided, returns all tasks.",
+              description: "Optional task ID to check. If not provided, returns all tasks.",
             },
           },
         },
       },
       {
         name: "send_message",
-        description:
-          "Send a message to a team member or the user through the message bus.",
+        description: "Send a message to a team member or the user through the message bus.",
         input_schema: {
           type: "object",
           properties: {
@@ -150,12 +146,7 @@ export class ManagerAgent {
             },
             type: {
               type: "string",
-              enum: [
-                "chat",
-                "delegation",
-                "status_update",
-                "result",
-              ],
+              enum: ["chat", "delegation", "status_update", "result"],
               description: "Type of message",
             },
           },
@@ -164,15 +155,13 @@ export class ManagerAgent {
       },
       {
         name: "request_approval",
-        description:
-          "Request approval from the user for a planned set of tasks before execution.",
+        description: "Request approval from the user for a planned set of tasks before execution.",
         input_schema: {
           type: "object",
           properties: {
             summary: {
               type: "string",
-              description:
-                "Summary of the plan requiring approval",
+              description: "Summary of the plan requiring approval",
             },
             taskIds: {
               type: "array",
@@ -204,8 +193,7 @@ export class ManagerAgent {
       },
       {
         name: "check_messages",
-        description:
-          "Check for messages from other agents.",
+        description: "Check for messages from other agents.",
         input_schema: {
           type: "object",
           properties: {
@@ -219,8 +207,7 @@ export class ManagerAgent {
       },
       {
         name: "mark_complete",
-        description:
-          "Mark a task as completed with a result summary.",
+        description: "Mark a task as completed with a result summary.",
         input_schema: {
           type: "object",
           properties: {
@@ -241,10 +228,7 @@ export class ManagerAgent {
 
   // ── Tool Call Handler ─────────────────────────────────────────────────
 
-  async handleToolCall(
-    name: string,
-    input: Record<string, unknown>,
-  ): Promise<string> {
+  async handleToolCall(name: string, input: Record<string, unknown>): Promise<string> {
     switch (name) {
       case "create_task": {
         // Enforce task creation limit
@@ -259,12 +243,7 @@ export class ManagerAgent {
           title: input.title as string,
           description: input.description as string,
           createdBy: this.managerDef.id,
-          priority: input.priority as
-            | "low"
-            | "medium"
-            | "high"
-            | "critical"
-            | undefined,
+          priority: input.priority as "low" | "medium" | "high" | "critical" | undefined,
           dependencies: (input.dependencies as string[]) ?? [],
         });
         this.taskCreationCount++;
@@ -290,9 +269,7 @@ export class ManagerAgent {
 
       case "check_status": {
         if (input.taskId) {
-          const task = this.context.taskBoard.getTask(
-            input.taskId as string,
-          );
+          const task = this.context.taskBoard.getTask(input.taskId as string);
           if (!task) {
             return JSON.stringify({
               success: false,
@@ -388,9 +365,7 @@ export class ManagerAgent {
 
       case "mark_complete": {
         // Transition to in_progress first if needed, then complete
-        const task = this.context.taskBoard.getTaskOrThrow(
-          input.taskId as string,
-        );
+        const task = this.context.taskBoard.getTaskOrThrow(input.taskId as string);
         if (task.status === "in_progress" || task.status === "review") {
           const completed = this.context.taskBoard.complete(
             input.taskId as string,
@@ -441,6 +416,12 @@ export class ManagerAgent {
 
   // ── Decompose Objective ───────────────────────────────────────────────
 
+  /**
+   * Decomposes an objective into concrete tasks using AI-driven tool calls.
+   * @param objective - High-level goal to break down
+   * @returns Array of created tasks
+   * @public
+   */
   async decompose(objective: string): Promise<Task[]> {
     const sid = this.ensureSession();
     const tools = this.getManagerTools();
@@ -546,11 +527,7 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
       currentToolCalls = [];
       const toolResultsSummary = `Tool calls processed. ${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
 
-      for await (const event of this.executor.stream(
-        sid,
-        toolResultsSummary,
-        tools,
-      )) {
+      for await (const event of this.executor.stream(sid, toolResultsSummary, tools)) {
         if (event.type === "tool_use") {
           currentToolCalls.push({
             id: event.id,
@@ -619,6 +596,12 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
 
   // ── Assign Tasks ──────────────────────────────────────────────────────
 
+  /**
+   * Assigns tasks to the most suitable team members based on their skills.
+   * @param tasks - Tasks to assign
+   * @returns Array of assigned tasks
+   * @public
+   */
   async assignTasks(tasks: Task[]): Promise<Task[]> {
     const sid = this.ensureSession();
     const tools = this.getManagerTools();
@@ -671,6 +654,12 @@ Assign each task to the best-suited team member based on their skills.`;
 
   // ── Synthesize Results ────────────────────────────────────────────────
 
+  /**
+   * Synthesizes a summary from completed task results.
+   * @param completedTasks - Tasks with results to summarize
+   * @returns Comprehensive summary of accomplished work
+   * @public
+   */
   async synthesize(completedTasks: Task[]): Promise<string> {
     const sid = this.ensureSession();
 
@@ -678,8 +667,7 @@ Assign each task to the best-suited team member based on their skills.`;
     this.checkBudget();
 
     const taskSummaries = completedTasks.map(
-      (t) =>
-        `- ${t.title}: ${t.result ?? "No result provided"}`,
+      (t) => `- ${t.title}: ${t.result ?? "No result provided"}`,
     );
 
     const prompt = `The following tasks have been completed. Synthesize a comprehensive summary of all results:

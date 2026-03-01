@@ -42,7 +42,9 @@ export interface SecurityManagerOptions {
 }
 
 /**
- * Security manager that coordinates validation and approval.
+ * Defense-in-depth security coordinator that validates commands, file operations,
+ * and tool calls against configurable policies, with audit logging and rate limiting.
+ * @public
  */
 export class SecurityManager {
   private policy: SecurityPolicy;
