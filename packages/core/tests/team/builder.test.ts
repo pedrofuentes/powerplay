@@ -175,10 +175,7 @@ describe("TeamBuilder", () => {
     it("throws when adding a member whose id matches the manager", () => {
       const leader = makeAgent({ id: "leader-1" });
 
-      const builder = new TeamBuilder()
-        .setName("Team")
-        .setDescription("")
-        .setManager(leader);
+      const builder = new TeamBuilder().setName("Team").setDescription("").setManager(leader);
 
       expect(() => builder.addMember(makeAgent({ id: "leader-1" }))).toThrow(
         'Agent "leader-1" is already the team manager',
@@ -189,9 +186,9 @@ describe("TeamBuilder", () => {
       const leader = makeAgent({ id: "leader-1" });
       const dupes = [makeAgent({ id: "d-1" }), makeAgent({ id: "d-1" })];
 
-      expect(() =>
-        TeamBuilder.fromAgents("Team", "desc", leader, dupes),
-      ).toThrow('Member with agent id "d-1" already exists in the team');
+      expect(() => TeamBuilder.fromAgents("Team", "desc", leader, dupes)).toThrow(
+        'Member with agent id "d-1" already exists in the team',
+      );
     });
   });
 
@@ -210,6 +207,29 @@ describe("TeamBuilder", () => {
       expect(team.manager.id).toBe("leader-1");
       expect(team.members).toHaveLength(0);
       expect(team.name).toBe("Solo Team");
+    });
+  });
+
+  // ── Whitespace-only name validation ──────────────────────────────────
+
+  describe("whitespace-only names", () => {
+    it("throws when building with a whitespace-only name", () => {
+      const leader = makeAgent({ id: "leader-1" });
+      const builder = new TeamBuilder().setName("   ").setDescription("desc").setManager(leader);
+
+      expect(() => builder.build()).toThrow();
+    });
+
+    it("throws when building with a tab-only name", () => {
+      const leader = makeAgent({ id: "leader-1" });
+      const builder = new TeamBuilder().setName("\t\n").setDescription("desc").setManager(leader);
+
+      expect(() => builder.build()).toThrow();
+    });
+
+    it("throws when fromAgents receives a whitespace-only name", () => {
+      const leader = makeAgent({ id: "leader-1" });
+      expect(() => TeamBuilder.fromAgents("   ", "desc", leader, [])).toThrow();
     });
   });
 });

@@ -64,9 +64,7 @@ describe("Migration system", () => {
     const registry = createMigrationRegistry();
     registry.currentVersion = 3; // pretend we need v1→v3 but skip registering v1→v2
 
-    expect(() => migrateData({ __version: 1 }, registry)).toThrow(
-      MigrationError,
-    );
+    expect(() => migrateData({ __version: 1 }, registry)).toThrow(MigrationError);
   });
 
   it("throws MigrationError when migration function throws", () => {
@@ -96,5 +94,31 @@ describe("Migration system", () => {
     const result = migrateData({ name: "old" }, registry);
     expect(result.upgraded).toBe(true);
     expect(result.__version).toBe(2);
+  });
+
+  it("throws MigrationError when data version exceeds current version (forward compat)", () => {
+    const registry = createMigrationRegistry();
+    registerMigration(registry, 1, (data) => ({ ...data, v2: true }));
+    // registry.currentVersion is now 2
+
+    // Data from a future version (e.g. downgrade scenario)
+    const futureData = { __version: 99, name: "future" };
+    expect(() => migrateData(futureData, registry)).toThrow(MigrationError);
+  });
+
+  it("throws MigrationError when data version is one above current (off-by-one)", () => {
+    const registry = createMigrationRegistry();
+    // currentVersion = 1, no migrations registered
+    const data = { __version: 2, name: "newer" };
+    expect(() => migrateData(data, registry)).toThrow(MigrationError);
+  });
+
+  it("does not throw when data version equals current version", () => {
+    const registry = createMigrationRegistry();
+    registerMigration(registry, 1, (data) => ({ ...data, v2: true }));
+    // currentVersion = 2
+    const data = { __version: 2, name: "current" };
+    const result = migrateData(data, registry);
+    expect(result.name).toBe("current");
   });
 });

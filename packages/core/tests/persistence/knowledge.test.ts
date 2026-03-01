@@ -116,9 +116,7 @@ describe("KnowledgeStore", () => {
     });
 
     it("removes stop words", () => {
-      const keywords = store.extractKeywords(
-        "the user should be able to create a new task",
-      );
+      const keywords = store.extractKeywords("the user should be able to create a new task");
       expect(keywords.has("the")).toBe(false);
       expect(keywords.has("should")).toBe(false);
       expect(keywords.has("able")).toBe(true);
@@ -210,6 +208,19 @@ describe("KnowledgeStore", () => {
 
       expect(s1).toBeGreaterThan(s2);
       expect(s2).toBeGreaterThan(s3);
+    });
+
+    it("returns 0 for an invalid Date (NaN getTime)", () => {
+      const invalidDate = new Date("not-a-date");
+      const score = store.computeRecencyScore(invalidDate);
+      expect(score).toBe(0);
+      expect(Number.isFinite(score)).toBe(true);
+    });
+
+    it("returns 0 for a Date constructed from NaN", () => {
+      const nanDate = new Date(NaN);
+      const score = store.computeRecencyScore(nanDate);
+      expect(score).toBe(0);
     });
   });
 

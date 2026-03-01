@@ -31,17 +31,93 @@ export interface ScoredEntry {
 // ── Stop Words ───────────────────────────────────────────────────────────────
 
 const STOP_WORDS = new Set([
-  "the", "a", "an", "is", "are", "was", "were", "be", "been",
-  "being", "have", "has", "had", "do", "does", "did", "will",
-  "would", "could", "should", "may", "might", "shall", "can",
-  "to", "of", "in", "for", "on", "with", "at", "by", "from",
-  "as", "into", "through", "during", "before", "after", "above",
-  "below", "between", "and", "but", "or", "not", "no", "nor",
-  "so", "yet", "both", "either", "neither", "each", "every",
-  "all", "any", "few", "more", "most", "other", "some", "such",
-  "than", "too", "very", "just", "that", "this", "these", "those",
-  "it", "its", "i", "me", "my", "we", "our", "you", "your",
-  "he", "she", "they", "them", "his", "her", "their",
+  "the",
+  "a",
+  "an",
+  "is",
+  "are",
+  "was",
+  "were",
+  "be",
+  "been",
+  "being",
+  "have",
+  "has",
+  "had",
+  "do",
+  "does",
+  "did",
+  "will",
+  "would",
+  "could",
+  "should",
+  "may",
+  "might",
+  "shall",
+  "can",
+  "to",
+  "of",
+  "in",
+  "for",
+  "on",
+  "with",
+  "at",
+  "by",
+  "from",
+  "as",
+  "into",
+  "through",
+  "during",
+  "before",
+  "after",
+  "above",
+  "below",
+  "between",
+  "and",
+  "but",
+  "or",
+  "not",
+  "no",
+  "nor",
+  "so",
+  "yet",
+  "both",
+  "either",
+  "neither",
+  "each",
+  "every",
+  "all",
+  "any",
+  "few",
+  "more",
+  "most",
+  "other",
+  "some",
+  "such",
+  "than",
+  "too",
+  "very",
+  "just",
+  "that",
+  "this",
+  "these",
+  "those",
+  "it",
+  "its",
+  "i",
+  "me",
+  "my",
+  "we",
+  "our",
+  "you",
+  "your",
+  "he",
+  "she",
+  "they",
+  "them",
+  "his",
+  "her",
+  "their",
 ]);
 
 // ── KnowledgeStore ───────────────────────────────────────────────────────────
@@ -93,17 +169,12 @@ export class KnowledgeStore {
     const queryWords = this.extractKeywords(query.text);
 
     const scored: ScoredEntry[] = entries.map((entry) => {
-      const entryWords = this.extractKeywords(
-        `${entry.content} ${entry.tags.join(" ")}`,
-      );
+      const entryWords = this.extractKeywords(`${entry.content} ${entry.tags.join(" ")}`);
       const keywordOverlap = this.computeKeywordOverlap(queryWords, entryWords);
       const recencyScore = this.computeRecencyScore(entry.createdAt);
       const importance = entry.importance;
 
-      const score =
-        keywordOverlap * 0.4 +
-        recencyScore * 0.3 +
-        importance * 0.3;
+      const score = keywordOverlap * 0.4 + recencyScore * 0.3 + importance * 0.3;
 
       return { entry, score };
     });
@@ -126,10 +197,7 @@ export class KnowledgeStore {
     );
   }
 
-  computeKeywordOverlap(
-    queryWords: Set<string>,
-    entryWords: Set<string>,
-  ): number {
+  computeKeywordOverlap(queryWords: Set<string>, entryWords: Set<string>): number {
     if (queryWords.size === 0 || entryWords.size === 0) return 0;
     let intersection = 0;
     for (const word of queryWords) {
@@ -139,9 +207,10 @@ export class KnowledgeStore {
   }
 
   computeRecencyScore(createdAt: Date): number {
+    const ts = createdAt.getTime();
+    if (isNaN(ts)) return 0;
     const now = Date.now();
-    const daysSinceCreation =
-      (now - createdAt.getTime()) / (1000 * 60 * 60 * 24);
+    const daysSinceCreation = (now - ts) / (1000 * 60 * 60 * 24);
     return 1 / (1 + daysSinceCreation / 30);
   }
 }

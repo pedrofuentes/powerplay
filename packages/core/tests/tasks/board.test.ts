@@ -21,13 +21,9 @@ function makeTaskInput(overrides: Partial<CreateTaskInput> = {}): CreateTaskInpu
 }
 
 /** Shorthand: creates a task on a board and returns it. */
-function addTask(
-  board: TaskBoard,
-  overrides: Partial<CreateTaskInput> = {},
-): Task {
+function addTask(board: TaskBoard, overrides: Partial<CreateTaskInput> = {}): Task {
   return board.createTask(makeTaskInput(overrides));
 }
-
 
 /** Builds a complete Task object for importTask tests. */
 function makeFullTask(overrides: Partial<Task> = {}): Task {
@@ -162,9 +158,7 @@ describe("TaskBoard", () => {
     });
 
     it("throws when the task is not found", () => {
-      expect(() => board.getTaskOrThrow("missing")).toThrow(
-        'Task "missing" not found',
-      );
+      expect(() => board.getTaskOrThrow("missing")).toThrow('Task "missing" not found');
     });
   });
 
@@ -214,9 +208,7 @@ describe("TaskBoard", () => {
       addTask(board, { assignee: "agent-a", status: "planned" });
       addTask(board, { assignee: "agent-a" }); // pending
       addTask(board, { assignee: "agent-b", status: "planned" });
-      expect(
-        board.listTasks({ status: "planned", assignee: "agent-a" }),
-      ).toHaveLength(1);
+      expect(board.listTasks({ status: "planned", assignee: "agent-a" })).toHaveLength(1);
     });
   });
 
@@ -301,9 +293,7 @@ describe("TaskBoard", () => {
       const originalUpdatedAt = task.updatedAt;
       // Small delay to ensure timestamp difference
       const updated = board.transition(task.id, "planned");
-      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
-        originalUpdatedAt.getTime(),
-      );
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(originalUpdatedAt.getTime());
     });
 
     it("blocks transition to in_progress when dependencies are not completed", () => {
@@ -315,9 +305,7 @@ describe("TaskBoard", () => {
         status: "approved",
         dependencies: [dep.id],
       });
-      expect(() => board.transition(task.id, "in_progress")).toThrow(
-        "unfinished dependencies",
-      );
+      expect(() => board.transition(task.id, "in_progress")).toThrow("unfinished dependencies");
     });
 
     it("allows transition to in_progress when all dependencies are completed", () => {
@@ -353,17 +341,13 @@ describe("TaskBoard", () => {
     });
 
     it("throws when assigning a non-existent task", () => {
-      expect(() => board.assignTask("nope", "agent-1")).toThrow(
-        'Task "nope" not found',
-      );
+      expect(() => board.assignTask("nope", "agent-1")).toThrow('Task "nope" not found');
     });
 
     it("updates the updatedAt timestamp", () => {
       const task = addTask(board);
       const updated = board.assignTask(task.id, "agent-1");
-      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
-        task.updatedAt.getTime(),
-      );
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(task.updatedAt.getTime());
     });
   });
 
@@ -385,9 +369,7 @@ describe("TaskBoard", () => {
     });
 
     it("throws for non-existent task", () => {
-      expect(() => board.submitPlan("missing", "plan")).toThrow(
-        'Task "missing" not found',
-      );
+      expect(() => board.submitPlan("missing", "plan")).toThrow('Task "missing" not found');
     });
   });
 
@@ -408,9 +390,7 @@ describe("TaskBoard", () => {
     });
 
     it("throws for non-existent task", () => {
-      expect(() => board.approve("ghost")).toThrow(
-        'Task "ghost" not found',
-      );
+      expect(() => board.approve("ghost")).toThrow('Task "ghost" not found');
     });
   });
 
@@ -461,9 +441,7 @@ describe("TaskBoard", () => {
     });
 
     it("throws for non-existent task", () => {
-      expect(() => board.reject("missing", "reason")).toThrow(
-        'Task "missing" not found',
-      );
+      expect(() => board.reject("missing", "reason")).toThrow('Task "missing" not found');
     });
   });
 
@@ -498,9 +476,7 @@ describe("TaskBoard", () => {
     });
 
     it("throws for non-existent task", () => {
-      expect(() => board.complete("nope", "result")).toThrow(
-        'Task "nope" not found',
-      );
+      expect(() => board.complete("nope", "result")).toThrow('Task "nope" not found');
     });
   });
 
@@ -814,16 +790,14 @@ describe("TaskBoard", () => {
     it("updates the updatedAt timestamp", () => {
       const task = addTask(board);
       const updated = board.updateTask(task.id, { title: "Changed" });
-      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
-        task.updatedAt.getTime(),
-      );
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(task.updatedAt.getTime());
     });
 
     it("validates status transition on update", () => {
       const task = addTask(board); // pending
-      expect(() =>
-        board.updateTask(task.id, { status: "completed" }),
-      ).toThrow('Invalid transition from "pending" to "completed"');
+      expect(() => board.updateTask(task.id, { status: "completed" })).toThrow(
+        'Invalid transition from "pending" to "completed"',
+      );
     });
 
     it("allows updating status via updateTask for valid transitions", () => {
@@ -833,16 +807,12 @@ describe("TaskBoard", () => {
     });
 
     it("throws when updating non-existent task", () => {
-      expect(() =>
-        board.updateTask("ghost", { title: "nope" }),
-      ).toThrow('Task "ghost" not found');
+      expect(() => board.updateTask("ghost", { title: "nope" })).toThrow('Task "ghost" not found');
     });
 
     it("rejects invalid field values via Zod", () => {
       const task = addTask(board);
-      expect(() =>
-        board.updateTask(task.id, { title: "" }),
-      ).toThrow();
+      expect(() => board.updateTask(task.id, { title: "" })).toThrow();
     });
   });
 
@@ -992,6 +962,65 @@ describe("TaskBoard", () => {
       expect(task.plan).toBeUndefined();
       expect(task.result).toBeUndefined();
       expect(task.priority).toBeUndefined();
+    });
+
+    it("rejects whitespace-only title", () => {
+      expect(() => addTask(board, { title: "   " })).toThrow();
+    });
+
+    it("rejects whitespace-only createdBy", () => {
+      expect(() => addTask(board, { createdBy: "   " })).toThrow();
+    });
+  });
+
+  // ── addDependency ─────────────────────────────────────────────────────
+
+  describe("addDependency", () => {
+    it("adds a dependency between two tasks", () => {
+      const t1 = addTask(board, { title: "Task 1" });
+      const t2 = addTask(board, { title: "Task 2" });
+      board.addDependency(t2.id, t1.id);
+      const updated = board.getTaskOrThrow(t2.id);
+      expect(updated.dependencies).toContain(t1.id);
+    });
+
+    it("prevents circular dependencies", () => {
+      const t1 = addTask(board, { title: "Task 1" });
+      const t2 = addTask(board, { title: "Task 2" });
+      board.addDependency(t2.id, t1.id);
+      expect(() => board.addDependency(t1.id, t2.id)).toThrow(/circular/i);
+    });
+
+    it("prevents self-dependency via addDependency", () => {
+      const t1 = addTask(board, { title: "Task 1" });
+      expect(() => board.addDependency(t1.id, t1.id)).toThrow(/circular/i);
+    });
+
+    it("does not add duplicate dependency", () => {
+      const t1 = addTask(board, { title: "Task 1" });
+      const t2 = addTask(board, { title: "Task 2" });
+      board.addDependency(t2.id, t1.id);
+      board.addDependency(t2.id, t1.id); // idempotent
+      const updated = board.getTaskOrThrow(t2.id);
+      expect(updated.dependencies.filter((d) => d === t1.id)).toHaveLength(1);
+    });
+
+    it("throws when adding dependency to a completed task", () => {
+      const t1 = addTask(board, { title: "Dep", status: "in_progress" });
+      const t2 = addTask(board, { title: "Main", status: "in_progress" });
+      board.complete(t2.id, "done");
+      expect(() => board.addDependency(t2.id, t1.id)).toThrow(
+        /completed.*cannot.*dependenc|cannot.*add.*dependenc.*completed/i,
+      );
+    });
+
+    it("throws when adding dependency to a rejected task", () => {
+      const t1 = addTask(board, { title: "Dep" });
+      const t2 = addTask(board, { title: "Main" });
+      board.reject(t2.id, "nope");
+      expect(() => board.addDependency(t2.id, t1.id)).toThrow(
+        /rejected.*cannot.*dependenc|cannot.*add.*dependenc.*rejected/i,
+      );
     });
   });
 
@@ -1168,9 +1197,7 @@ describe("TaskBoard", () => {
     });
 
     it("can import multiple tasks and interact between them", () => {
-      board.importTask(
-        makeFullTask({ id: "task-a", status: "in_progress", title: "Task A" }),
-      );
+      board.importTask(makeFullTask({ id: "task-a", status: "in_progress", title: "Task A" }));
       board.importTask(
         makeFullTask({
           id: "task-b",
