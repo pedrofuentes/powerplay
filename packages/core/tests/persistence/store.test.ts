@@ -91,9 +91,7 @@ describe("JsonStore", () => {
 
     expect(loaded.nested).toBeDefined();
     expect(loaded.nested!.date).toBeInstanceOf(Date);
-    expect(loaded.nested!.date.toISOString()).toBe(
-      "2025-01-01T00:00:00.000Z",
-    );
+    expect(loaded.nested!.date.toISOString()).toBe("2025-01-01T00:00:00.000Z");
   });
 
   // ── list ──────────────────────────────────────────────────────────────────
@@ -318,5 +316,34 @@ describe("JsonStore", () => {
 
     const all = store.list();
     expect(all).toHaveLength(count);
+  });
+
+  it("should throw when saving an entity with empty id", () => {
+    const store = new JsonStore<TestEntity>("items", tmpDir);
+    expect(() => store.save(makeEntity({ id: "" }))).toThrow();
+  });
+
+  it("should throw when getting with empty id", () => {
+    const store = new JsonStore<TestEntity>("items", tmpDir);
+    expect(() => store.get("")).toThrow();
+  });
+
+  it("should throw when deleting with empty id", () => {
+    const store = new JsonStore<TestEntity>("items", tmpDir);
+    expect(() => store.delete("")).toThrow();
+  });
+
+  it("should throw when checking exists with empty id", () => {
+    const store = new JsonStore<TestEntity>("items", tmpDir);
+    expect(() => store.exists("")).toThrow();
+  });
+
+  it("should handle IDs that sanitize to all underscores", () => {
+    const store = new JsonStore<TestEntity>("items", tmpDir);
+    // All special chars get replaced with underscores — still a valid filename
+    store.save(makeEntity({ id: "!@#$%^&*()" }));
+    const loaded = store.get("!@#$%^&*()");
+    expect(loaded).not.toBeNull();
+    expect(loaded!.id).toBe("!@#$%^&*()");
   });
 });

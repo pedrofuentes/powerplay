@@ -10,6 +10,7 @@ import {
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { logger } from "../logger.js";
+import { ValidationError } from "../errors.js";
 
 /**
  * Returns the default data directory lazily to prevent bundler
@@ -76,9 +77,7 @@ export class JsonStore<T extends { id: string }> {
 
   clear(): void {
     if (!existsSync(this.dir)) return;
-    for (const file of readdirSync(this.dir).filter((f) =>
-      f.endsWith(".json")
-    )) {
+    for (const file of readdirSync(this.dir).filter((f) => f.endsWith(".json"))) {
       unlinkSync(join(this.dir, file));
     }
   }
@@ -89,7 +88,13 @@ export class JsonStore<T extends { id: string }> {
   }
 
   private sanitizeId(id: string): string {
-    return id.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const sanitized = id.replace(/[^a-zA-Z0-9_-]/g, "_");
+    if (sanitized.length === 0) {
+      throw new ValidationError(
+        `Invalid id: "${id}" produces an empty filename after sanitization`,
+      );
+    }
+    return sanitized;
   }
 }
 

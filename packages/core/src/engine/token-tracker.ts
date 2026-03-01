@@ -7,7 +7,7 @@
  * @public
  */
 
-import { BudgetExceededError } from "../errors.js";
+import { BudgetExceededError, ValidationError } from "../errors.js";
 
 /** Record of token usage for a single operation. */
 export interface TokenUsage {
@@ -46,6 +46,10 @@ export class TokenTracker {
    * Record token usage from an operation. Throws if budget would be exceeded.
    */
   record(usage: TokenUsage): void {
+    if (usage.inputTokens < 0 || usage.outputTokens < 0) {
+      throw new ValidationError("Token counts must be non-negative");
+    }
+
     const totalAfter = this.totalTokens + usage.inputTokens + usage.outputTokens;
 
     if (this.budgetTokens !== undefined && totalAfter > this.budgetTokens) {
@@ -57,10 +61,7 @@ export class TokenTracker {
 
   /** Get total tokens consumed so far. */
   get totalTokens(): number {
-    return this.records.reduce(
-      (sum, r) => sum + r.inputTokens + r.outputTokens,
-      0,
-    );
+    return this.records.reduce((sum, r) => sum + r.inputTokens + r.outputTokens, 0);
   }
 
   /** Get total input tokens. */
@@ -82,6 +83,7 @@ export class TokenTracker {
   /** Get budget utilization as a percentage (undefined if no budget set). */
   get budgetUtilization(): number | undefined {
     if (this.budgetTokens === undefined) return undefined;
+    if (this.budgetTokens === 0) return this.totalTokens === 0 ? 0 : 100;
     return (this.totalTokens / this.budgetTokens) * 100;
   }
 

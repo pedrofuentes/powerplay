@@ -63,11 +63,7 @@ export class TaskBoard {
     return task;
   }
 
-  listTasks(filter?: {
-    status?: TaskStatus;
-    assignee?: string;
-    parentTask?: string;
-  }): Task[] {
+  listTasks(filter?: { status?: TaskStatus; assignee?: string; parentTask?: string }): Task[] {
     let result = Array.from(this.tasks.values());
 
     if (filter?.status) {
@@ -83,10 +79,7 @@ export class TaskBoard {
     return result;
   }
 
-  updateTask(
-    id: string,
-    updates: Partial<Omit<Task, "id" | "createdAt">>,
-  ): Task {
+  updateTask(id: string, updates: Partial<Omit<Task, "id" | "createdAt">>): Task {
     const existing = this.getTaskOrThrow(id);
 
     // If status is being changed, validate the transition
@@ -252,6 +245,10 @@ export class TaskBoard {
     const task = this.getTaskOrThrow(taskId);
     // Verify the dependency task exists
     this.getTaskOrThrow(dependsOnId);
+
+    if (task.status === "completed" || task.status === "rejected") {
+      throw new Error(`Cannot add dependency to task "${taskId}": task is ${task.status}`);
+    }
 
     if (this.wouldCreateCycle(taskId, dependsOnId)) {
       throw new Error(

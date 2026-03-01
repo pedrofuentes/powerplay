@@ -101,4 +101,47 @@ describe("TokenTracker", () => {
     expect(tracker.totalTokens).toBe(0);
     expect(tracker.getRecords()).toHaveLength(0);
   });
+
+  it("rejects negative inputTokens", () => {
+    const tracker = new TokenTracker(1000);
+    expect(() =>
+      tracker.record({ inputTokens: -100, outputTokens: 50, timestamp: new Date() }),
+    ).toThrow();
+  });
+
+  it("rejects negative outputTokens", () => {
+    const tracker = new TokenTracker(1000);
+    expect(() =>
+      tracker.record({ inputTokens: 50, outputTokens: -100, timestamp: new Date() }),
+    ).toThrow();
+  });
+
+  it("does not accept negative tokens to reduce total and bypass budget", () => {
+    const tracker = new TokenTracker(200);
+    tracker.record({ inputTokens: 150, outputTokens: 0, timestamp: new Date() });
+    // Without validation, a malicious -100 would reduce total to 50, allowing more usage
+    expect(() =>
+      tracker.record({ inputTokens: -100, outputTokens: 0, timestamp: new Date() }),
+    ).toThrow();
+    expect(tracker.totalTokens).toBe(150);
+  });
+
+  it("returns finite budgetUtilization when budget is zero", () => {
+    const tracker = new TokenTracker(0);
+    const util = tracker.budgetUtilization;
+    expect(util).toBeDefined();
+    expect(Number.isFinite(util!)).toBe(true);
+  });
+
+  it("isOverBudget returns true immediately with zero budget", () => {
+    const tracker = new TokenTracker(0);
+    expect(tracker.isOverBudget()).toBe(true);
+  });
+
+  it("throws on any record when budget is zero", () => {
+    const tracker = new TokenTracker(0);
+    expect(() =>
+      tracker.record({ inputTokens: 1, outputTokens: 0, timestamp: new Date() }),
+    ).toThrow(BudgetExceededError);
+  });
 });

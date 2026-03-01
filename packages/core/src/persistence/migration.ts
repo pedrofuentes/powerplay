@@ -64,6 +64,15 @@ export function migrateData(
   registry: MigrationRegistry,
 ): Record<string, unknown> {
   const dataVersion = typeof data.__version === "number" ? data.__version : 1;
+
+  if (dataVersion > registry.currentVersion) {
+    throw new MigrationError(
+      dataVersion,
+      registry.currentVersion,
+      `Data version ${dataVersion} is newer than current version ${registry.currentVersion}. Cannot downgrade.`,
+    );
+  }
+
   let current = { ...data };
   let version = dataVersion;
 

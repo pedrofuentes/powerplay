@@ -22,11 +22,17 @@ export type TaskPriority = z.infer<typeof TaskPriority>;
 
 export const TaskSchema = z.object({
   id: z.string().min(1),
-  title: z.string().min(1),
+  title: z
+    .string()
+    .min(1)
+    .refine((s) => s.trim().length > 0, { message: "Title must not be whitespace-only" }),
   description: z.string(),
   status: TaskStatus,
   assignee: z.string().optional(),
-  createdBy: z.string().min(1),
+  createdBy: z
+    .string()
+    .min(1)
+    .refine((s) => s.trim().length > 0, { message: "createdBy must not be whitespace-only" }),
   dependencies: z.array(z.string()),
   subtasks: z.array(z.string()),
   parentTask: z.string().optional(),
@@ -43,9 +49,15 @@ export type Task = z.infer<typeof TaskSchema>;
 // ── CreateTaskInput ──────────────────────────────────────────────────────────
 
 export const CreateTaskInputSchema = z.object({
-  title: z.string().min(1),
+  title: z
+    .string()
+    .min(1)
+    .refine((s) => s.trim().length > 0, { message: "Title must not be whitespace-only" }),
   description: z.string(),
-  createdBy: z.string().min(1),
+  createdBy: z
+    .string()
+    .min(1)
+    .refine((s) => s.trim().length > 0, { message: "createdBy must not be whitespace-only" }),
   status: TaskStatus.optional(),
   assignee: z.string().optional(),
   dependencies: z.array(z.string()).optional(),
