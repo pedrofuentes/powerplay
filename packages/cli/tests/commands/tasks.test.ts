@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const mockTaskStore = {
   list: vi.fn(() => []),
   listByTeam: vi.fn(() => []),
+  get: vi.fn(() => null),
   clearByTeam: vi.fn(),
   clear: vi.fn(),
 };
@@ -227,5 +228,54 @@ describe("powerplay tasks list", () => {
 
     expect(mockTaskStore.listByTeam).not.toHaveBeenCalled();
     expect(captured.warn.length + captured.error.length).toBeGreaterThan(0);
+  });
+});
+
+describe("powerplay tasks show", () => {
+  beforeEach(() => {
+    clearCaptured();
+    for (const key of Object.keys(mockConfig)) delete mockConfig[key];
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("shows task details for a valid ID", async () => {
+    mockTaskStore.get.mockReturnValue({
+      id: "t-1",
+      title: "Build API",
+      description: "Build the REST API",
+      status: "in_progress",
+      priority: "high",
+      assignee: "dev-1",
+      dependencies: ["t-0"],
+      result: "Done building",
+      createdAt: new Date("2025-06-01T00:00:00.000Z"),
+      updatedAt: new Date("2025-06-02T00:00:00.000Z"),
+    });
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "t-1"]);
+
+    expect(mockTaskStore.get).toHaveBeenCalledWith("t-1");
+    expect(captured.header.some((h) => h.includes("Build API"))).toBe(true);
+    expect(captured.info.some((m) => m.includes("t-1"))).toBe(true);
+    expect(captured.info.some((m) => m.includes("in_progress") || m.includes("in progress"))).toBe(
+      true,
+    );
+    expect(captured.info.some((m) => m.includes("high"))).toBe(true);
+    expect(captured.info.some((m) => m.includes("dev-1"))).toBe(true);
+    expect(captured.info.some((m) => m.includes("Build the REST API"))).toBe(true);
+  });
+
+  it("shows error for invalid ID", async () => {
+    mockTaskStore.get.mockReturnValue(null);
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "nonexistent"]);
+
+    expect(mockTaskStore.get).toHaveBeenCalledWith("nonexistent");
+    expect(captured.error.some((m) => m.toLowerCase().includes("not found"))).toBe(true);
   });
 });

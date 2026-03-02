@@ -7,6 +7,7 @@ import {
   success,
   error,
   info,
+  dim,
   table,
   taskStatus as formatTaskStatus,
 } from "../utils/output.js";
@@ -19,6 +20,7 @@ export function createTasksCommand(): Command {
 
   cmd.addCommand(createClearSubcommand());
   cmd.addCommand(createListSubcommand());
+  cmd.addCommand(createShowSubcommand());
 
   return cmd;
 }
@@ -95,4 +97,43 @@ function createListSubcommand(): Command {
       error(err instanceof Error ? err.message : String(err));
     }
   });
+}
+
+// ── show subcommand ──────────────────────────────────────────────────────────
+
+function createShowSubcommand(): Command {
+  return new Command("show")
+    .description("Show detailed information about a task")
+    .argument("<taskId>", "Task ID to show")
+    .action(async (taskId: string) => {
+      try {
+        const taskStore = new TaskStore();
+        const task = taskStore.get(taskId);
+
+        if (!task) {
+          error(`Task "${taskId}" not found.`);
+          return;
+        }
+
+        header(task.title);
+        info(`ID: ${task.id}`);
+        info(`Status: ${task.status}`);
+        info(`Priority: ${task.priority ?? "medium"}`);
+        info(`Assignee: ${task.assignee ?? "unassigned"}`);
+        info(`Description: ${task.description}`);
+
+        if (task.dependencies.length > 0) {
+          info(`Dependencies: ${task.dependencies.join(", ")}`);
+        }
+
+        if (task.result) {
+          info(`Result: ${task.result}`);
+        }
+
+        dim(`Created: ${task.createdAt.toISOString()}`);
+        dim(`Updated: ${task.updatedAt.toISOString()}`);
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      }
+    });
 }
