@@ -158,6 +158,7 @@ Talk to the manager to ask questions, adjust priorities, or get a status update.
 powerplay chat                      # Chat with the manager
 powerplay chat architect            # Chat with the architect
 powerplay chat developer            # Chat with a developer
+powerplay chat --team myteam        # Chat using a specific team
 ```
 
 ### TL;DR — the 5 commands
@@ -199,7 +200,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay tasks list`                  | List tasks for the active team                           |
 | `powerplay tasks clear`                 | Clear all tasks for the active team                      |
 | `powerplay status`                      | Show team and task dashboard                             |
-| `powerplay chat [agent]`                | Interactive chat with an agent                           |
+| `powerplay chat [agent]`                | Interactive chat with an agent (`--team <name>` for cross-team) |
 | `powerplay models`                      | List available AI models for the current provider        |
 | `powerplay jobs`                        | Manage background jobs                                   |
 | `powerplay security status`             | Show security configuration                              |

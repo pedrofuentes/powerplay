@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadEffectiveConfig } from "../utils/config.js";
+import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
@@ -21,15 +21,28 @@ export function createChatCommand(): Command {
     .description("Chat with an agent")
     .option("--no-stream", "Disable streaming (wait for full response)")
     .option("--delegate", "Run in background and exit immediately")
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
     .action(
-      async (agentName: string | undefined, opts: { stream: boolean; delegate?: boolean }) => {
+      async (
+        agentName: string | undefined,
+        opts: { stream: boolean; delegate?: boolean; team?: string },
+      ) => {
         try {
           const config = loadEffectiveConfig();
           const providerConfig = resolveProviderOrWarn(config);
           if (!providerConfig) return;
 
-          const team = resolveActiveTeam(config, { useProjectConfig: true });
-          if (!team) return;
+          let team: TeamConfig | null;
+          if (opts.team) {
+            team = getTeamStore().findByName(opts.team);
+            if (!team) {
+              error(`Team "${opts.team}" not found.`);
+              return;
+            }
+          } else {
+            team = resolveActiveTeam(config, { useProjectConfig: true });
+            if (!team) return;
+          }
 
           // Resolve target agent name
           const targetAgent = agentName ?? "manager";
@@ -142,8 +155,14 @@ async function startChatLoop(
             dim("Available commands:");
             dim("  /exit     — End chat session");
             dim("  /switch   — Switch to another agent");
+            dim("  /team     — Switch team (hint)");
             dim("  /status   — Show current chat status");
             dim("  /help     — Show this help");
+            break;
+
+          case "team":
+            info("Switching teams mid-chat is not supported. Use --team flag to start chat with a different team:");
+            info("  powerplay chat --team <name>");
             break;
 
           default:
