@@ -100,6 +100,7 @@ vi.mock("@powerplay/core", () => ({
 import { createChatCommand } from "../../src/commands/chat.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../../src/utils/resolve.js";
 import { renderStream } from "../../src/utils/stream-renderer.js";
+import { getTeamStore } from "../../src/utils/config.js";
 
 // ── Test data ───────────────────────────────────────────────────────────────
 
@@ -109,6 +110,14 @@ const mockTeam = {
   members: [
     { agent: { id: "dev-1", name: "Developer", role: { id: "developer", title: "Developer" } } },
     { agent: { id: "qa-1", name: "QA", role: { id: "qa", title: "Quality Engineer" } } },
+  ],
+};
+
+const otherTeam = {
+  name: "other-team",
+  manager: { id: "mgr-2", name: "Lead", role: { id: "manager", title: "Manager" } },
+  members: [
+    { agent: { id: "be-1", name: "Backend", role: { id: "backend", title: "Backend Dev" } } },
   ],
 };
 
@@ -469,6 +478,67 @@ describe("chat command", () => {
       await cmd.parseAsync(["node", "test"]);
 
       expect(captured.error.some((e) => e.includes("string error"))).toBe(true);
+    });
+  });
+
+  // ── --team flag ──────────────────────────────────────────────────────────
+
+  describe("--team flag", () => {
+    it("resolves specified team instead of active team", async () => {
+      vi.mocked(resolveProviderOrWarn).mockReturnValue({ type: "anthropic", apiKey: "test-key" });
+      // resolveActiveTeam should NOT be used when --team is provided
+      vi.mocked(resolveActiveTeam).mockReturnValue(null);
+      mockTeamStore.findByName.mockImplementation((name: string) => {
+        if (name === "other-team") return otherTeam;
+        return null;
+      });
+      setReadlineAnswers([]);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test", "--team", "other-team"]);
+
+      expect(mockTeamStore.findByName).toHaveBeenCalledWith("other-team");
+      expect(captured.header).toContainEqual(expect.stringContaining("Lead"));
+    });
+
+    it("shows error when specified team is not found", async () => {
+      vi.mocked(resolveProviderOrWarn).mockReturnValue({ type: "anthropic", apiKey: "test-key" });
+      mockTeamStore.findByName.mockReturnValue(null);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test", "--team", "nonexistent"]);
+
+      expect(mockTeamStore.findByName).toHaveBeenCalledWith("nonexistent");
+      expect(captured.error.some((e) => e.includes('Team "nonexistent" not found'))).toBe(true);
+      expect(captured.header).toHaveLength(0);
+    });
+  });
+
+  // ── /team slash command ──────────────────────────────────────────────────
+
+  describe("/team slash command", () => {
+    it("shows hint to use --team flag", async () => {
+      setupProviderAndTeam();
+      setReadlineAnswers(["/team other-team"]);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(
+        captured.info.some((i) => i.includes("--team")),
+      ).toBe(true);
+    });
+
+    it("shows usage when no team name provided", async () => {
+      setupProviderAndTeam();
+      setReadlineAnswers(["/team"]);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(
+        captured.info.some((i) => i.includes("--team")),
+      ).toBe(true);
     });
   });
 });

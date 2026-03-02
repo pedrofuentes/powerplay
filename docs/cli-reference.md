@@ -326,12 +326,26 @@ powerplay chat               # Chat with the manager
 powerplay chat architect     # Chat with the architect
 powerplay chat developer     # Chat with a developer by role
 powerplay chat <agentId>     # Chat with a specific agent by ID
+powerplay chat --team myteam # Chat using a specific team
 ```
 
 ### Options
 
 ```
---no-stream    Disable streaming responses
+--no-stream        Disable streaming responses
+-t, --team <name>  Use a specific team instead of the active team
+```
+
+### Slash Commands
+
+Inside the chat loop:
+
+```
+/exit     — End chat session
+/switch   — Switch to another agent
+/team     — Hint: use --team flag to start with a different team
+/status   — Show current chat status
+/help     — Show available commands
 ```
 
 ---
@@ -731,9 +745,9 @@ powerplay tasks clear --yes    # Skip confirmation (for scripting)
 
 ### Options
 
-| Option      | Description               |
-| ----------- | ------------------------- |
-| `-y, --yes` | Skip confirmation prompt  |
+| Option      | Description              |
+| ----------- | ------------------------ |
+| `-y, --yes` | Skip confirmation prompt |
 
 ### `tasks list`
 
