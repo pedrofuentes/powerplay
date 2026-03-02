@@ -676,6 +676,30 @@ powerplay credentials migrate
 
 ---
 
+## `powerplay reset`
+
+Wipe all powerplay data and start fresh. Deletes all teams, tasks, sessions, knowledge, and resets configuration.
+
+```bash
+powerplay reset          # Interactive double confirmation
+powerplay reset --yes    # Skip confirmation (for scripting)
+```
+
+### Confirmation Flow
+
+Without `--yes`, two confirmations are required:
+
+1. "Are you sure you want to reset ALL powerplay data? (yes/no)" — type `yes`
+2. "This cannot be undone. Type 'RESET' to confirm:" — type `RESET` (exact, case-sensitive)
+
+### Options
+
+| Option       | Description                |
+| ------------ | -------------------------- |
+| `-y, --yes`  | Skip confirmation prompts  |
+
+---
+
 ## `powerplay init project`
 
 Initialize per-project configuration by creating a `.powerplay.json` file in the current directory.
