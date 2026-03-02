@@ -94,9 +94,14 @@ const mockOrchestrator = {
   listAllTasks: vi.fn(() => []),
 };
 
+const mockTaskStore = {
+  list: vi.fn(() => []),
+  clearByTeam: vi.fn(),
+};
+
 vi.mock("@powerplay/core", () => ({
   Orchestrator: vi.fn(() => mockOrchestrator),
-  TaskStore: vi.fn(() => ({ list: vi.fn(() => []) })),
+  TaskStore: vi.fn(() => mockTaskStore),
   SessionStore: vi.fn(() => ({})),
   KnowledgeStore: vi.fn(() => ({})),
   createProvider: vi.fn(() => ({
@@ -382,6 +387,42 @@ describe("plan command", () => {
       expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith("Build auth quickly");
       // Should NOT prompt
       expect(mockRl[Symbol.asyncIterator]).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── --fresh flag ──────────────────────────────────────────────────────
+
+  describe("--fresh flag", () => {
+    function setupTeam(): void {
+      mockConfig["defaultTeam"] = "alpha";
+      mockTeams["alpha"] = sampleTeam;
+      vi.mocked(loadEffectiveConfig).mockReturnValue({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
+      mockOrchestrator.listAllTasks.mockReturnValue([
+        { id: "t-1", title: "Task A", status: "planned", assignee: "dev-1", priority: "medium" },
+      ]);
+    }
+
+    it("clears existing tasks before planning when --fresh is provided", async () => {
+      setupTeam();
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test", "--fresh", "Build auth"]);
+
+      expect(mockTaskStore.clearByTeam).toHaveBeenCalledWith("team-1");
+      expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith("Build auth");
+    });
+
+    it("does not clear tasks when --fresh is not provided", async () => {
+      setupTeam();
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test", "Build auth"]);
+
+      expect(mockTaskStore.clearByTeam).not.toHaveBeenCalled();
+      expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith("Build auth");
     });
   });
 });

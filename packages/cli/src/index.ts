@@ -16,6 +16,7 @@ import { createUpdateCommand } from "./commands/update.js";
 import { createSecurityCommand } from "./commands/security.js";
 import { createCredentialsCommand } from "./commands/credentials.js";
 import { createResetCommand } from "./commands/reset.js";
+import { createTasksCommand } from "./commands/tasks.js";
 
 const program = new Command();
 
@@ -45,6 +46,7 @@ program.addCommand(createUpdateCommand());
 program.addCommand(createSecurityCommand());
 program.addCommand(createCredentialsCommand());
 program.addCommand(createResetCommand());
+program.addCommand(createTasksCommand());
 
 // ── Graceful Shutdown ────────────────────────────────────────────────────────
 

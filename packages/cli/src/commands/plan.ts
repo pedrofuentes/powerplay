@@ -91,11 +91,12 @@ export function createPlanCommand(): Command {
     .description("Ask the manager to decompose an objective into tasks")
     .option("--no-stream", "Disable streaming (wait for full response)")
     .option("-e, --editor", "Open text editor for objective input")
+    .option("--fresh", "Clear existing tasks before planning")
     .option("--delegate", "Run in background and exit immediately")
     .action(
       async (
         objective: string | undefined,
-        opts: { stream: boolean; delegate?: boolean; editor?: boolean },
+        opts: { stream: boolean; delegate?: boolean; editor?: boolean; fresh?: boolean },
       ) => {
         try {
           // Resolve objective from interactive input if not provided inline
@@ -133,6 +134,12 @@ export function createPlanCommand(): Command {
           console.log();
 
           const taskStore = new TaskStore();
+
+          if (opts.fresh) {
+            taskStore.clearByTeam(team.id);
+            dim("Cleared existing tasks for a fresh plan.");
+          }
+
           const sessionStore = new SessionStore();
           const knowledgeStore = new KnowledgeStore();
           const provider = createProvider(providerConfig);
