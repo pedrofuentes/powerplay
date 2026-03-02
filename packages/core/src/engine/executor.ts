@@ -371,6 +371,16 @@ export class AgentExecutor {
     if (result.text) {
       session.history.push({ role: "assistant", content: result.text });
       session.updatedAt = new Date();
+    } else if (result.toolCalls.length > 0) {
+      // Store a description of tool calls so history alternates properly
+      const toolDesc = result.toolCalls
+        .map((tc) => `${tc.name}(${JSON.stringify(tc.input)})`)
+        .join(", ");
+      session.history.push({
+        role: "assistant",
+        content: `[Calling tools: ${toolDesc}]`,
+      });
+      session.updatedAt = new Date();
     }
 
     // Persist session

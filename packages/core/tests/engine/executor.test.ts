@@ -410,6 +410,41 @@ describe("AgentExecutor", () => {
       expect(callArgs.tools[0].name).toBe("read_file");
     });
 
+    it("stores assistant message in history even when response has only tool_use (no text)", async () => {
+      // AI returns only tool_use blocks, no text content
+      mockCreate
+        .mockResolvedValueOnce(makeToolUseResponse("read_file", { path: "/src/index.ts" }))
+        .mockResolvedValueOnce(makeTextResponse("Here is the file content."));
+
+      const session = executor.createSession(makeAgent());
+      const tools: ToolDefinition[] = [
+        {
+          name: "read_file",
+          description: "Read a file",
+          input_schema: {
+            type: "object",
+            properties: { path: { type: "string" } },
+            required: ["path"],
+          },
+        },
+      ];
+
+      // First call: AI returns tool_use with no text
+      await executor.run(session.id, "Read index.ts", tools);
+
+      // Second call: simulate tool result feedback
+      await executor.run(session.id, "Tool result: file contents here", tools);
+
+      // Verify history alternates properly: user, assistant, user, assistant
+      const secondCallMessages = mockCreate.mock.calls[1][0].messages;
+      expect(secondCallMessages).toHaveLength(3); // user, assistant, user
+      expect(secondCallMessages[0].role).toBe("user");
+      expect(secondCallMessages[1].role).toBe("assistant");
+      expect(secondCallMessages[2].role).toBe("user");
+      // Assistant message should mention the tool that was called
+      expect(secondCallMessages[1].content).toContain("read_file");
+    });
+
     it("throws when session does not exist", async () => {
       await expect(executor.run("nonexistent", "hello")).rejects.toThrow(
         'Session "nonexistent" not found',
@@ -477,7 +512,7 @@ describe("AgentExecutor", () => {
       expect(callArgs.tools).toBeUndefined();
     });
 
-    it("does not add empty response text to history", async () => {
+    it("stores tool call description in history when response has only tool_use", async () => {
       // Tool-only response with no text
       mockCreate.mockResolvedValueOnce({
         id: "msg-789",
@@ -496,10 +531,12 @@ describe("AgentExecutor", () => {
       const session = executor.createSession(makeAgent());
       await executor.run(session.id, "do something");
 
-      // Only user message in history, no empty assistant message
+      // User message + assistant tool call description in history
       const currentSession = executor.getSession(session.id);
-      expect(currentSession!.history).toHaveLength(1);
+      expect(currentSession!.history).toHaveLength(2);
       expect(currentSession!.history[0].role).toBe("user");
+      expect(currentSession!.history[1].role).toBe("assistant");
+      expect(currentSession!.history[1].content).toContain("read_file");
     });
   });
 
