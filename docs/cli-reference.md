@@ -367,6 +367,7 @@ Manage background jobs (tasks delegated with `--delegate`).
 ```bash
 powerplay jobs               # List background jobs
 powerplay jobs <jobId>       # Show job details/output
+powerplay jobs watch <jobId> # Watch a job until it completes or fails
 ```
 
 ---
