@@ -1,8 +1,23 @@
 import { Command } from "commander";
-import { loadConfig } from "../utils/config.js";
-import { success, error } from "../utils/output.js";
-import { resolveActiveTeam } from "../utils/resolve.js";
-import { Orchestrator, TaskStore } from "@powerplay/core";
+import { loadConfig, loadEffectiveConfig } from "../utils/config.js";
+import {
+  success,
+  error,
+  header,
+  info,
+  taskStatus as formatTaskStatus,
+  table,
+} from "../utils/output.js";
+import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
+import { renderStream } from "../utils/stream-renderer.js";
+import {
+  Orchestrator,
+  TaskStore,
+  SessionStore,
+  KnowledgeStore,
+  createProvider,
+  type Task,
+} from "@powerplay/core";
 
 // ── Approve command ─────────────────────────────────────────────────────────
 // Note: approve/reject don't need an AI provider - they're just task state changes
@@ -42,9 +57,17 @@ export function createRejectCommand(): Command {
   return new Command("reject")
     .argument("[taskId]", "Specific task ID to reject")
     .option("-r, --reason <reason>", "Reason for rejection")
+    .option("--replan", "Automatically create a revised plan after rejection")
     .description("Reject a pending plan or task")
-    .action(async (taskId?: string, opts?: { reason?: string }) => {
+    .action(async (taskId?: string, opts?: { reason?: string; replan?: boolean }) => {
       try {
+        if (opts?.replan && !opts?.reason) {
+          error(
+            "--replan requires a reason (-r). Provide feedback so the manager knows what to fix.",
+          );
+          return;
+        }
+
         const config = loadConfig();
         const team = resolveActiveTeam(config);
         if (!team) return;
@@ -52,10 +75,19 @@ export function createRejectCommand(): Command {
         const reason = opts?.reason ?? "Rejected by user";
 
         const taskStore = new TaskStore();
-        const orchestrator = new Orchestrator({
-          team,
-          taskStore,
-        });
+        const orchestratorOpts: ConstructorParameters<typeof Orchestrator>[0] = { team, taskStore };
+
+        if (opts?.replan) {
+          const effectiveConfig = loadEffectiveConfig();
+          const providerConfig = resolveProviderOrWarn(effectiveConfig);
+          if (!providerConfig) return;
+          orchestratorOpts.provider = createProvider(providerConfig);
+          orchestratorOpts.defaultModel = effectiveConfig.defaultModel;
+          orchestratorOpts.sessionStore = new SessionStore();
+          orchestratorOpts.knowledgeStore = new KnowledgeStore();
+        }
+
+        const orchestrator = new Orchestrator(orchestratorOpts);
 
         if (taskId) {
           orchestrator.rejectTask(taskId, reason);
@@ -64,8 +96,41 @@ export function createRejectCommand(): Command {
           await orchestrator.rejectPlan(reason);
           success("All planned tasks rejected.");
         }
+
+        if (opts?.replan) {
+          const replanMessage = `The previous plan was rejected. Reason: ${reason}. Please create a revised plan addressing this feedback.`;
+          console.log();
+          await renderStream(orchestrator.streamPlan(replanMessage));
+          console.log();
+
+          const tasks = orchestrator.listAllTasks();
+          displayRevisedPlan(tasks);
+        }
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
       }
     });
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function displayRevisedPlan(tasks: Task[]): void {
+  if (!tasks || tasks.length === 0) return;
+
+  header("Revised Plan");
+
+  const headers = ["#", "Task", "Assignee", "Status", "Priority"];
+  const rows = tasks.map((task, idx) => [
+    String(idx + 1),
+    task.title,
+    task.assignee ?? "unassigned",
+    formatTaskStatus(task.status),
+    task.priority ?? "medium",
+  ]);
+
+  table(headers, rows);
+  console.log();
+  info(
+    `${tasks.length} task(s) planned. Run "powerplay approve" to approve or "powerplay reject" to reject.`,
+  );
 }

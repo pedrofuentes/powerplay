@@ -17,8 +17,10 @@ const mockTeamStore = {
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
+  loadEffectiveConfig: vi.fn(() => ({ ...mockConfig })),
   saveConfig: vi.fn(),
   getTeamStore: vi.fn(() => mockTeamStore),
+  resolveProviderConfig: vi.fn(() => ({ provider: "anthropic", apiKey: "test-key" })),
 }));
 
 // ── Mock output utilities ───────────────────────────────────────────────────
@@ -33,6 +35,19 @@ vi.mock("../../src/utils/output.js", () => ({
   success: vi.fn((msg: string) => captured.success.push(msg)),
   error: vi.fn((msg: string) => captured.error.push(msg)),
   warn: vi.fn((msg: string) => captured.warn.push(msg)),
+  header: vi.fn(),
+  info: vi.fn(),
+  dim: vi.fn(),
+  taskStatus: vi.fn(() => "pending"),
+  table: vi.fn(),
+}));
+
+// ── Mock stream renderer ────────────────────────────────────────────────────
+
+const mockRenderStream = vi.fn(async () => "");
+
+vi.mock("../../src/utils/stream-renderer.js", () => ({
+  renderStream: (...args: unknown[]) => mockRenderStream(...args),
 }));
 
 // ── Mock @powerplay/core ────────────────────────────────────────────────────
@@ -42,11 +57,16 @@ const mockOrchestrator = {
   rejectPlan: vi.fn(),
   approveTask: vi.fn(),
   rejectTask: vi.fn(),
+  streamPlan: vi.fn(),
+  listAllTasks: vi.fn(() => []),
 };
 
 vi.mock("@powerplay/core", () => ({
   Orchestrator: vi.fn(() => mockOrchestrator),
   TaskStore: vi.fn(() => ({ list: vi.fn(() => []) })),
+  SessionStore: vi.fn(() => ({})),
+  KnowledgeStore: vi.fn(() => ({})),
+  createProvider: vi.fn(() => ({})),
 }));
 
 // ── Import after mocks ─────────────────────────────────────────────────────
@@ -199,5 +219,32 @@ describe("reject command", () => {
     await cmd.parseAsync(["node", "test"]);
 
     expect(captured.error.some((e) => e.includes("fail"))).toBe(true);
+  });
+
+  it("--replan triggers streamPlan after rejection", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+    mockOrchestrator.listAllTasks.mockReturnValue([]);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "-r", "Wrong approach", "--replan"]);
+
+    expect(mockOrchestrator.rejectPlan).toHaveBeenCalledWith("Wrong approach");
+    expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith(
+      expect.stringContaining("Wrong approach"),
+    );
+    expect(mockRenderStream).toHaveBeenCalled();
+  });
+
+  it("--replan without -r shows error requiring reason", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "--replan"]);
+
+    expect(captured.error.some((e) => /reason/i.test(e))).toBe(true);
+    expect(mockOrchestrator.rejectPlan).not.toHaveBeenCalled();
   });
 });
