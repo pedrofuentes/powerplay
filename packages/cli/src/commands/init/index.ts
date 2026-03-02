@@ -18,6 +18,139 @@ import { setupModel } from "./model.js";
 import { setupTeam } from "./team.js";
 import { nanoid } from "nanoid";
 
+// ── Shared helpers ──────────────────────────────────────────────────────────
+
+/**
+ * Show team picker: existing teams + "Create new team" option.
+ * Returns the selected team name, or undefined if creation failed.
+ */
+async function selectOrCreateTeam(
+  rl: ReturnType<typeof createInterface>,
+): Promise<string | undefined> {
+  const teamStore = getTeamStore();
+  const existingTeams = teamStore.list();
+
+  if (existingTeams.length > 0) {
+    info("Available teams:");
+    existingTeams.forEach((t, i) => dim(`  ${i + 1}. ${t.name}`));
+    dim(`  ${existingTeams.length + 1}. Create new team`);
+    console.log();
+
+    const choice = await rl.question(`Select team (1-${existingTeams.length + 1}): `);
+    const idx = parseInt(choice, 10) - 1;
+
+    if (idx >= 0 && idx < existingTeams.length) {
+      const teamName = existingTeams[idx].name;
+      const config = loadConfig();
+      config.defaultTeam = teamName;
+      config.activeTeamId = existingTeams[idx].id;
+      saveConfig(config);
+      success(`Using team "${teamName}".`);
+      return teamName;
+    }
+    // Fall through to create new team
+  }
+
+  return setupTeam(rl);
+}
+
+/**
+ * Create or update .powerplay.json for the current directory.
+ * Supports optional provider/model overrides.
+ */
+async function setupProjectConfig(
+  rl: ReturnType<typeof createInterface>,
+  teamName: string,
+  options?: { offerOverrides?: boolean },
+): Promise<void> {
+  if (hasProjectConfig()) {
+    const existing = loadProjectConfig();
+    info(`Existing .powerplay.json found (team: ${existing?.team})`);
+    const overwrite = (await rl.question("Overwrite? (y/N): ")).trim().toLowerCase();
+    if (overwrite !== "y" && overwrite !== "yes") {
+      dim("Keeping existing project configuration.");
+      return;
+    }
+  }
+
+  let projectProvider: ProjectConfig["provider"];
+  let projectModel: string | undefined;
+
+  if (options?.offerOverrides) {
+    const globalConfig = loadConfig();
+
+    const overrideProvider = await rl.question(
+      `Override provider? (current: ${globalConfig.provider ?? "anthropic"}) (y/N): `,
+    );
+    if (overrideProvider.toLowerCase() === "y") {
+      const providers = ["anthropic", "cloudflare-gateway", "github-models", "copilot"];
+      info("Available providers:");
+      providers.forEach((p, i) => dim(`  ${i + 1}. ${p}`));
+      const providerChoice = await rl.question("Select provider: ");
+      const providerIndex = parseInt(providerChoice, 10) - 1;
+      if (providerIndex >= 0 && providerIndex < providers.length) {
+        projectProvider = providers[providerIndex] as ProjectConfig["provider"];
+      }
+    }
+
+    const overrideModel = await rl.question(
+      `Override model? (current: ${globalConfig.defaultModel ?? "default"}) (y/N): `,
+    );
+    if (overrideModel.toLowerCase() === "y") {
+      projectModel = (await rl.question("Model ID: ")).trim() || undefined;
+    }
+  }
+
+  const projectConfig: ProjectConfig = {
+    team: teamName,
+    ...(projectProvider && { provider: projectProvider }),
+    ...(projectModel && { defaultModel: projectModel }),
+  };
+
+  saveProjectConfig(projectConfig);
+  success(`Created ${getProjectConfigPath()}`);
+  dim(`Team: ${teamName}`);
+  if (projectProvider) dim(`Provider: ${projectProvider}`);
+  if (projectModel) dim(`Model: ${projectModel}`);
+}
+
+/**
+ * Ask project type & tech stack, save as team directives.
+ */
+async function setupProjectDirectives(
+  rl: ReturnType<typeof createInterface>,
+  teamName: string,
+): Promise<void> {
+  const projectType = (
+    await rl.question("What type of project? (e.g., web app, API, mobile app): ")
+  ).trim();
+  const techStack = (
+    await rl.question("Tools or tech stack? (e.g., React, TypeScript, Node.js): ")
+  ).trim();
+
+  const team = getTeamStore().findByName(teamName);
+  if (team && (projectType || techStack)) {
+    const directiveStore = new DirectiveStore();
+    if (projectType) {
+      directiveStore.save({
+        id: nanoid(),
+        teamId: team.id,
+        content: `Project type: ${projectType}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    if (techStack) {
+      directiveStore.save({
+        id: nanoid(),
+        teamId: team.id,
+        content: `Tech stack: ${techStack}`,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    success("Project context saved as team directives.");
+  }
+}
+
 // ── Init command ────────────────────────────────────────────────────────────
 
 export function createInitCommand(): Command {
@@ -192,81 +325,20 @@ export function createInitCommand(): Command {
         header("Project Initialization");
         console.log();
 
-        // Check if project config already exists
-        if (hasProjectConfig()) {
-          const existing = loadProjectConfig();
-          info(`Existing .powerplay.json found with team: ${existing?.team}`);
-          const overwrite = await rl.question("Overwrite? (y/N): ");
-          if (overwrite.toLowerCase() !== "y") {
-            dim("Keeping existing configuration.");
-            return;
-          }
-        }
+        // Select or create team
+        const teamName = await selectOrCreateTeam(rl);
+        if (!teamName) return;
 
-        // List available teams
-        const teamStore = getTeamStore();
-        const teams = teamStore.list();
-
-        if (teams.length === 0) {
-          warn("No teams found. Run: powerplay init team");
-          return;
-        }
-
-        info("Available teams:");
-        teams.forEach((t, i) => {
-          dim(`  ${i + 1}. ${t.name}`);
-        });
         console.log();
 
-        // Select team
-        const teamChoice = await rl.question(`Select team (1-${teams.length}): `);
-        const teamIndex = parseInt(teamChoice, 10) - 1;
-        if (isNaN(teamIndex) || teamIndex < 0 || teamIndex >= teams.length) {
-          error("Invalid selection.");
-          return;
-        }
-        const selectedTeam = teams[teamIndex];
+        // Create .powerplay.json with provider/model override options
+        await setupProjectConfig(rl, teamName, { offerOverrides: true });
 
-        // Optional: override provider
-        const globalConfig = loadConfig();
-        let projectProvider: ProjectConfig["provider"];
-
-        const overrideProvider = await rl.question(
-          `Override provider? (current: ${globalConfig.provider ?? "anthropic"}) (y/N): `,
-        );
-        if (overrideProvider.toLowerCase() === "y") {
-          const providers = ["anthropic", "cloudflare-gateway", "github-models", "copilot"];
-          info("Available providers:");
-          providers.forEach((p, i) => dim(`  ${i + 1}. ${p}`));
-          const providerChoice = await rl.question("Select provider: ");
-          const providerIndex = parseInt(providerChoice, 10) - 1;
-          if (providerIndex >= 0 && providerIndex < providers.length) {
-            projectProvider = providers[providerIndex] as ProjectConfig["provider"];
-          }
-        }
-
-        // Optional: override model
-        let projectModel: string | undefined;
-        const overrideModel = await rl.question(
-          `Override model? (current: ${globalConfig.defaultModel ?? "default"}) (y/N): `,
-        );
-        if (overrideModel.toLowerCase() === "y") {
-          projectModel = (await rl.question("Model ID: ")).trim() || undefined;
-        }
-
-        // Create project config
-        const projectConfig: ProjectConfig = {
-          team: selectedTeam.name,
-          ...(projectProvider && { provider: projectProvider }),
-          ...(projectModel && { defaultModel: projectModel }),
-        };
-
-        saveProjectConfig(projectConfig);
         console.log();
-        success(`Created ${getProjectConfigPath()}`);
-        dim(`Team: ${selectedTeam.name}`);
-        if (projectProvider) dim(`Provider: ${projectProvider}`);
-        if (projectModel) dim(`Model: ${projectModel}`);
+
+        // Project directives
+        await setupProjectDirectives(rl, teamName);
+
         console.log();
         dim('Run: powerplay plan "<your objective>"');
       } catch (err) {
@@ -315,83 +387,17 @@ export function createInitCommand(): Command {
       console.log();
 
       // Step 2: Team setup — pick existing or create new
-      const teamStore = getTeamStore();
-      const existingTeams = teamStore.list();
-      let teamName: string | undefined;
-
-      if (existingTeams.length > 0) {
-        console.log();
-        info("Available teams:");
-        existingTeams.forEach((t, i) => dim(`  ${i + 1}. ${t.name}`));
-        dim(`  ${existingTeams.length + 1}. Create new team`);
-        console.log();
-
-        const choice = await rl.question(`Select team (1-${existingTeams.length + 1}): `);
-        const idx = parseInt(choice, 10) - 1;
-
-        if (idx >= 0 && idx < existingTeams.length) {
-          teamName = existingTeams[idx].name;
-          const config = loadConfig();
-          config.defaultTeam = teamName;
-          config.activeTeamId = existingTeams[idx].id;
-          saveConfig(config);
-          success(`Using team "${teamName}".`);
-        } else {
-          teamName = await setupTeam(rl);
-        }
-      } else {
-        teamName = await setupTeam(rl);
-      }
+      const teamName = await selectOrCreateTeam(rl);
 
       if (teamName) {
         console.log();
 
         // Step 3: Project config — create .powerplay.json
-        if (hasProjectConfig()) {
-          const existing = loadProjectConfig();
-          info(`Existing .powerplay.json found (team: ${existing?.team})`);
-          const overwrite = (await rl.question("Overwrite? (y/N): ")).trim().toLowerCase();
-          if (overwrite !== "y" && overwrite !== "yes") {
-            dim("Keeping existing project configuration.");
-          } else {
-            saveProjectConfig({ team: teamName });
-            success(`Updated ${getProjectConfigPath()}`);
-          }
-        } else {
-          saveProjectConfig({ team: teamName });
-          success(`Created ${getProjectConfigPath()}`);
-        }
+        await setupProjectConfig(rl, teamName);
 
         // Step 4: Directives — project type & tech stack
         console.log();
-        const projectType = (
-          await rl.question("What type of project? (e.g., web app, API, mobile app): ")
-        ).trim();
-        const techStack = (
-          await rl.question("Tools or tech stack? (e.g., React, TypeScript, Node.js): ")
-        ).trim();
-
-        const team = getTeamStore().findByName(teamName);
-        if (team && (projectType || techStack)) {
-          const directiveStore = new DirectiveStore();
-          if (projectType) {
-            directiveStore.save({
-              id: nanoid(),
-              teamId: team.id,
-              content: `Project type: ${projectType}`,
-              createdAt: new Date().toISOString(),
-            });
-          }
-          if (techStack) {
-            directiveStore.save({
-              id: nanoid(),
-              teamId: team.id,
-              content: `Tech stack: ${techStack}`,
-              createdAt: new Date().toISOString(),
-            });
-          }
-          success("Project context saved as team directives.");
-        }
+        await setupProjectDirectives(rl, teamName);
 
         // Step 5: Done
         console.log();
