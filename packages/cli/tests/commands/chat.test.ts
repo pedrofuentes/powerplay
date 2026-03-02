@@ -524,9 +524,7 @@ describe("chat command", () => {
       const cmd = createChatCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(
-        captured.info.some((i) => i.includes("--team")),
-      ).toBe(true);
+      expect(captured.info.some((i) => i.includes("--team"))).toBe(true);
     });
 
     it("shows usage when no team name provided", async () => {
@@ -536,9 +534,7 @@ describe("chat command", () => {
       const cmd = createChatCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(
-        captured.info.some((i) => i.includes("--team")),
-      ).toBe(true);
+      expect(captured.info.some((i) => i.includes("--team"))).toBe(true);
     });
   });
 });
