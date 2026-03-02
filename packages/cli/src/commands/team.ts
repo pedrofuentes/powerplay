@@ -195,6 +195,52 @@ export function createTeamCommand(): Command {
       }
     });
 
+  // ── edit ───────────────────────────────────────────────────────────────
+
+  cmd
+    .command("edit <name>")
+    .description("Edit a team (add/remove agents)")
+    .option("--add-role <roleId>", "Add agent from role template")
+    .option("--remove-agent <agentId>", "Remove agent by ID")
+    .action((name: string, opts: { addRole?: string; removeAgent?: string }) => {
+      try {
+        const team = getTeamStore().findByName(name);
+        if (!team) {
+          error(`Team "${name}" not found.`);
+          return;
+        }
+
+        if (opts.addRole) {
+          let role;
+          try {
+            role = loadRoleTemplate(opts.addRole);
+          } catch {
+            error(`Role template "${opts.addRole}" not found.`);
+            return;
+          }
+          const agent = createAgentFromRole(role);
+          team.members.push({ agent, status: "idle" });
+          team.updatedAt = new Date();
+          getTeamStore().save(team);
+          success(`Added agent "${agent.name}" (${opts.addRole}) to team "${name}".`);
+        }
+
+        if (opts.removeAgent) {
+          const idx = team.members.findIndex((m) => m.agent.id === opts.removeAgent);
+          if (idx === -1) {
+            error(`Agent "${opts.removeAgent}" not found in team "${name}".`);
+            return;
+          }
+          const removed = team.members.splice(idx, 1)[0];
+          team.updatedAt = new Date();
+          getTeamStore().save(team);
+          success(`Removed agent "${removed.agent.name}" from team "${name}".`);
+        }
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      }
+    });
+
   return cmd;
 }
 

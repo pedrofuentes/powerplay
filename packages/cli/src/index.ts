@@ -19,6 +19,9 @@ import { createResetCommand } from "./commands/reset.js";
 import { createTasksCommand } from "./commands/tasks.js";
 import { createOverviewCommand } from "./commands/overview.js";
 import { createDirectiveCommand } from "./commands/directive.js";
+import { createStopCommand } from "./commands/stop.js";
+import { createHistoryCommand } from "./commands/history.js";
+import { createAgentsCommand } from "./commands/agents.js";
 
 const program = new Command();
 
@@ -51,6 +54,9 @@ program.addCommand(createResetCommand());
 program.addCommand(createTasksCommand());
 program.addCommand(createOverviewCommand());
 program.addCommand(createDirectiveCommand());
+program.addCommand(createStopCommand());
+program.addCommand(createHistoryCommand());
+program.addCommand(createAgentsCommand());
 
 // ── Graceful Shutdown ────────────────────────────────────────────────────────
 
