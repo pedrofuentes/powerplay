@@ -11,11 +11,12 @@ import {
   type ProjectConfig,
 } from "../../utils/config.js";
 import { header, success, error, info, warn, dim } from "../../utils/output.js";
-import { CopilotProvider } from "@powerplay/core";
+import { CopilotProvider, DirectiveStore } from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
 import { setupProvider } from "./provider.js";
 import { setupModel } from "./model.js";
 import { setupTeam } from "./team.js";
+import { nanoid } from "nanoid";
 
 // ── Init command ────────────────────────────────────────────────────────────
 
@@ -313,10 +314,86 @@ export function createInitCommand(): Command {
 
       console.log();
 
-      // Step 2: Team setup (domain, project info, team creation)
-      const teamName = await setupTeam(rl);
+      // Step 2: Team setup — pick existing or create new
+      const teamStore = getTeamStore();
+      const existingTeams = teamStore.list();
+      let teamName: string | undefined;
+
+      if (existingTeams.length > 0) {
+        console.log();
+        info("Available teams:");
+        existingTeams.forEach((t, i) => dim(`  ${i + 1}. ${t.name}`));
+        dim(`  ${existingTeams.length + 1}. Create new team`);
+        console.log();
+
+        const choice = await rl.question(`Select team (1-${existingTeams.length + 1}): `);
+        const idx = parseInt(choice, 10) - 1;
+
+        if (idx >= 0 && idx < existingTeams.length) {
+          teamName = existingTeams[idx].name;
+          const config = loadConfig();
+          config.defaultTeam = teamName;
+          config.activeTeamId = existingTeams[idx].id;
+          saveConfig(config);
+          success(`Using team "${teamName}".`);
+        } else {
+          teamName = await setupTeam(rl);
+        }
+      } else {
+        teamName = await setupTeam(rl);
+      }
 
       if (teamName) {
+        console.log();
+
+        // Step 3: Project config — create .powerplay.json
+        if (hasProjectConfig()) {
+          const existing = loadProjectConfig();
+          info(`Existing .powerplay.json found (team: ${existing?.team})`);
+          const overwrite = (await rl.question("Overwrite? (y/N): ")).trim().toLowerCase();
+          if (overwrite !== "y" && overwrite !== "yes") {
+            dim("Keeping existing project configuration.");
+          } else {
+            saveProjectConfig({ team: teamName });
+            success(`Updated ${getProjectConfigPath()}`);
+          }
+        } else {
+          saveProjectConfig({ team: teamName });
+          success(`Created ${getProjectConfigPath()}`);
+        }
+
+        // Step 4: Directives — project type & tech stack
+        console.log();
+        const projectType = (
+          await rl.question("What type of project? (e.g., web app, API, mobile app): ")
+        ).trim();
+        const techStack = (
+          await rl.question("Tools or tech stack? (e.g., React, TypeScript, Node.js): ")
+        ).trim();
+
+        const team = getTeamStore().findByName(teamName);
+        if (team && (projectType || techStack)) {
+          const directiveStore = new DirectiveStore();
+          if (projectType) {
+            directiveStore.save({
+              id: nanoid(),
+              teamId: team.id,
+              content: `Project type: ${projectType}`,
+              createdAt: new Date().toISOString(),
+            });
+          }
+          if (techStack) {
+            directiveStore.save({
+              id: nanoid(),
+              teamId: team.id,
+              content: `Tech stack: ${techStack}`,
+              createdAt: new Date().toISOString(),
+            });
+          }
+          success("Project context saved as team directives.");
+        }
+
+        // Step 5: Done
         console.log();
         header("Setup Complete");
         success(`Team "${teamName}" is ready.`);
@@ -326,6 +403,7 @@ export function createInitCommand(): Command {
         dim('  powerplay plan "..."      — Create a task plan');
         dim("  powerplay chat            — Chat with the manager");
         dim("  powerplay chat <agent>    — Chat with a specific agent");
+        dim("  powerplay directive list  — View project directives");
       }
     } catch (err) {
       error(err instanceof Error ? err.message : String(err));
