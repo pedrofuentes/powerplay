@@ -24,6 +24,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     plan: overrides.plan,
     result: overrides.result,
     priority: overrides.priority ?? ("medium" as TaskPriority),
+    teamId: overrides.teamId,
     createdAt: overrides.createdAt ?? new Date("2025-06-15T10:00:00.000Z"),
     updatedAt: overrides.updatedAt ?? new Date("2025-06-15T10:00:00.000Z"),
   };
@@ -280,6 +281,56 @@ describe("TaskStore", () => {
     const loaded = store.get("upd")!;
     expect(loaded.title).toBe("Updated");
     expect(loaded.status).toBe("in_progress");
+  });
+
+  // ── listByTeam ─────────────────────────────────────────────────────────────
+
+  it("should list tasks filtered by teamId", () => {
+    const store = new TaskStore(tmpDir);
+
+    store.save(makeTask({ id: "t1", teamId: "team-a" }));
+    store.save(makeTask({ id: "t2", teamId: "team-b" }));
+    store.save(makeTask({ id: "t3", teamId: "team-a" }));
+    store.save(makeTask({ id: "t4" })); // no teamId
+
+    const teamA = store.listByTeam("team-a");
+    expect(teamA).toHaveLength(2);
+    expect(teamA.map((t) => t.id).sort()).toEqual(["t1", "t3"]);
+  });
+
+  it("should return empty array when no tasks match the teamId", () => {
+    const store = new TaskStore(tmpDir);
+    store.save(makeTask({ id: "t1", teamId: "team-x" }));
+
+    expect(store.listByTeam("team-z")).toEqual([]);
+  });
+
+  // ── clearByTeam ───────────────────────────────────────────────────────────
+
+  it("should clear only tasks with matching teamId", () => {
+    const store = new TaskStore(tmpDir);
+
+    store.save(makeTask({ id: "t1", teamId: "team-a" }));
+    store.save(makeTask({ id: "t2", teamId: "team-b" }));
+    store.save(makeTask({ id: "t3", teamId: "team-a" }));
+    store.save(makeTask({ id: "t4" })); // no teamId
+
+    store.clearByTeam("team-a");
+
+    expect(store.list()).toHaveLength(2);
+    expect(store.get("t1")).toBeNull();
+    expect(store.get("t3")).toBeNull();
+    expect(store.get("t2")).not.toBeNull();
+    expect(store.get("t4")).not.toBeNull();
+  });
+
+  it("should not remove anything when clearByTeam has no matches", () => {
+    const store = new TaskStore(tmpDir);
+    store.save(makeTask({ id: "t1", teamId: "team-x" }));
+    store.save(makeTask({ id: "t2" }));
+
+    store.clearByTeam("team-nonexistent");
+    expect(store.list()).toHaveLength(2);
   });
 
   // ── optional fields ───────────────────────────────────────────────────────

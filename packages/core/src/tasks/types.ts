@@ -39,6 +39,8 @@ export const TaskSchema = z.object({
   plan: z.string().optional(),
   result: z.string().optional(),
   priority: TaskPriority.optional(),
+  /** Team that owns this task (optional for backward compat) */
+  teamId: z.string().optional(),
   /** Unique execution ID to prevent duplicate execution on crash/retry */
   executionId: z.string().optional(),
   createdAt: z.date(),
@@ -66,6 +68,7 @@ export const CreateTaskInputSchema = z.object({
   plan: z.string().optional(),
   result: z.string().optional(),
   priority: TaskPriority.optional(),
+  teamId: z.string().optional(),
 });
 export type CreateTaskInput = z.infer<typeof CreateTaskInputSchema>;
 

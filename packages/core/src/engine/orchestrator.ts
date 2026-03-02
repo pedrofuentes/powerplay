@@ -544,7 +544,8 @@ export class Orchestrator {
     if (!this.taskStore) return;
     const tasks = this.taskStore.list();
     for (const task of tasks) {
-      // Import tasks directly into the board's internal state
+      // Only load tasks belonging to this team
+      if (task.teamId && task.teamId !== this.team.id) continue;
       this.taskBoard.importTask(task);
     }
   }
@@ -562,7 +563,9 @@ export class Orchestrator {
     for (const task of this.plannedTasks) {
       const current = this.taskBoard.getTask(task.id);
       if (current) {
-        this.taskStore.save(current);
+        // Ensure teamId is set before persisting
+        const toSave = current.teamId ? current : { ...current, teamId: this.team.id };
+        this.taskStore.save(toSave);
       }
     }
   }
