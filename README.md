@@ -203,6 +203,8 @@ powerplay status                    # 5. Monitor progress
 | `powerplay credentials status`          | Show credential storage status                           |
 | `powerplay credentials set <key>`       | Store credential in system keychain                      |
 | `powerplay credentials migrate`         | Migrate plaintext credentials to keychain                |
+| `powerplay reset`                       | Wipe all data (teams, tasks, sessions, knowledge)        |
+| `powerplay reset --yes`                 | Reset without confirmation prompts                       |
 | `powerplay update`                      | Check for and install updates                            |
 | `powerplay update --check`              | Check for updates without installing                     |
 | `powerplay update channel <name>`       | Set update channel (stable, beta, edge)                  |
