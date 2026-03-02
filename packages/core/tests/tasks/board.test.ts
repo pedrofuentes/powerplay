@@ -41,6 +41,7 @@ function makeFullTask(overrides: Partial<Task> = {}): Task {
     plan: overrides.plan,
     result: overrides.result,
     priority: overrides.priority ?? ("medium" as TaskPriority),
+    teamId: overrides.teamId,
     createdAt: overrides.createdAt ?? now,
     updatedAt: overrides.updatedAt ?? now,
   };
@@ -1212,6 +1213,77 @@ describe("TaskBoard", () => {
       expect(board.getReadyTasks()).toHaveLength(1);
       expect(board.getReadyTasks()[0].id).toBe("task-b");
       expect(board.getBlockedTasks()).toHaveLength(0);
+    });
+  });
+
+  // -- teamId support --------------------------------------------------------
+
+  describe("teamId", () => {
+    it("createTask passes teamId from input to the created task", () => {
+      const task = board.createTask(makeTaskInput({ teamId: "team-alpha" }));
+      expect(task.teamId).toBe("team-alpha");
+    });
+
+    it("createTask leaves teamId undefined when not provided", () => {
+      const task = board.createTask(makeTaskInput());
+      expect(task.teamId).toBeUndefined();
+    });
+
+    it("listTasks filters by teamId when provided", () => {
+      board.createTask(makeTaskInput({ teamId: "team-a" }));
+      board.createTask(makeTaskInput({ teamId: "team-b" }));
+      board.createTask(makeTaskInput({ teamId: "team-a" }));
+      board.createTask(makeTaskInput()); // no teamId
+
+      const filtered = board.listTasks({ teamId: "team-a" });
+      expect(filtered).toHaveLength(2);
+      expect(filtered.every((t) => t.teamId === "team-a")).toBe(true);
+    });
+
+    it("listTasks returns all tasks when teamId filter is not provided", () => {
+      board.createTask(makeTaskInput({ teamId: "team-a" }));
+      board.createTask(makeTaskInput({ teamId: "team-b" }));
+      board.createTask(makeTaskInput());
+
+      expect(board.listTasks()).toHaveLength(3);
+    });
+
+    it("listTasks teamId filter works with other filters", () => {
+      board.createTask(makeTaskInput({ teamId: "team-a", assignee: "agent-1" }));
+      board.createTask(makeTaskInput({ teamId: "team-a", assignee: "agent-2" }));
+      board.createTask(makeTaskInput({ teamId: "team-b", assignee: "agent-1" }));
+
+      const filtered = board.listTasks({ teamId: "team-a", assignee: "agent-1" });
+      expect(filtered).toHaveLength(1);
+      expect(filtered[0]!.teamId).toBe("team-a");
+      expect(filtered[0]!.assignee).toBe("agent-1");
+    });
+
+    it("clearByTeam removes only tasks with matching teamId", () => {
+      board.createTask(makeTaskInput({ teamId: "team-a" }));
+      board.createTask(makeTaskInput({ teamId: "team-b" }));
+      board.createTask(makeTaskInput({ teamId: "team-a" }));
+      board.createTask(makeTaskInput()); // no teamId
+
+      board.clearByTeam("team-a");
+
+      expect(board.size).toBe(2);
+      const remaining = board.listTasks();
+      expect(remaining.some((t) => t.teamId === "team-a")).toBe(false);
+    });
+
+    it("clearByTeam does nothing when no tasks match", () => {
+      board.createTask(makeTaskInput({ teamId: "team-b" }));
+      board.createTask(makeTaskInput());
+
+      board.clearByTeam("team-nonexistent");
+      expect(board.size).toBe(2);
+    });
+
+    it("importTask preserves teamId", () => {
+      const task = makeFullTask({ id: "imp-team", teamId: "team-x" });
+      board.importTask(task);
+      expect(board.getTask("imp-team")?.teamId).toBe("team-x");
     });
   });
 });

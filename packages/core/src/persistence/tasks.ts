@@ -32,6 +32,17 @@ export class TaskStore {
     return this.store.delete(id);
   }
 
+  listByTeam(teamId: string): Task[] {
+    return this.store.list().filter((t) => t.teamId === teamId);
+  }
+
+  clearByTeam(teamId: string): void {
+    const tasks = this.store.list().filter((t) => t.teamId === teamId);
+    for (const task of tasks) {
+      this.store.delete(task.id);
+    }
+  }
+
   clear(): void {
     this.store.clear();
   }

@@ -245,6 +245,7 @@ export class ManagerAgent {
           createdBy: this.managerDef.id,
           priority: input.priority as "low" | "medium" | "high" | "critical" | undefined,
           dependencies: (input.dependencies as string[]) ?? [],
+          teamId: this.context.teamId,
         });
         this.taskCreationCount++;
         return JSON.stringify({

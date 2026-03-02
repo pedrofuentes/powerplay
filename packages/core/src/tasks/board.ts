@@ -49,6 +49,7 @@ export class TaskBoard {
       plan: validated.plan,
       result: validated.result,
       priority: validated.priority,
+      teamId: validated.teamId,
       createdAt: now,
       updatedAt: now,
     });
@@ -68,7 +69,12 @@ export class TaskBoard {
     return task;
   }
 
-  listTasks(filter?: { status?: TaskStatus; assignee?: string; parentTask?: string }): Task[] {
+  listTasks(filter?: {
+    status?: TaskStatus;
+    assignee?: string;
+    parentTask?: string;
+    teamId?: string;
+  }): Task[] {
     let result = Array.from(this.tasks.values());
 
     if (filter?.status) {
@@ -79,6 +85,9 @@ export class TaskBoard {
     }
     if (filter?.parentTask !== undefined) {
       result = result.filter((t) => t.parentTask === filter.parentTask);
+    }
+    if (filter?.teamId) {
+      result = result.filter((t) => t.teamId === filter.teamId);
     }
 
     return result;
@@ -325,6 +334,14 @@ export class TaskBoard {
 
   clear(): void {
     this.tasks.clear();
+  }
+
+  clearByTeam(teamId: string): void {
+    for (const [id, task] of this.tasks) {
+      if (task.teamId === teamId) {
+        this.tasks.delete(id);
+      }
+    }
   }
 
   /**
