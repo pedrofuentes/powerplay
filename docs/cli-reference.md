@@ -185,8 +185,15 @@ Imports the team and makes it available for `team use`. If a team with the same 
 Tell the manager agent to decompose an objective into tasks and assign them to team members.
 
 ```bash
+# Inline objective (quick one-liners)
 powerplay plan "Build a REST API for user management"
-powerplay plan "Design a landing page with signup flow"
+
+# Interactive multi-line input (press Enter twice to submit)
+powerplay plan
+
+# Open text editor for long/structured objectives
+powerplay plan --editor
+powerplay plan -e
 ```
 
 The manager agent:
@@ -202,7 +209,15 @@ Tasks start in `pending` status after planning.
 
 ```
 --no-stream    Disable streaming (wait for full response)
+-e, --editor   Open $EDITOR for objective input
+--delegate     Run in background and exit immediately
 ```
+
+### Interactive Input
+
+When no objective is provided on the command line, powerplay prompts you to type it in the terminal. You can type multiple lines and press **Enter twice** (empty line) to submit.
+
+With `--editor`, your system's `$EDITOR` (or `notepad`/`vi` if unset) opens a temporary file. Write your objective, save, and close — the content is used as the objective.
 
 ---
 

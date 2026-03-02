@@ -52,6 +52,40 @@ vi.mock("../../src/utils/jobs.js", () => ({
   delegateToWorker: vi.fn(),
 }));
 
+// ── Mock readline ───────────────────────────────────────────────────────────
+
+const mockRl = {
+  question: vi.fn(),
+  close: vi.fn(),
+  [Symbol.asyncIterator]: vi.fn(),
+};
+
+vi.mock("node:readline/promises", () => ({
+  createInterface: vi.fn(() => mockRl),
+}));
+
+// ── Mock child_process ──────────────────────────────────────────────────────
+
+vi.mock("node:child_process", () => ({
+  spawnSync: vi.fn(() => ({ status: 0 })),
+}));
+
+// ── Mock fs for editor temp file ────────────────────────────────────────────
+
+const mockFsExtra: Record<string, ReturnType<typeof vi.fn>> = {
+  writeFileSync: vi.fn(),
+  readFileSync: vi.fn(() => ""),
+  unlinkSync: vi.fn(),
+  existsSync: vi.fn(() => false),
+};
+
+vi.mock("node:fs", () => ({
+  writeFileSync: (...args: unknown[]) => mockFsExtra.writeFileSync(...args),
+  readFileSync: (...args: unknown[]) => mockFsExtra.readFileSync(...args),
+  unlinkSync: (...args: unknown[]) => mockFsExtra.unlinkSync(...args),
+  existsSync: (...args: unknown[]) => mockFsExtra.existsSync(...args),
+}));
+
 // ── Mock @powerplay/core ────────────────────────────────────────────────────
 
 const mockOrchestrator = {
@@ -75,6 +109,7 @@ vi.mock("@powerplay/core", () => ({
 
 import { createPlanCommand } from "../../src/commands/plan.js";
 import { loadEffectiveConfig, resolveProviderConfig } from "../../src/utils/config.js";
+import { spawnSync } from "node:child_process";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -230,5 +265,123 @@ describe("plan command", () => {
     await cmd.parseAsync(["node", "test", "--no-stream", "Build auth"]);
 
     expect(captured.error.some((e) => e.includes("Network timeout"))).toBe(true);
+  });
+
+  // ── Interactive input ────────────────────────────────────────────────
+
+  describe("interactive input", () => {
+    function setupTeam(): void {
+      mockConfig["defaultTeam"] = "alpha";
+      mockTeams["alpha"] = sampleTeam;
+      vi.mocked(loadEffectiveConfig).mockReturnValue({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
+      mockOrchestrator.listAllTasks.mockReturnValue([
+        { id: "t-1", title: "Task A", status: "planned", assignee: "dev-1", priority: "medium" },
+      ]);
+    }
+
+    it("prompts for input when no objective is provided", async () => {
+      setupTeam();
+
+      // Simulate multi-line input: lines followed by empty line
+      const lines = ["Build a REST API", "with authentication", ""];
+      let lineIdx = 0;
+      mockRl[Symbol.asyncIterator].mockReturnValue({
+        next: vi.fn(async () => {
+          if (lineIdx < lines.length) {
+            return { value: lines[lineIdx++], done: false };
+          }
+          return { value: undefined, done: true };
+        }),
+      });
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith(
+        "Build a REST API\nwith authentication",
+      );
+    });
+
+    it("shows error when interactive input is empty", async () => {
+      setupTeam();
+
+      // Only empty line
+      const lines = [""];
+      let lineIdx = 0;
+      mockRl[Symbol.asyncIterator].mockReturnValue({
+        next: vi.fn(async () => {
+          if (lineIdx < lines.length) {
+            return { value: lines[lineIdx++], done: false };
+          }
+          return { value: undefined, done: true };
+        }),
+      });
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(captured.error.some((e) => e.toLowerCase().includes("no objective"))).toBe(true);
+      expect(mockOrchestrator.streamPlan).not.toHaveBeenCalled();
+    });
+
+    it("closes readline after multi-line input", async () => {
+      setupTeam();
+
+      const lines = ["Build something", ""];
+      let lineIdx = 0;
+      mockRl[Symbol.asyncIterator].mockReturnValue({
+        next: vi.fn(async () => {
+          if (lineIdx < lines.length) {
+            return { value: lines[lineIdx++], done: false };
+          }
+          return { value: undefined, done: true };
+        }),
+      });
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      expect(mockRl.close).toHaveBeenCalled();
+    });
+
+    it("opens editor with --editor flag and reads content", async () => {
+      setupTeam();
+
+      mockFsExtra.readFileSync.mockReturnValue("Build a full-stack app\nwith database\n");
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test", "--editor"]);
+
+      expect(vi.mocked(spawnSync)).toHaveBeenCalled();
+      expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith(
+        "Build a full-stack app\nwith database",
+      );
+    });
+
+    it("shows error when editor returns empty content", async () => {
+      setupTeam();
+
+      mockFsExtra.readFileSync.mockReturnValue("  \n  \n");
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test", "--editor"]);
+
+      expect(captured.error.some((e) => e.toLowerCase().includes("no objective"))).toBe(true);
+      expect(mockOrchestrator.streamPlan).not.toHaveBeenCalled();
+    });
+
+    it("inline objective still works unchanged", async () => {
+      setupTeam();
+
+      const cmd = createPlanCommand();
+      await cmd.parseAsync(["node", "test", "Build auth quickly"]);
+
+      expect(mockOrchestrator.streamPlan).toHaveBeenCalledWith("Build auth quickly");
+      // Should NOT prompt
+      expect(mockRl[Symbol.asyncIterator]).not.toHaveBeenCalled();
+    });
   });
 });

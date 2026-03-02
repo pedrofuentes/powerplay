@@ -111,6 +111,10 @@ Give the manager a high-level objective and it will decompose it into tasks, ass
 
 ```bash
 powerplay plan "Build a REST API for user management"
+# Or just type it interactively:
+powerplay plan
+# Or use your text editor for long objectives:
+powerplay plan --editor
 ```
 
 ### 3. Review & approve the plan
@@ -186,7 +190,8 @@ powerplay status                    # 5. Monitor progress
 | `powerplay team delete <name>`          | Delete a team                                            |
 | `powerplay team export <name> [file]`   | Export team configuration to JSON file                   |
 | `powerplay team import <file>`          | Import team configuration from JSON file                 |
-| `powerplay plan "<objective>"`          | Decompose objective into tasks                           |
+| `powerplay plan [objective]`            | Decompose objective into tasks (prompts if omitted)      |
+| `powerplay plan --editor`              | Open text editor for objective input                     |
 | `powerplay approve [taskId]`            | Approve planned tasks                                    |
 | `powerplay reject [taskId] -r <reason>` | Reject with feedback                                     |
 | `powerplay run [taskId]`                | Execute approved tasks                                   |
@@ -456,7 +461,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1803 tests, fully offline)
+pnpm test              # Unit tests (1809 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -495,9 +500,9 @@ powerplay config set dev-mode false
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
 | `@powerplay/core` | 1081     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 633      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/cli`  | 639      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1803** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1809** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 
