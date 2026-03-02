@@ -22,11 +22,16 @@ const mockKnowledgeStore = {
   clear: vi.fn(),
 };
 
+const mockDirectiveStore = {
+  clear: vi.fn(),
+};
+
 vi.mock("@powerplay/core", () => ({
   TeamStore: vi.fn(() => mockTeamStore),
   TaskStore: vi.fn(() => mockTaskStore),
   SessionStore: vi.fn(() => mockSessionStore),
   KnowledgeStore: vi.fn(() => mockKnowledgeStore),
+  DirectiveStore: vi.fn(() => mockDirectiveStore),
 }));
 
 // ── Mock config utilities ───────────────────────────────────────────────────
@@ -84,9 +89,7 @@ describe("powerplay reset", () => {
 
   it("clears all stores when user confirms both prompts", async () => {
     // First prompt: "yes", second prompt: "RESET"
-    mockRl.question
-      .mockResolvedValueOnce("yes")
-      .mockResolvedValueOnce("RESET");
+    mockRl.question.mockResolvedValueOnce("yes").mockResolvedValueOnce("RESET");
 
     const cmd = createResetCommand();
     await cmd.parseAsync(["node", "test"]);
@@ -109,20 +112,26 @@ describe("powerplay reset", () => {
     expect(mockTaskStore.clear).not.toHaveBeenCalled();
     expect(mockSessionStore.clear).not.toHaveBeenCalled();
     expect(mockKnowledgeStore.clear).not.toHaveBeenCalled();
-    expect(captured.info.some((m) => m.toLowerCase().includes("abort") || m.toLowerCase().includes("cancel"))).toBe(true);
+    expect(
+      captured.info.some(
+        (m) => m.toLowerCase().includes("abort") || m.toLowerCase().includes("cancel"),
+      ),
+    ).toBe(true);
   });
 
   it("aborts when user types wrong confirmation word", async () => {
-    mockRl.question
-      .mockResolvedValueOnce("yes")
-      .mockResolvedValueOnce("reset"); // lowercase, not "RESET"
+    mockRl.question.mockResolvedValueOnce("yes").mockResolvedValueOnce("reset"); // lowercase, not "RESET"
 
     const cmd = createResetCommand();
     await cmd.parseAsync(["node", "test"]);
 
     expect(mockTeamStore.clear).not.toHaveBeenCalled();
     expect(mockTaskStore.clear).not.toHaveBeenCalled();
-    expect(captured.info.some((m) => m.toLowerCase().includes("abort") || m.toLowerCase().includes("cancel"))).toBe(true);
+    expect(
+      captured.info.some(
+        (m) => m.toLowerCase().includes("abort") || m.toLowerCase().includes("cancel"),
+      ),
+    ).toBe(true);
   });
 
   it("skips prompts with --yes flag", async () => {
@@ -146,9 +155,7 @@ describe("powerplay reset", () => {
   });
 
   it("closes readline after prompts", async () => {
-    mockRl.question
-      .mockResolvedValueOnce("yes")
-      .mockResolvedValueOnce("RESET");
+    mockRl.question.mockResolvedValueOnce("yes").mockResolvedValueOnce("RESET");
 
     const cmd = createResetCommand();
     await cmd.parseAsync(["node", "test"]);

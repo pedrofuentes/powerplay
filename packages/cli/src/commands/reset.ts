@@ -1,6 +1,12 @@
 import { Command } from "commander";
 import { createInterface } from "node:readline/promises";
-import { TeamStore, TaskStore, SessionStore, KnowledgeStore } from "@powerplay/core";
+import {
+  TeamStore,
+  TaskStore,
+  SessionStore,
+  KnowledgeStore,
+  DirectiveStore,
+} from "@powerplay/core";
 import { loadConfig, saveConfig } from "../utils/config.js";
 import { success, warn, info } from "../utils/output.js";
 
@@ -31,9 +37,7 @@ export function createResetCommand(): Command {
             return;
           }
 
-          const second = await rl.question(
-            "This cannot be undone. Type 'RESET' to confirm: ",
-          );
+          const second = await rl.question("This cannot be undone. Type 'RESET' to confirm: ");
           if (second.trim() !== "RESET") {
             info("Reset aborted. You must type exactly 'RESET' to confirm.");
             return;
@@ -48,11 +52,13 @@ export function createResetCommand(): Command {
       const taskStore = new TaskStore();
       const sessionStore = new SessionStore();
       const knowledgeStore = new KnowledgeStore();
+      const directiveStore = new DirectiveStore();
 
       teamStore.clear();
       taskStore.clear();
       sessionStore.clear();
       knowledgeStore.clear();
+      directiveStore.clear();
 
       // Reset config
       const config = loadConfig();

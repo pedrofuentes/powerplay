@@ -18,6 +18,7 @@ import { ManagerAgent } from "./manager.js";
 import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
+import type { DirectiveStore } from "../persistence/directives.js";
 import {
   TaskNotFoundError,
   AgentNotFoundError,
@@ -67,6 +68,7 @@ export interface OrchestratorOptions {
   taskStore?: TaskStore;
   sessionStore?: SessionStore;
   knowledgeStore?: KnowledgeStore;
+  directiveStore?: DirectiveStore;
   memoryOptions?: MemoryManagerOptions;
   /** Security manager for enforcing security policies on agent actions */
   securityManager?: SecurityManager;
@@ -117,6 +119,7 @@ export class Orchestrator {
   private agentSessions: Map<string, string> = new Map(); // agentId -> sessionId
   private taskStore?: TaskStore;
   private knowledgeStore?: KnowledgeStore;
+  private directiveStore?: DirectiveStore;
   private securityManager?: SecurityManager;
   private toolExecutor?: BuiltinToolExecutor;
   private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
@@ -169,6 +172,7 @@ export class Orchestrator {
       this.taskStore = options.taskStore;
       sessionStore = options.sessionStore;
       this.knowledgeStore = options.knowledgeStore;
+      this.directiveStore = options.directiveStore;
       memoryOptions = options.memoryOptions;
       this.securityManager = options.securityManager;
       resolvedTokenTracker = options.tokenTracker;
@@ -636,6 +640,16 @@ export class Orchestrator {
 
   // ── Plan ──────────────────────────────────────────────────────────────
 
+  /** Prepends team directives to the objective when any exist. */
+  private prependDirectives(objective: string): string {
+    const directives = this.directiveStore?.listByTeam(this.team.id) ?? [];
+    if (directives.length > 0) {
+      const directiveText = directives.map((d) => `- ${d.content}`).join("\n");
+      return `Team Directives (always follow these):\n${directiveText}\n\nObjective: ${objective}`;
+    }
+    return objective;
+  }
+
   /**
    * Decomposes an objective into tasks via the manager agent.
    * @param objective - High-level goal to break down into actionable tasks
@@ -644,6 +658,7 @@ export class Orchestrator {
    */
   async plan(objective: string): Promise<Task[]> {
     this.log("Planning started", { objective });
+    objective = this.prependDirectives(objective);
     // Compress manager context if re-planning (prevents context accumulation)
     if (this.plannedTasks.length > 0) {
       await this.manager.prepareForReplan();
@@ -657,6 +672,7 @@ export class Orchestrator {
   }
 
   async *streamPlan(objective: string): AsyncGenerator<StreamEvent> {
+    objective = this.prependDirectives(objective);
     // Stream the decomposition events to the caller
     yield* this.manager.streamDecompose(objective);
 
