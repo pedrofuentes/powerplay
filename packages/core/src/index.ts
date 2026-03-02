@@ -60,6 +60,8 @@ export type {
   RelevanceQuery,
   ScoredEntry,
 } from "./persistence/knowledge.js";
+export { DirectiveStore } from "./persistence/directives.js";
+export type { Directive } from "./persistence/directives.js";
 
 export * from "./engine/types.js";
 export { AgentExecutor, SUPPORTED_MODELS, type ModelInfo } from "./engine/executor.js";

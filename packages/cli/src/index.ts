@@ -18,6 +18,7 @@ import { createCredentialsCommand } from "./commands/credentials.js";
 import { createResetCommand } from "./commands/reset.js";
 import { createTasksCommand } from "./commands/tasks.js";
 import { createOverviewCommand } from "./commands/overview.js";
+import { createDirectiveCommand } from "./commands/directive.js";
 
 const program = new Command();
 
@@ -49,6 +50,7 @@ program.addCommand(createCredentialsCommand());
 program.addCommand(createResetCommand());
 program.addCommand(createTasksCommand());
 program.addCommand(createOverviewCommand());
+program.addCommand(createDirectiveCommand());
 
 // ── Graceful Shutdown ────────────────────────────────────────────────────────
 
