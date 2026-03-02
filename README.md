@@ -173,50 +173,51 @@ powerplay status                    # 5. Monitor progress
 
 ## CLI Command Reference
 
-| Command                                 | Description                                              |
-| --------------------------------------- | -------------------------------------------------------- |
-| `powerplay init`                        | AI-assisted team onboarding wizard                       |
-| `powerplay init model`                  | Configure or change the default AI model                 |
-| `powerplay init team`                   | Create or reconfigure your AI agent team                 |
-| `powerplay init copilot`                | Authenticate with GitHub Copilot (premium models)        |
-| `powerplay init project`                | Initialize per-project configuration (`.powerplay.json`) |
-| `powerplay config set <key> <value>`    | Set configuration value                                  |
-| `powerplay config get <key>`            | Get configuration value                                  |
-| `powerplay config list`                 | List all configuration                                   |
-| `powerplay config path`                 | Show config file path                                    |
-| `powerplay team create`                 | Create a new team                                        |
-| `powerplay team list`                   | List saved teams                                         |
-| `powerplay team show <name>`            | Show team details                                        |
-| `powerplay team use <name>`             | Set active team                                          |
-| `powerplay team delete <name>`          | Delete a team                                            |
-| `powerplay team export <name> [file]`   | Export team configuration to JSON file                   |
-| `powerplay team import <file>`          | Import team configuration from JSON file                 |
-| `powerplay plan [objective]`            | Decompose objective into tasks (prompts if omitted)      |
-| `powerplay plan --editor`               | Open text editor for objective input                     |
-| `powerplay plan --fresh`                | Clear existing tasks before planning                     |
-| `powerplay approve [taskId]`            | Approve planned tasks                                    |
-| `powerplay reject [taskId] -r <reason>` | Reject with feedback                                     |
-| `powerplay run [taskId]`                | Execute approved tasks                                   |
-| `powerplay tasks list`                  | List tasks for the active team                           |
-| `powerplay tasks clear`                 | Clear all tasks for the active team                      |
-| `powerplay status`                      | Show team and task dashboard                             |
+| Command                                 | Description                                                     |
+| --------------------------------------- | --------------------------------------------------------------- |
+| `powerplay init`                        | AI-assisted team onboarding wizard                              |
+| `powerplay init model`                  | Configure or change the default AI model                        |
+| `powerplay init team`                   | Create or reconfigure your AI agent team                        |
+| `powerplay init copilot`                | Authenticate with GitHub Copilot (premium models)               |
+| `powerplay init project`                | Initialize per-project configuration (`.powerplay.json`)        |
+| `powerplay config set <key> <value>`    | Set configuration value                                         |
+| `powerplay config get <key>`            | Get configuration value                                         |
+| `powerplay config list`                 | List all configuration                                          |
+| `powerplay config path`                 | Show config file path                                           |
+| `powerplay team create`                 | Create a new team                                               |
+| `powerplay team list`                   | List saved teams                                                |
+| `powerplay team show <name>`            | Show team details                                               |
+| `powerplay team use <name>`             | Set active team                                                 |
+| `powerplay team delete <name>`          | Delete a team                                                   |
+| `powerplay team export <name> [file]`   | Export team configuration to JSON file                          |
+| `powerplay team import <file>`          | Import team configuration from JSON file                        |
+| `powerplay plan [objective]`            | Decompose objective into tasks (prompts if omitted)             |
+| `powerplay plan --editor`               | Open text editor for objective input                            |
+| `powerplay plan --fresh`                | Clear existing tasks before planning                            |
+| `powerplay approve [taskId]`            | Approve planned tasks                                           |
+| `powerplay reject [taskId] -r <reason>` | Reject with feedback                                            |
+| `powerplay run [taskId]`                | Execute approved tasks                                          |
+| `powerplay tasks list`                  | List tasks for the active team                                  |
+| `powerplay tasks clear`                 | Clear all tasks for the active team                             |
+| `powerplay status`                      | Show team and task dashboard                                    |
 | `powerplay chat [agent]`                | Interactive chat with an agent (`--team <name>` for cross-team) |
-| `powerplay models`                      | List available AI models for the current provider        |
-| `powerplay jobs`                        | Manage background jobs                                   |
-| `powerplay security status`             | Show security configuration                              |
-| `powerplay security trust [dir]`        | Permanently trust a directory                            |
-| `powerplay security untrust <dir>`      | Remove trust from a directory                            |
-| `powerplay security list-trusted`       | List all trusted directories                             |
-| `powerplay security protected-files`    | List protected file patterns                             |
-| `powerplay security git-protect`        | Toggle git-tracked file protection                       |
-| `powerplay credentials status`          | Show credential storage status                           |
-| `powerplay credentials set <key>`       | Store credential in system keychain                      |
-| `powerplay credentials migrate`         | Migrate plaintext credentials to keychain                |
-| `powerplay reset`                       | Wipe all data (teams, tasks, sessions, knowledge)        |
-| `powerplay reset --yes`                 | Reset without confirmation prompts                       |
-| `powerplay update`                      | Check for and install updates                            |
-| `powerplay update --check`              | Check for updates without installing                     |
-| `powerplay update channel <name>`       | Set update channel (stable, beta, edge)                  |
+| `powerplay models`                      | List available AI models for the current provider               |
+| `powerplay jobs`                        | Manage background jobs                                          |
+| `powerplay jobs watch <id>`             | Watch a job until it completes or fails                         |
+| `powerplay security status`             | Show security configuration                                     |
+| `powerplay security trust [dir]`        | Permanently trust a directory                                   |
+| `powerplay security untrust <dir>`      | Remove trust from a directory                                   |
+| `powerplay security list-trusted`       | List all trusted directories                                    |
+| `powerplay security protected-files`    | List protected file patterns                                    |
+| `powerplay security git-protect`        | Toggle git-tracked file protection                              |
+| `powerplay credentials status`          | Show credential storage status                                  |
+| `powerplay credentials set <key>`       | Store credential in system keychain                             |
+| `powerplay credentials migrate`         | Migrate plaintext credentials to keychain                       |
+| `powerplay reset`                       | Wipe all data (teams, tasks, sessions, knowledge)               |
+| `powerplay reset --yes`                 | Reset without confirmation prompts                              |
+| `powerplay update`                      | Check for and install updates                                   |
+| `powerplay update --check`              | Check for updates without installing                            |
+| `powerplay update channel <name>`       | Set update channel (stable, beta, edge)                         |
 
 ## Directory Trust
 
@@ -465,7 +466,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1809 tests, fully offline)
+pnpm test              # Unit tests (1885 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -503,10 +504,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1081     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 639      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/core` | 1103     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/cli`  | 693      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1809** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1885** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

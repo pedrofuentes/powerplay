@@ -30,6 +30,13 @@ export function createJobsCommand(): Command {
     });
 
   jobs
+    .command("watch <id>")
+    .description("Watch a job until it completes or fails")
+    .action(async (id: string) => {
+      await watchJob(id);
+    });
+
+  jobs
     .command("clean")
     .description("Remove completed and failed jobs")
     .action(() => {
@@ -119,6 +126,48 @@ function cleanJobs(): void {
   } else {
     info("No finished jobs to clean.");
   }
+}
+
+const WATCH_POLL_MS = 2000;
+
+async function watchJob(id: string): Promise<void> {
+  const store = new JobStore();
+  const job = store.get(id);
+
+  if (!job) {
+    error(`Job "${id}" not found.`);
+    return;
+  }
+
+  // If already finished, report immediately
+  if (job.status === "completed") {
+    success(`✓ Job ${id} completed`);
+    return;
+  }
+  if (job.status === "failed") {
+    error(`✗ Job ${id} failed${job.error ? `: ${job.error}` : ""}`);
+    return;
+  }
+
+  dim(`Watching job ${id}… (Ctrl+C to stop)`);
+
+  return new Promise<void>((resolve) => {
+    const timer = setInterval(() => {
+      const current = store.get(id);
+      if (!current || current.status === "completed") {
+        clearInterval(timer);
+        success(`✓ Job ${id} completed`);
+        resolve();
+        return;
+      }
+      if (current.status === "failed") {
+        clearInterval(timer);
+        error(`✗ Job ${id} failed${current.error ? `: ${current.error}` : ""}`);
+        resolve();
+        return;
+      }
+    }, WATCH_POLL_MS);
+  });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
