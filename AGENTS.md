@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 1791+ tests)
+pnpm test             # Run all tests (must pass — 1803+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
