@@ -49,6 +49,15 @@ const mockDeviceFlow = {
   pollForToken: vi.fn(async () => "test-access-token"),
 };
 
+const mockDirectiveStore = {
+  save: vi.fn(),
+  list: vi.fn(() => []),
+  listByTeam: vi.fn(() => []),
+  get: vi.fn(),
+  delete: vi.fn(),
+  clear: vi.fn(),
+};
+
 vi.mock("@powerplay/core", () => ({
   CopilotProvider: Object.assign(
     vi.fn(() => ({
@@ -59,6 +68,14 @@ vi.mock("@powerplay/core", () => ({
       MODEL_CATALOG: [{ id: "gpt-4o", description: "GPT-4o" }],
     },
   ),
+  DirectiveStore: vi.fn(() => mockDirectiveStore),
+}));
+
+// ── Mock nanoid ─────────────────────────────────────────────────────────────
+
+let nanoidCounter = 0;
+vi.mock("nanoid", () => ({
+  nanoid: vi.fn(() => `mock-id-${++nanoidCounter}`),
 }));
 
 // ── Mock readline ───────────────────────────────────────────────────────────
@@ -99,6 +116,7 @@ import {
   resolveProviderConfig,
   hasProjectConfig,
   saveProjectConfig,
+  loadProjectConfig,
   getTeamStore,
 } from "../../src/utils/config.js";
 
@@ -137,6 +155,7 @@ describe("init command (index.ts)", () => {
     clearCaptured();
     clearMockConfig();
     setRlAnswers([]);
+    nanoidCounter = 0;
     vi.spyOn(console, "log").mockImplementation(() => {});
     // Reset mocks that may have their implementation changed per-test
     vi.mocked(resolveProviderConfig).mockReturnValue({
@@ -145,50 +164,62 @@ describe("init command (index.ts)", () => {
     } as never);
     vi.mocked(setupTeam).mockResolvedValue("test-team");
     vi.mocked(hasProjectConfig).mockReturnValue(false);
-    mockTeamStore.list.mockReturnValue([{ name: "team-a" }, { name: "team-b" }]);
+    mockTeamStore.list.mockReturnValue([
+      { id: "id-a", name: "team-a" },
+      { id: "id-b", name: "team-b" },
+    ]);
+    mockTeamStore.findByName.mockImplementation((name: string) => {
+      if (name === "team-a") return { id: "id-a", name: "team-a" };
+      if (name === "team-b") return { id: "id-b", name: "team-b" };
+      if (name === "test-team") return { id: "id-test", name: "test-team" };
+      return null;
+    });
   });
 
   // ── Main init action ──────────────────────────────────────────────────
 
   describe("init (main action)", () => {
     it("skips provider setup when already configured and user declines", async () => {
-      setRlAnswers(["n"]); // decline reconfigure
+      // answers: decline reconfig, pick team 1, project type, tech stack
+      setRlAnswers(["n", "1", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
 
       expect(setupProvider).not.toHaveBeenCalled();
       expect(setupModel).not.toHaveBeenCalled();
-      expect(setupTeam).toHaveBeenCalled();
     });
 
     it("runs full setup when no provider configured", async () => {
       vi.mocked(resolveProviderConfig).mockImplementation(() => {
         throw new Error("no provider");
       });
+      // answers: pick team 1, project type, tech stack
+      setRlAnswers(["1", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
 
       expect(setupProvider).toHaveBeenCalled();
       expect(setupModel).toHaveBeenCalled();
-      expect(setupTeam).toHaveBeenCalled();
     });
 
     it("reconfigures provider when user says yes", async () => {
-      setRlAnswers(["y"]); // reconfigure
+      // answers: reconfigure yes, pick team 1, project type, tech stack
+      setRlAnswers(["y", "1", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
 
       expect(setupProvider).toHaveBeenCalled();
       expect(setupModel).toHaveBeenCalled();
-      expect(setupTeam).toHaveBeenCalled();
     });
 
     it("no Setup Complete when setupTeam returns undefined", async () => {
-      setRlAnswers(["n"]);
+      mockTeamStore.list.mockReturnValueOnce([]);
       vi.mocked(setupTeam).mockResolvedValueOnce(undefined as never);
+      // answers: decline reconfig
+      setRlAnswers(["n"]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
@@ -197,14 +228,146 @@ describe("init command (index.ts)", () => {
     });
 
     it("shows Setup Complete when setupTeam returns team name", async () => {
-      setRlAnswers(["n"]);
+      mockTeamStore.list.mockReturnValueOnce([]);
       vi.mocked(setupTeam).mockResolvedValueOnce("my-team");
+      mockTeamStore.findByName.mockReturnValue({ id: "id-my", name: "my-team" });
+      // answers: decline reconfig, project type, tech stack
+      setRlAnswers(["n", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
 
       expect(captured.header.some((m) => m.includes("Setup Complete"))).toBe(true);
       expect(captured.success.some((m) => m.includes("my-team"))).toBe(true);
+    });
+
+    // ── Team picker tests ────────────────────────────────────────────────
+
+    it("selects existing team instead of creating new one", async () => {
+      // answers: decline reconfig, pick team 1, project type, tech stack
+      setRlAnswers(["n", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(setupTeam).not.toHaveBeenCalled();
+      expect(saveConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultTeam: "team-a", activeTeamId: "id-a" }),
+      );
+      expect(captured.success.some((m) => m.includes('Using team "team-a"'))).toBe(true);
+    });
+
+    it("creates new team when user chooses 'Create new team'", async () => {
+      // answers: decline reconfig, pick option 3 (create new), project type, tech stack
+      setRlAnswers(["n", "3", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(setupTeam).toHaveBeenCalled();
+    });
+
+    // ── Project config tests ─────────────────────────────────────────────
+
+    it("creates .powerplay.json with selected team", async () => {
+      // answers: decline reconfig, pick team 1, project type, tech stack
+      setRlAnswers(["n", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith({ team: "team-a" });
+      expect(captured.success.some((m) => m.includes(".powerplay.json"))).toBe(true);
+    });
+
+    it("skips .powerplay.json overwrite when user declines", async () => {
+      vi.mocked(hasProjectConfig).mockReturnValue(true);
+      // answers: decline reconfig, pick team 1, decline overwrite, project type, tech stack
+      setRlAnswers(["n", "1", "n", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).not.toHaveBeenCalled();
+      expect(captured.dim.some((m) => m.includes("Keeping existing"))).toBe(true);
+    });
+
+    it("overwrites .powerplay.json when user confirms", async () => {
+      vi.mocked(hasProjectConfig).mockReturnValue(true);
+      // answers: decline reconfig, pick team 1, confirm overwrite, project type, tech stack
+      setRlAnswers(["n", "1", "y", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith({ team: "team-a" });
+      expect(captured.success.some((m) => m.includes("Updated"))).toBe(true);
+    });
+
+    // ── Directive tests ──────────────────────────────────────────────────
+
+    it("saves project type and tech stack as directives", async () => {
+      // answers: decline reconfig, pick team 1, project type, tech stack
+      setRlAnswers(["n", "1", "web app", "React, TypeScript"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(mockDirectiveStore.save).toHaveBeenCalledTimes(2);
+      expect(mockDirectiveStore.save).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: "id-a", content: "Project type: web app" }),
+      );
+      expect(mockDirectiveStore.save).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: "id-a", content: "Tech stack: React, TypeScript" }),
+      );
+      expect(captured.success.some((m) => m.includes("directives"))).toBe(true);
+    });
+
+    it("skips directives when both answers are empty", async () => {
+      // answers: decline reconfig, pick team 1, empty project type, empty tech stack
+      setRlAnswers(["n", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(mockDirectiveStore.save).not.toHaveBeenCalled();
+    });
+
+    it("saves only project type directive when tech stack is empty", async () => {
+      // answers: decline reconfig, pick team 1, project type, empty tech stack
+      setRlAnswers(["n", "1", "API", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(mockDirectiveStore.save).toHaveBeenCalledTimes(1);
+      expect(mockDirectiveStore.save).toHaveBeenCalledWith(
+        expect.objectContaining({ content: "Project type: API" }),
+      );
+    });
+
+    it("runs setupTeam directly when no teams exist", async () => {
+      mockTeamStore.list.mockReturnValueOnce([]);
+      vi.mocked(setupTeam).mockResolvedValueOnce("new-team");
+      mockTeamStore.findByName.mockReturnValue({ id: "id-new", name: "new-team" });
+      // answers: decline reconfig, project type, tech stack
+      setRlAnswers(["n", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(setupTeam).toHaveBeenCalled();
+      expect(saveProjectConfig).toHaveBeenCalledWith({ team: "new-team" });
+    });
+
+    it("shows directive list in next steps", async () => {
+      // answers: decline reconfig, pick team 1, project type, tech stack
+      setRlAnswers(["n", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(captured.dim.some((m) => m.includes("powerplay directive list"))).toBe(true);
     });
   });
 
