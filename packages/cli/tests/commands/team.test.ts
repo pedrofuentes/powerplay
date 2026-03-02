@@ -291,6 +291,76 @@ describe("team command", () => {
       expect(subcommands).toContain("show");
       expect(subcommands).toContain("use");
       expect(subcommands).toContain("delete");
+      expect(subcommands).toContain("edit");
+    });
+  });
+
+  // ── edit ───────────────────────────────────────────────────────────────
+
+  describe("team edit", () => {
+    it("adds agent to team with --add-role", async () => {
+      mockTeams["alpha"] = {
+        ...sampleTeam,
+        members: [...sampleTeam.members],
+      };
+
+      const cmd = createTeamCommand();
+      await cmd.parseAsync(["node", "test", "edit", "alpha", "--add-role", "developer"]);
+
+      expect(mockTeamStore.save).toHaveBeenCalled();
+      const savedTeam = mockTeamStore.save.mock.calls[0][0] as Record<string, unknown>;
+      const members = savedTeam["members"] as Array<Record<string, unknown>>;
+      expect(members.length).toBeGreaterThan(sampleTeam.members.length);
+      expect(captured.success.some((s) => s.toLowerCase().includes("added"))).toBe(true);
+    });
+
+    it("removes agent from team with --remove-agent", async () => {
+      mockTeams["alpha"] = {
+        ...sampleTeam,
+        members: [...sampleTeam.members],
+      };
+
+      const cmd = createTeamCommand();
+      await cmd.parseAsync(["node", "test", "edit", "alpha", "--remove-agent", "dev-1"]);
+
+      expect(mockTeamStore.save).toHaveBeenCalled();
+      const savedTeam = mockTeamStore.save.mock.calls[0][0] as Record<string, unknown>;
+      const members = savedTeam["members"] as Array<Record<string, unknown>>;
+      expect(members.length).toBe(0);
+      expect(captured.success.some((s) => s.toLowerCase().includes("removed"))).toBe(true);
+    });
+
+    it("shows error for invalid role template", async () => {
+      const { loadRoleTemplate } = await import("@powerplay/core");
+      vi.mocked(loadRoleTemplate).mockImplementationOnce(() => {
+        throw new Error("Not found");
+      });
+
+      mockTeams["alpha"] = { ...sampleTeam };
+
+      const cmd = createTeamCommand();
+      await cmd.parseAsync(["node", "test", "edit", "alpha", "--add-role", "nonexistent"]);
+
+      expect(captured.error.some((e) => e.toLowerCase().includes("not found"))).toBe(true);
+    });
+
+    it("shows error for invalid agent ID", async () => {
+      mockTeams["alpha"] = {
+        ...sampleTeam,
+        members: [...sampleTeam.members],
+      };
+
+      const cmd = createTeamCommand();
+      await cmd.parseAsync(["node", "test", "edit", "alpha", "--remove-agent", "nonexistent"]);
+
+      expect(captured.error.some((e) => e.toLowerCase().includes("not found"))).toBe(true);
+    });
+
+    it("shows error when team not found", async () => {
+      const cmd = createTeamCommand();
+      await cmd.parseAsync(["node", "test", "edit", "nonexistent", "--add-role", "developer"]);
+
+      expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
     });
   });
 });
