@@ -301,7 +301,7 @@ describe("init command (index.ts)", () => {
       await cmd.parseAsync([], { from: "user" });
 
       expect(saveProjectConfig).toHaveBeenCalledWith({ team: "team-a" });
-      expect(captured.success.some((m) => m.includes("Updated"))).toBe(true);
+      expect(captured.success.some((m) => m.includes("Created"))).toBe(true);
     });
 
     // ── Directive tests ──────────────────────────────────────────────────
@@ -482,13 +482,13 @@ describe("init command (index.ts)", () => {
   // ── init project ──────────────────────────────────────────────────────
 
   describe("init project", () => {
-    it("shows warning when no teams exist", async () => {
+    it("calls setupTeam when no teams exist", async () => {
       mockTeamStore.list.mockReturnValueOnce([]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
 
-      expect(captured.warn.some((m) => m.includes("No teams found"))).toBe(true);
+      expect(setupTeam).toHaveBeenCalled();
     });
 
     it("saves project config when team is selected", async () => {
@@ -503,8 +503,9 @@ describe("init command (index.ts)", () => {
     });
 
     it("keeps existing config when user declines overwrite", async () => {
-      vi.mocked(hasProjectConfig).mockReturnValueOnce(true);
-      setRlAnswers(["n"]); // decline overwrite
+      vi.mocked(hasProjectConfig).mockReturnValue(true);
+      // answers: team "1", decline overwrite
+      setRlAnswers(["1", "n"]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
@@ -513,20 +514,21 @@ describe("init command (index.ts)", () => {
       expect(captured.dim.some((m) => m.includes("Keeping existing"))).toBe(true);
     });
 
-    it("shows error on invalid team selection", async () => {
+    it("falls through to setupTeam when selection is out of range", async () => {
+      // answers: out-of-range "99", then provider/model overrides, directives
       setRlAnswers(["99", "n", "n"]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
 
-      expect(captured.error.some((m) => m.includes("Invalid"))).toBe(true);
-      expect(saveProjectConfig).not.toHaveBeenCalled();
+      expect(setupTeam).toHaveBeenCalled();
+      expect(saveProjectConfig).toHaveBeenCalled();
     });
 
     it("overwrites existing config when user confirms", async () => {
-      vi.mocked(hasProjectConfig).mockReturnValueOnce(true);
-      // answers: overwrite "y", team selection "2", provider override "n", model override "n"
-      setRlAnswers(["y", "2", "n", "n"]);
+      vi.mocked(hasProjectConfig).mockReturnValue(true);
+      // answers: team "2", confirm overwrite "y", provider override "n", model override "n"
+      setRlAnswers(["2", "y", "n", "n"]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
@@ -562,6 +564,23 @@ describe("init command (index.ts)", () => {
           defaultModel: "claude-haiku",
         }),
       );
+    });
+
+    it("creates directives from project type and tech stack", async () => {
+      // answers: team "1", provider override "n", model override "n", project type, tech stack
+      setRlAnswers(["1", "n", "n", "web app", "React, TypeScript"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(mockDirectiveStore.save).toHaveBeenCalledTimes(2);
+      expect(mockDirectiveStore.save).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: "id-a", content: "Project type: web app" }),
+      );
+      expect(mockDirectiveStore.save).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: "id-a", content: "Tech stack: React, TypeScript" }),
+      );
+      expect(captured.success.some((m) => m.includes("directives"))).toBe(true);
     });
   });
 });
