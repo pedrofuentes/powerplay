@@ -161,7 +161,9 @@ async function startChatLoop(
             break;
 
           case "team":
-            info("Switching teams mid-chat is not supported. Use --team flag to start chat with a different team:");
+            info(
+              "Switching teams mid-chat is not supported. Use --team flag to start chat with a different team:",
+            );
             info("  powerplay chat --team <name>");
             break;
 

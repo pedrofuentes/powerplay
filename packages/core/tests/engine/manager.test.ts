@@ -505,9 +505,7 @@ describe("ManagerAgent", () => {
         }),
       );
       // Second call: manager confirms done
-      mockRun.mockResolvedValueOnce(
-        makeRunResult({ response: "Done.", toolCalls: [] }),
-      );
+      mockRun.mockResolvedValueOnce(makeRunResult({ response: "Done.", toolCalls: [] }));
 
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
@@ -591,9 +589,7 @@ describe("ManagerAgent", () => {
           ],
         }),
       );
-      mockRun.mockResolvedValueOnce(
-        makeRunResult({ response: "Task is pending.", toolCalls: [] }),
-      );
+      mockRun.mockResolvedValueOnce(makeRunResult({ response: "Task is pending.", toolCalls: [] }));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
       await mgr.chat("Check task status");
@@ -648,9 +644,7 @@ describe("ManagerAgent", () => {
           ],
         }),
       );
-      mockRun.mockResolvedValueOnce(
-        makeRunResult({ response: "Assigned.", toolCalls: [] }),
-      );
+      mockRun.mockResolvedValueOnce(makeRunResult({ response: "Assigned.", toolCalls: [] }));
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
       await mgr.assignTasks([task]);

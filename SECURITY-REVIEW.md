@@ -205,11 +205,11 @@ The security model now implements proper layered defense:
 
 ### Summary
 
-| Status                  | Count |
-| ----------------------- | ----- |
-| 🔴 Critical Fixed       | 2     |
-| 🟠 High Fixed           | 4     |
-| 🟡 Medium Fixed/Noted   | 4     |
+| Status                | Count |
+| --------------------- | ----- |
+| 🔴 Critical Fixed     | 2     |
+| 🟠 High Fixed         | 4     |
+| 🟡 Medium Fixed/Noted | 4     |
 
 ### Critical Fixes
 

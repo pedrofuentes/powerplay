@@ -105,7 +105,7 @@
 
 ### Infrastructure
 
-- Test coverage expanded from 653 to 1791 tests
+- Test coverage expanded from 653 to 1885 tests
 - Background job system with worker process
 - `TESTING.md` documentation
 - CI pipeline with GitHub Actions (build, lint, test, coverage)
@@ -134,11 +134,55 @@
 - Web error boundaries, Tailwind CSS migration, WCAG 2.1 AA accessibility
 - `eslint-plugin-jsx-a11y` for web accessibility linting
 
+### Phase 11: VP/Director UX & Multi-Team Experience
+
+_Goal: The human acts as VP/Director managing multiple teams across disciplines with proper oversight._
+
+#### Task Team-Scoping
+- [x] `teamId` field on Task schema (optional for backward compat)
+- [x] Team-scoped task queries: `TaskStore.listByTeam()`, `TaskStore.clearByTeam()`
+- [x] `TaskBoard.listTasks()` supports `teamId` filter
+- [x] `TaskBoard.clearByTeam()` for team-specific task clearing
+- [x] Orchestrator loads only team-scoped tasks from store
+- [x] Orchestrator stamps `teamId` on all created tasks
+
+#### Plan Management
+- [x] `powerplay plan --fresh` — clear existing team tasks before planning
+- [x] `powerplay tasks clear` — manual team-scoped task wipe with confirmation
+- [x] `powerplay tasks list` — show tasks for active team only
+- [x] `powerplay tasks show <taskId>` — detailed task view (description, deps, assignee, timestamps)
+
+#### Execution Control
+- [x] `powerplay stop [taskId]` — stop specific or all in-progress tasks (sets back to approved)
+- [x] `powerplay reject --replan -r <reason>` — reject plan and auto-trigger replanning with feedback
+
+#### Cross-Team Experience
+- [x] `powerplay overview` — all teams at a glance with member counts and task stats
+- [x] `powerplay chat --team <name>` — chat with agents from any team
+- [x] `/team` hint in chat for cross-team switching
+
+#### Team Directives
+- [x] `DirectiveStore` persistence for team-wide standing instructions
+- [x] `powerplay directive add <text>` — set persistent team directive
+- [x] `powerplay directive list` — show active directives
+- [x] `powerplay directive remove <id>` — remove a directive
+- [x] Directives auto-injected into manager planning prompts
+
+#### Reporting & Visibility
+- [x] `powerplay history` — recent completed/rejected tasks with `--limit` option
+- [x] `powerplay agents stats` — per-agent task completion and failure counts
+- [x] `powerplay jobs watch <id>` — poll job until completion with live feedback
+
+#### Team Management
+- [x] `powerplay team edit <name> --add-role <roleId>` — add agent from role template
+- [x] `powerplay team edit <name> --remove-agent <agentId>` — remove agent by ID
+- [x] `powerplay reset` — wipe all data with double confirmation
+
 ## Planned
 
 > Phases are ordered for logical implementation — each builds on the previous.
 
-### Phase 10: Three-Layer Learning & Memory Architecture
+### Phase 12: Three-Layer Learning & Memory Architecture
 
 _Goal: Agents and teams get better over time, like real employees. Memory is structured, relevance-driven, and sustainable at scale._
 
@@ -195,7 +239,7 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Demotion: core memories that no longer apply can be demoted or archived
 - [ ] Memory pruning: when a tier exceeds its size limit, lowest-relevance entries are archived or forgotten
 
-### Phase 11: Agent Collaboration & Awareness
+### Phase 13: Agent Collaboration & Awareness
 
 _Goal: Agents work together like real teammates — consulting, waiting, unblocking each other._
 
@@ -210,19 +254,19 @@ _Goal: Agents work together like real teammates — consulting, waiting, unblock
 - [ ] **Manager as meeting facilitator** — manager can query multiple agents on the same question, synthesize answers, and make a decision ("Architect, how should we structure the API? Developer, what framework works best?")
 - [ ] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting
 
-### Phase 12: VP Directives & Quality Gates
+### Phase 14: VP Directives & Quality Gates
 
 _Goal: The human has real leadership power, and output quality is enforced._
 
-- [ ] **`powerplay directive`** command — VP sets standing instructions all agents receive ("We follow TDD", "All functions need docstrings")
-- [ ] Directives persist in project config and inject into all agent system prompts
+- [x] **`powerplay directive`** command — VP sets standing instructions all agents receive ("We follow TDD", "All functions need docstrings")
+- [x] Directives persist in project config and inject into all agent system prompts
 - [ ] **Automatic review routing** — completed tasks route to reviewer agent before marking done (uses existing `review` task state)
 - [ ] **Approval with feedback** — approve tasks with notes the agent should incorporate (not just approve/reject)
 - [ ] Partial approval — approve some planned tasks, send others back for replanning
 - [ ] Delegation — "Let the architect decide on this one" (route approval to another agent)
 - [ ] **VP as unblock authority** — when agents are stuck waiting on each other, VP can intervene and provide direction
 
-### Phase 13: Agent Specialization & Growth
+### Phase 15: Agent Specialization & Growth
 
 _Goal: Agents develop unique strengths based on track record._
 
@@ -232,7 +276,7 @@ _Goal: Agents develop unique strengths based on track record._
 - [ ] Custom role creation from CLI/web (not just preset templates)
 - [ ] Agent profiles — view an agent's history, strengths, and learnings
 
-### Phase 14: Real-Time Web Dashboard
+### Phase 15: Real-Time Web Dashboard
 
 _Goal: Watch your team work live — the "wow" moment._
 
@@ -244,7 +288,7 @@ _Goal: Watch your team work live — the "wow" moment._
 - [ ] Model selection UI
 - [ ] Team creation wizard matching CLI init flow
 
-### Phase 15: Advanced Task System
+### Phase 16: Advanced Task System
 
 _Goal: Tasks behave like real project management._
 
@@ -252,9 +296,9 @@ _Goal: Tasks behave like real project management._
 - [ ] Task templates for common workflows (e.g., "implement feature" = design → code → test → review)
 - [ ] Task history and audit log — full timeline of every state change, assignment, and result
 - [ ] Export to markdown reports (sprint summaries, task completion reports)
-- [ ] Multi-project portfolio view — "What are all my teams working on?"
+- [x] Multi-project portfolio view — "What are all my teams working on?" (`powerplay overview`)
 
-### Phase 16: CLI & UX Polish
+### Phase 17: CLI & UX Polish
 
 _Goal: Professional-grade developer experience._
 
@@ -264,7 +308,7 @@ _Goal: Professional-grade developer experience._
 - [ ] `powerplay.yaml` per-project configuration (alternative to `.powerplay.json`)
 - [ ] Git safety patterns in command validator (block `push --force`, `reset --hard`)
 
-### Phase 17: Provider & Infrastructure
+### Phase 18: Provider & Infrastructure
 
 _Goal: Run anywhere, with any model._
 
@@ -275,7 +319,7 @@ _Goal: Run anywhere, with any model._
 - [ ] SQLite backend option for better query performance
 - [ ] Team/task versioning and rollback
 
-### Phase 18: Developer Ecosystem
+### Phase 19: Developer Ecosystem
 
 _Goal: Powerplay becomes extensible and integratable._
 
