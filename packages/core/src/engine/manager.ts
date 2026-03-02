@@ -449,8 +449,10 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
       }
       iterations++;
 
+      const toolResultEntries: string[] = [];
       for (const call of result.toolCalls) {
         const toolResult = await this.handleToolCall(call.name, call.input);
+        toolResultEntries.push(`[${call.name}] Result: ${toolResult}`);
         const parsed = JSON.parse(toolResult);
         if (parsed.success && call.name === "create_task" && parsed.taskId) {
           const task = this.context.taskBoard.getTask(parsed.taskId);
@@ -461,8 +463,8 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
       // Re-check budget after each iteration
       this.checkBudget();
 
-      // Send tool results back for further processing
-      const toolResultsSummary = `Tool calls processed. ${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
+      // Send actual tool results back so the model can see what happened
+      const toolResultsSummary = `Tool results:\n${toolResultEntries.join("\n")}\n\n${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
       result = await this.executor.run(sid, toolResultsSummary, tools);
     }
 
@@ -556,14 +558,20 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
       }
       iterations++;
 
+      const toolResultEntries: string[] = [];
       for (const call of result.toolCalls) {
-        await this.handleToolCall(call.name, call.input);
+        const toolResult = await this.handleToolCall(call.name, call.input);
+        toolResultEntries.push(`[${call.name}] Result: ${toolResult}`);
       }
 
       // Re-check budget after each iteration
       this.checkBudget();
 
-      result = await this.executor.run(sid, "Tool calls processed. Continue or respond.", tools);
+      result = await this.executor.run(
+        sid,
+        `Tool results:\n${toolResultEntries.join("\n")}\n\nContinue or respond.`,
+        tools,
+      );
     }
 
     return result.response;
@@ -633,8 +641,10 @@ Assign each task to the best-suited team member based on their skills.`;
       }
       iterations++;
 
+      const toolResultEntries: string[] = [];
       for (const call of result.toolCalls) {
         const toolResult = await this.handleToolCall(call.name, call.input);
+        toolResultEntries.push(`[${call.name}] Result: ${toolResult}`);
         const parsed = JSON.parse(toolResult);
         if (parsed.success && call.name === "assign_task" && parsed.taskId) {
           const task = this.context.taskBoard.getTask(parsed.taskId);
@@ -645,7 +655,7 @@ Assign each task to the best-suited team member based on their skills.`;
       // Re-check budget after each iteration
       this.checkBudget();
 
-      const summary = `Assignments processed. ${assignedTasks.length} task(s) assigned. Continue if more assignments are needed.`;
+      const summary = `Tool results:\n${toolResultEntries.join("\n")}\n\n${assignedTasks.length} task(s) assigned. Continue if more assignments are needed.`;
       result = await this.executor.run(sid, summary, tools);
     }
 

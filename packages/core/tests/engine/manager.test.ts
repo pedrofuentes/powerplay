@@ -485,6 +485,40 @@ describe("ManagerAgent", () => {
 
       expect(mockExecutor.createSession).toHaveBeenCalledOnce();
     });
+
+    it("includes actual tool results in feedback message", async () => {
+      const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
+      // First call: manager returns tool calls
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({
+          toolCalls: [
+            {
+              id: "tc-1",
+              name: "create_task",
+              input: {
+                title: "Setup project",
+                description: "Initialize the project structure",
+                priority: "high",
+              },
+            },
+          ],
+        }),
+      );
+      // Second call: manager confirms done
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({ response: "Done.", toolCalls: [] }),
+      );
+
+      (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
+
+      await mgr.decompose("Build a web application");
+
+      // The feedback message (2nd call) should include the actual tool result
+      const feedbackMsg = mockRun.mock.calls[1][1] as string;
+      expect(feedbackMsg).toContain("create_task");
+      expect(feedbackMsg).toContain("success");
+      expect(feedbackMsg).toContain("Setup project");
+    });
   });
 
   // ── chat ──────────────────────────────────────────────────────────────
@@ -537,6 +571,39 @@ describe("ManagerAgent", () => {
       const result = await mgr.chat("Check task status");
       expect(result).toBe("Here is the status.");
     });
+
+    it("includes actual tool results in chat feedback message", async () => {
+      const task = taskBoard.createTask({
+        title: "Existing task",
+        description: "Already exists",
+        createdBy: "leader-1",
+      });
+
+      const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({
+          toolCalls: [
+            {
+              id: "tc-1",
+              name: "check_status",
+              input: { taskId: task.id },
+            },
+          ],
+        }),
+      );
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({ response: "Task is pending.", toolCalls: [] }),
+      );
+      (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
+
+      await mgr.chat("Check task status");
+
+      // The feedback message should include the actual check_status result
+      const feedbackMsg = mockRun.mock.calls[1][1] as string;
+      expect(feedbackMsg).toContain("check_status");
+      expect(feedbackMsg).toContain("success");
+      expect(feedbackMsg).toContain(task.id);
+    });
   });
 
   // ── Error handling ────────────────────────────────────────────────────
@@ -556,6 +623,43 @@ describe("ManagerAgent", () => {
       (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
 
       await expect(mgr.chat("Hello")).rejects.toThrow("Network error");
+    });
+  });
+
+  // ── assignTasks ─────────────────────────────────────────────────────
+
+  describe("assignTasks", () => {
+    it("includes actual tool results in assignTasks feedback message", async () => {
+      const task = taskBoard.createTask({
+        title: "Build API",
+        description: "Create REST API",
+        createdBy: "leader-1",
+      });
+
+      const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({
+          toolCalls: [
+            {
+              id: "tc-1",
+              name: "assign_task",
+              input: { taskId: task.id, agentId: "dev-1" },
+            },
+          ],
+        }),
+      );
+      mockRun.mockResolvedValueOnce(
+        makeRunResult({ response: "Assigned.", toolCalls: [] }),
+      );
+      (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
+
+      await mgr.assignTasks([task]);
+
+      // The feedback message should include the actual assign_task result
+      const feedbackMsg = mockRun.mock.calls[1][1] as string;
+      expect(feedbackMsg).toContain("assign_task");
+      expect(feedbackMsg).toContain("success");
+      expect(feedbackMsg).toContain("dev-1");
     });
   });
 
