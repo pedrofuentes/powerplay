@@ -191,10 +191,13 @@ powerplay status                    # 5. Monitor progress
 | `powerplay team export <name> [file]`   | Export team configuration to JSON file                   |
 | `powerplay team import <file>`          | Import team configuration from JSON file                 |
 | `powerplay plan [objective]`            | Decompose objective into tasks (prompts if omitted)      |
-| `powerplay plan --editor`              | Open text editor for objective input                     |
+| `powerplay plan --editor`               | Open text editor for objective input                     |
+| `powerplay plan --fresh`                | Clear existing tasks before planning                     |
 | `powerplay approve [taskId]`            | Approve planned tasks                                    |
 | `powerplay reject [taskId] -r <reason>` | Reject with feedback                                     |
 | `powerplay run [taskId]`                | Execute approved tasks                                   |
+| `powerplay tasks list`                  | List tasks for the active team                           |
+| `powerplay tasks clear`                 | Clear all tasks for the active team                      |
 | `powerplay status`                      | Show team and task dashboard                             |
 | `powerplay chat [agent]`                | Interactive chat with an agent                           |
 | `powerplay models`                      | List available AI models for the current provider        |

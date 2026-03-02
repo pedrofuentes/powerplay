@@ -210,6 +210,7 @@ Tasks start in `pending` status after planning.
 ```
 --no-stream    Disable streaming (wait for full response)
 -e, --editor   Open $EDITOR for objective input
+--fresh        Clear existing tasks before planning
 --delegate     Run in background and exit immediately
 ```
 
@@ -709,9 +710,40 @@ Without `--yes`, two confirmations are required:
 
 ### Options
 
-| Option       | Description                |
-| ------------ | -------------------------- |
-| `-y, --yes`  | Skip confirmation prompts  |
+| Option      | Description               |
+| ----------- | ------------------------- |
+| `-y, --yes` | Skip confirmation prompts |
+
+---
+
+## `powerplay tasks`
+
+Manage tasks for the active team.
+
+### `tasks clear`
+
+Clear all tasks for the active team.
+
+```bash
+powerplay tasks clear          # Interactive confirmation
+powerplay tasks clear --yes    # Skip confirmation (for scripting)
+```
+
+### Options
+
+| Option      | Description               |
+| ----------- | ------------------------- |
+| `-y, --yes` | Skip confirmation prompt  |
+
+### `tasks list`
+
+List tasks for the active team.
+
+```bash
+powerplay tasks list
+```
+
+Shows a table of tasks with title, assignee, status, and priority.
 
 ---
 
