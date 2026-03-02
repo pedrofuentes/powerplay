@@ -1,4 +1,9 @@
 import { Command } from "commander";
+import { createInterface } from "node:readline/promises";
+import { spawnSync } from "node:child_process";
+import { writeFileSync, readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { loadEffectiveConfig } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import {
@@ -21,64 +26,141 @@ import {
   type Task,
 } from "@powerplay/core";
 
+// ── Input Helpers ───────────────────────────────────────────────────────────
+
+/**
+ * Read multi-line input from terminal. Ends on empty line (press Enter twice).
+ */
+async function readMultiLineInput(): Promise<string> {
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+
+  info("Enter your objective (press Enter twice to submit):");
+  console.log();
+
+  const lines: string[] = [];
+  try {
+    for await (const line of rl) {
+      if (line === "") break;
+      lines.push(line);
+    }
+  } finally {
+    rl.close();
+  }
+
+  return lines.join("\n").trim();
+}
+
+/**
+ * Open $EDITOR (or platform default) to compose the objective.
+ */
+function readFromEditor(): string {
+  const tmpFile = join(tmpdir(), `powerplay-plan-${Date.now()}.txt`);
+  writeFileSync(tmpFile, "");
+
+  const editorCmd =
+    process.env["EDITOR"] ||
+    process.env["VISUAL"] ||
+    (process.platform === "win32" ? "notepad" : "vi");
+
+  info(`Opening editor: ${editorCmd}`);
+
+  spawnSync(editorCmd, [tmpFile], { stdio: "inherit" });
+
+  let content = "";
+  try {
+    content = readFileSync(tmpFile, "utf-8").trim();
+  } finally {
+    try {
+      unlinkSync(tmpFile);
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+
+  return content;
+}
+
 // ── Plan command ────────────────────────────────────────────────────────────
 
 export function createPlanCommand(): Command {
   return new Command("plan")
-    .argument("<objective>", "The objective to plan")
+    .argument("[objective]", "The objective to plan (prompts if omitted)")
     .description("Ask the manager to decompose an objective into tasks")
     .option("--no-stream", "Disable streaming (wait for full response)")
+    .option("-e, --editor", "Open text editor for objective input")
     .option("--delegate", "Run in background and exit immediately")
-    .action(async (objective: string, opts: { stream: boolean; delegate?: boolean }) => {
-      try {
-        const config = loadEffectiveConfig();
-        const providerConfig = resolveProviderOrWarn(config);
-        if (!providerConfig) return;
+    .action(
+      async (
+        objective: string | undefined,
+        opts: { stream: boolean; delegate?: boolean; editor?: boolean },
+      ) => {
+        try {
+          // Resolve objective from interactive input if not provided inline
+          if (!objective) {
+            if (opts.editor) {
+              objective = readFromEditor();
+            } else {
+              objective = await readMultiLineInput();
+            }
 
-        const team = resolveActiveTeam(config, { useProjectConfig: true });
-        if (!team) return;
+            if (!objective) {
+              error("No objective provided. Nothing to plan.");
+              return;
+            }
+          }
 
-        // Background delegation
-        if (opts.delegate) {
-          await delegateToWorker("plan", { objective, teamName: config.defaultTeam! });
-          return;
-        }
+          const config = loadEffectiveConfig();
+          const providerConfig = resolveProviderOrWarn(config);
+          if (!providerConfig) return;
 
-        header(`Planning: ${objective}`);
-        info(
-          `Team: ${team.name}${config.teamSource === "project" ? " (from .powerplay.json)" : ""}`,
-        );
-        dim("Asking the manager to decompose the objective into tasks...");
-        console.log();
+          const team = resolveActiveTeam(config, { useProjectConfig: true });
+          if (!team) return;
 
-        const taskStore = new TaskStore();
-        const sessionStore = new SessionStore();
-        const knowledgeStore = new KnowledgeStore();
-        const provider = createProvider(providerConfig);
-        const orchestrator = new Orchestrator({
-          team,
-          provider,
-          defaultModel: config.defaultModel,
-          taskStore,
-          sessionStore,
-          knowledgeStore,
-        });
+          // Background delegation
+          if (opts.delegate) {
+            await delegateToWorker("plan", { objective, teamName: config.defaultTeam! });
+            return;
+          }
 
-        if (opts.stream) {
-          // Stream the planning process in real-time
-          await renderStream(orchestrator.streamPlan(objective));
+          header(`Planning: ${objective}`);
+          info(
+            `Team: ${team.name}${config.teamSource === "project" ? " (from .powerplay.json)" : ""}`,
+          );
+          dim("Asking the manager to decompose the objective into tasks...");
           console.log();
-        } else {
-          // Non-streaming: wait for full response
-          await orchestrator.plan(objective);
-        }
 
-        const tasks = orchestrator.listAllTasks();
-        displayPlan(tasks);
-      } catch (err) {
-        error(err instanceof Error ? err.message : String(err));
-      }
-    });
+          const taskStore = new TaskStore();
+          const sessionStore = new SessionStore();
+          const knowledgeStore = new KnowledgeStore();
+          const provider = createProvider(providerConfig);
+          const orchestrator = new Orchestrator({
+            team,
+            provider,
+            defaultModel: config.defaultModel,
+            taskStore,
+            sessionStore,
+            knowledgeStore,
+          });
+
+          if (opts.stream) {
+            // Stream the planning process in real-time
+            await renderStream(orchestrator.streamPlan(objective));
+            console.log();
+          } else {
+            // Non-streaming: wait for full response
+            await orchestrator.plan(objective);
+          }
+
+          const tasks = orchestrator.listAllTasks();
+          displayPlan(tasks);
+        } catch (err) {
+          error(err instanceof Error ? err.message : String(err));
+        }
+      },
+    );
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
