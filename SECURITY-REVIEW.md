@@ -294,8 +294,19 @@ The security model now implements proper layered defense:
 ### Verification
 
 - [x] Build passes after fixes
-- [x] All 1791 tests pass (142 new tests added)
+- [x] All 1898 tests pass (142 new tests added)
 - [x] Lint and format pass
+
+### Protected Configuration Paths
+
+The following paths are blocked from agent modification to prevent agents from tampering with their own configuration or security settings:
+
+- **`.powerplay.json`** — per-project configuration file (team selection, provider overrides)
+- **`~/.powerplay/`** — global config directory (API keys, team data, session state)
+
+These paths are enforced by the `FileSystemValidator` blocked paths list, ensuring agents cannot escalate privileges or alter their own operational parameters.
+
+---
 
 ### Sign-off
 
