@@ -54,19 +54,7 @@ export async function setupTeam(
 
     console.log();
 
-    // Step 2: Ask about project
-    info("Tell us about your project.");
-    const projectType = (await rl.question("What type of project? ")).trim();
-
-    const techStack = (await rl.question("Tools or tech stack? ")).trim();
-
-    const teamSize = (
-      await rl.question("Team size preference? (small=2-3, medium=4-5, large=6+): ")
-    ).trim();
-
-    console.log();
-
-    // Step 3: Recommend a team preset or go custom
+    // Step 2: Recommend a team preset or go custom
     let recommendedPreset: string | undefined;
 
     if (selectedCategory !== "custom") {
@@ -79,26 +67,19 @@ export async function setupTeam(
       }
 
       if (presets.length > 0) {
-        const recommended = recommendPreset(teamSize, presets);
-
         header("Choose a team preset");
         for (let i = 0; i < presets.length; i++) {
-          const presetId = presets[i].id ?? presets[i].name;
-          const marker = presetId === recommended ? " (recommended)" : "";
+          const marker = i === 0 ? " (recommended)" : "";
           dim(`  ${i + 1}. ${presets[i].name}${marker} — ${presets[i].description}`);
         }
         dim(`  ${presets.length + 1}. Custom — Pick individual roles`);
 
-        const defaultIdx = recommended
-          ? presets.findIndex((p) => (p.id ?? p.name) === recommended) + 1
-          : 1;
-
         console.log();
         const presetInput = (
-          await rl.question(`Choose a preset (1-${presets.length + 1}, default=${defaultIdx}): `)
+          await rl.question(`Choose a preset (1-${presets.length + 1}, default=1): `)
         ).trim();
 
-        const presetIdx = presetInput ? parseInt(presetInput, 10) - 1 : defaultIdx - 1;
+        const presetIdx = presetInput ? parseInt(presetInput, 10) - 1 : 0;
         if (presetIdx >= 0 && presetIdx < presets.length) {
           recommendedPreset = presets[presetIdx].id ?? presets[presetIdx].name;
         } else {
@@ -107,17 +88,17 @@ export async function setupTeam(
       }
     }
 
-    // Step 4: Create and save team
+    // Step 3: Create and save team
     const teamName = (await rl.question("Team name: ")).trim() || "my-team";
 
     console.log();
 
     if (recommendedPreset) {
-      await createTeamFromPreset(teamName, recommendedPreset, projectType, techStack);
+      await createTeamFromPreset(teamName, recommendedPreset);
     } else if (selectedCategory !== "custom") {
-      await createCategoryTeam(rl, teamName, selectedCategory, projectType, techStack);
+      await createCategoryTeam(rl, teamName, selectedCategory);
     } else {
-      await createCustomTeam(rl, teamName, projectType, techStack);
+      await createCustomTeam(rl, teamName);
     }
 
     return teamName;
@@ -129,44 +110,16 @@ export async function setupTeam(
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function recommendPreset(
-  teamSize: string,
-  presets: Array<{ id?: string; name: string; description: string }>,
-): string | undefined {
-  const size = teamSize.toLowerCase();
-
-  function presetId(p: { id?: string; name: string }): string {
-    return p.id ?? p.name;
-  }
-
-  // Simple heuristic matching by team size
-  if (size.includes("small") || size.includes("solo")) {
-    const solo = presets.find((p) => p.name.toLowerCase().includes("solo"));
-    if (solo) return presetId(solo);
-  }
-
-  if (size.includes("large")) {
-    const enterprise = presets.find((p) => p.name.toLowerCase().includes("enterprise"));
-    if (enterprise) return presetId(enterprise);
-  }
-
-  // Return the first preset as default for the category
-  return presets.length > 0 ? presetId(presets[0]) : undefined;
-}
-
 async function createTeamFromPreset(
   teamName: string,
   presetId: string,
-  projectType: string,
-  techStack: string,
 ): Promise<void> {
   const preset = loadTeamPreset(presetId);
 
   info(`Creating team "${teamName}" from preset "${preset.name}"...`);
 
-  const description = `${preset.description} | Project: ${projectType} | Stack: ${techStack}`;
   const builder = new TeamBuilder();
-  builder.setName(teamName).setDescription(description);
+  builder.setName(teamName).setDescription(preset.description);
 
   let managerSet = false;
   for (const entry of preset.roles) {
@@ -199,8 +152,6 @@ async function createCategoryTeam(
   rl: ReturnType<typeof createInterface>,
   teamName: string,
   category: RoleCategory,
-  projectType: string,
-  techStack: string,
 ): Promise<void> {
   let roles: Array<{ id: string; title: string; domain: string; category: string }> = [];
   try {
@@ -251,7 +202,7 @@ async function createCategoryTeam(
     return;
   }
 
-  const description = `${category} team | Project: ${projectType} | Stack: ${techStack}`;
+  const description = `${category} team`;
   const builder = new TeamBuilder();
   builder.setName(teamName).setDescription(description);
 
@@ -279,8 +230,6 @@ async function createCategoryTeam(
 async function createCustomTeam(
   rl: ReturnType<typeof createInterface>,
   teamName: string,
-  projectType: string,
-  techStack: string,
 ): Promise<void> {
   let roles: Array<{ id: string; title: string; domain: string; category: string }> = [];
   try {
@@ -340,7 +289,7 @@ async function createCustomTeam(
     return;
   }
 
-  const description = `Custom team | Project: ${projectType} | Stack: ${techStack}`;
+  const description = `Custom team`;
   const builder = new TeamBuilder();
   builder.setName(teamName).setDescription(description);
 
