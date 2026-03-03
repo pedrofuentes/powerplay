@@ -191,17 +191,26 @@ powerplay status                    # 5. Monitor progress
 | `powerplay team delete <name>`          | Delete a team                                                   |
 | `powerplay team export <name> [file]`   | Export team configuration to JSON file                          |
 | `powerplay team import <file>`          | Import team configuration from JSON file                        |
+| `powerplay team edit <name>`            | Edit team composition (`--add-role`, `--remove-agent`)          |
 | `powerplay plan [objective]`            | Decompose objective into tasks (prompts if omitted)             |
 | `powerplay plan --editor`               | Open text editor for objective input                            |
 | `powerplay plan --fresh`                | Clear existing tasks before planning                            |
 | `powerplay approve [taskId]`            | Approve planned tasks                                           |
-| `powerplay reject [taskId] -r <reason>` | Reject with feedback                                            |
+| `powerplay reject [taskId] -r <reason>` | Reject with feedback (`--replan` to auto-trigger replanning)    |
 | `powerplay run [taskId]`                | Execute approved tasks                                          |
 | `powerplay tasks list`                  | List tasks for the active team                                  |
+| `powerplay tasks show <taskId>`         | Show detailed task view (description, deps, assignee)           |
 | `powerplay tasks clear`                 | Clear all tasks for the active team                             |
+| `powerplay stop [taskId]`               | Stop in-progress tasks (resets to approved)                     |
 | `powerplay status`                      | Show team and task dashboard                                    |
+| `powerplay overview`                    | Cross-team overview with member counts and task stats           |
+| `powerplay history`                     | Show execution history (`--limit <n>`)                          |
+| `powerplay agents stats`               | Show per-agent performance stats                                |
 | `powerplay chat [agent]`                | Interactive chat with an agent (`--team <name>` for cross-team) |
 | `powerplay models`                      | List available AI models for the current provider               |
+| `powerplay directive add <text>`        | Add a persistent team directive                                 |
+| `powerplay directive list`              | List active team directives                                     |
+| `powerplay directive remove <id>`       | Remove a team directive                                         |
 | `powerplay jobs`                        | Manage background jobs                                          |
 | `powerplay jobs watch <id>`             | Watch a job until it completes or fails                         |
 | `powerplay security status`             | Show security configuration                                     |
@@ -466,7 +475,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1896 tests, fully offline)
+pnpm test              # Unit tests (1898 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -505,9 +514,9 @@ powerplay config set dev-mode false
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
 | `@powerplay/core` | 1103     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 704      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/cli`  | 706      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1896** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1898** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

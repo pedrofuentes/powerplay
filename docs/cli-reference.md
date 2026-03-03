@@ -178,6 +178,22 @@ powerplay team import shared-team.json
 
 Imports the team and makes it available for `team use`. If a team with the same name already exists, you'll be prompted to overwrite or rename.
 
+### `team edit <name>`
+
+Edit team composition by adding or removing agents.
+
+```bash
+powerplay team edit "My Team" --add-role developer
+powerplay team edit "My Team" --remove-agent agent-123
+```
+
+### Options
+
+| Option                    | Description                         |
+| ------------------------- | ----------------------------------- |
+| `--add-role <roleId>`     | Add an agent from a role template   |
+| `--remove-agent <agentId>`| Remove an agent by ID               |
+
 ---
 
 ## `powerplay plan`
@@ -248,6 +264,7 @@ powerplay reject -r "Needs redesign"    # Reject all
 
 ```
 -r, --reason <reason>    Reason for rejection
+--replan                 Auto-trigger replanning with the rejection feedback
 ```
 
 ---
@@ -760,6 +777,16 @@ powerplay tasks list
 
 Shows a table of tasks with title, assignee, status, and priority.
 
+### `tasks show <taskId>`
+
+Show detailed information about a specific task.
+
+```bash
+powerplay tasks show <taskId>
+```
+
+Displays the task description, dependencies, assigned agent, timestamps, and current status.
+
 ---
 
 ## `powerplay init project`
@@ -771,6 +798,89 @@ powerplay init project
 ```
 
 Interactively selects a team and optionally overrides the global provider and model settings.
+
+---
+
+## `powerplay stop`
+
+Stop in-progress tasks. Resets stopped tasks back to `approved` status so they can be re-executed.
+
+```bash
+powerplay stop              # Stop all in-progress tasks
+powerplay stop <taskId>     # Stop a specific task
+```
+
+---
+
+## `powerplay overview`
+
+Cross-team overview showing all teams at a glance with member counts and task statistics.
+
+```bash
+powerplay overview
+```
+
+Displays a summary table of all teams with agent counts and task status breakdowns (pending, in-progress, completed).
+
+---
+
+## `powerplay directive`
+
+Manage persistent team directives — standing instructions that are automatically injected into manager planning prompts.
+
+### `directive add <text>`
+
+Add a new directive for the active team.
+
+```bash
+powerplay directive add "We follow TDD — write tests before implementation"
+powerplay directive add "All functions need docstrings"
+```
+
+### `directive list`
+
+List active directives for the current team.
+
+```bash
+powerplay directive list
+```
+
+### `directive remove <id>`
+
+Remove a directive by its ID.
+
+```bash
+powerplay directive remove <directiveId>
+```
+
+---
+
+## `powerplay history`
+
+Show execution history for the active team — recently completed and rejected tasks.
+
+```bash
+powerplay history
+powerplay history --limit 20
+```
+
+### Options
+
+| Option            | Description                            |
+| ----------------- | -------------------------------------- |
+| `--limit <n>`     | Number of history entries to show      |
+
+---
+
+## `powerplay agents stats`
+
+Show per-agent performance statistics including task completion counts and failure rates.
+
+```bash
+powerplay agents stats
+```
+
+Displays a table of agents with completed tasks, failed tasks, and success rate.
 
 ---
 
