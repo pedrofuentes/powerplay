@@ -18,6 +18,8 @@ vi.mock("../../src/utils/config.js", () => ({
   saveProjectConfig: vi.fn(),
   hasProjectConfig: vi.fn(() => false),
   getProjectConfigPath: vi.fn(() => ".powerplay.json"),
+  isDirectoryTrusted: vi.fn(() => true),
+  trustDirectory: vi.fn(() => true),
 }));
 
 // ── Mock output ─────────────────────────────────────────────────────────────
@@ -111,6 +113,7 @@ import { createInitCommand } from "../../src/commands/init/index.js";
 import { setupProvider } from "../../src/commands/init/provider.js";
 import { setupModel } from "../../src/commands/init/model.js";
 import { setupTeam } from "../../src/commands/init/team.js";
+import { saveProjectConfig, isDirectoryTrusted, trustDirectory } from "../../src/utils/config.js";
 import {
   saveConfig,
   resolveProviderConfig,
@@ -358,6 +361,29 @@ describe("init command (index.ts)", () => {
 
       expect(setupTeam).toHaveBeenCalled();
       expect(saveProjectConfig).toHaveBeenCalledWith({ team: "new-team" });
+    });
+
+    it("prompts to trust directory when not already trusted", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      // answers: decline reconfig, pick team 1, trust yes, project type, tech stack
+      setRlAnswers(["n", "1", "y", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(trustDirectory).toHaveBeenCalled();
+      expect(captured.success.some((m) => m.includes("trusted"))).toBe(true);
+    });
+
+    it("skips trust prompt when directory is already trusted", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(true);
+      // answers: decline reconfig, pick team 1, project type, tech stack (no trust prompt)
+      setRlAnswers(["n", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(trustDirectory).not.toHaveBeenCalled();
     });
 
     it("shows directive list in next steps", async () => {
