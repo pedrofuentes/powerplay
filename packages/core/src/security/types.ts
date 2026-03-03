@@ -355,6 +355,10 @@ export const DEFAULT_COMMAND_ALLOWLIST: string[] = [
  * Paths that should never be accessed.
  */
 export const DEFAULT_BLOCKED_PATHS: string[] = [
+  // Powerplay configuration
+  ".powerplay.json",
+  "~/.powerplay/",
+
   // Credentials
   ".ssh/",
   ".gnupg/",

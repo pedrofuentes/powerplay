@@ -82,6 +82,8 @@ export async function checkConfigSecurityAsync(): Promise<string[]> {
  * trusted directories unless explicitly unprotected via config.
  */
 export const DEFAULT_PROTECTED_PATTERNS = [
+  // Powerplay configuration
+  ".powerplay.json",
   // Credentials and secrets
   ".env",
   ".env.*",
