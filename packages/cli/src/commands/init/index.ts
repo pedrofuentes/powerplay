@@ -8,6 +8,8 @@ import {
   saveProjectConfig,
   hasProjectConfig,
   getProjectConfigPath,
+  isDirectoryTrusted,
+  trustDirectory,
   type ProjectConfig,
 } from "../../utils/config.js";
 import { header, success, error, info, warn, dim } from "../../utils/output.js";
@@ -112,6 +114,19 @@ async function setupProjectConfig(
   dim(`Team: ${teamName}`);
   if (projectProvider) dim(`Provider: ${projectProvider}`);
   if (projectModel) dim(`Model: ${projectModel}`);
+
+  // Offer to trust the current directory for agent file operations
+  const cwd = process.cwd();
+  if (!isDirectoryTrusted(cwd)) {
+    console.log();
+    const trust = (await rl.question("Trust this directory for agent file operations? (Y/n): "))
+      .trim()
+      .toLowerCase();
+    if (trust !== "n" && trust !== "no") {
+      trustDirectory(cwd);
+      success(`Directory trusted: ${cwd}`);
+    }
+  }
 }
 
 /**
