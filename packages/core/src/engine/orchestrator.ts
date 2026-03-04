@@ -35,6 +35,8 @@ import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
 import { resolveModelPricing, calculateCost, type ModelPricing } from "./model-pricing.js";
 import { Scratchpad } from "../collaboration/scratchpad.js";
+import { ConversationManager } from "../collaboration/conversation-manager.js";
+import { ConversationExecutor } from "../collaboration/conversation-executor.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -118,6 +120,8 @@ export class Orchestrator {
   private taskBoard: TaskBoard;
   private messageBus: MessageBus;
   private scratchpad: Scratchpad;
+  private conversationManager: ConversationManager;
+  private conversationExecutor?: ConversationExecutor;
   private context: ExecutionContext;
   private listeners: Set<(event: OrchestratorEvent) => void> = new Set();
   private plannedTasks: Task[] = [];
@@ -129,6 +133,12 @@ export class Orchestrator {
   private toolExecutor?: BuiltinToolExecutor;
   private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
   private executingTasks: Set<string> = new Set();
+  private executingAgents: Set<string> = new Set();
+  private pendingConversations: Array<{
+    conversationId: string;
+    initiator: AgentDefinition;
+    participant: AgentDefinition;
+  }> = [];
   private tokenTracker?: TokenTracker;
   private defaultModel?: string;
   private modelPricing?: Record<string, ModelPricing>;
@@ -212,6 +222,9 @@ export class Orchestrator {
     this.taskBoard = new TaskBoard();
     this.messageBus = new MessageBus();
     this.scratchpad = new Scratchpad();
+    this.conversationManager = new ConversationManager({
+      maxActiveConversations: this.maxConcurrentTasks > 0 ? this.maxConcurrentTasks : undefined,
+    });
 
     // Build executor options - only if provider or apiKey is provided
     // This allows read-only operations (like getAgentStatuses) without a provider
@@ -441,6 +454,10 @@ export class Orchestrator {
         );
       }
       this._executor = new AgentExecutor(this._executorOptions);
+      this.conversationExecutor = new ConversationExecutor(
+        this._executor,
+        this.conversationManager,
+      );
     }
     return this._executor;
   }
@@ -758,6 +775,10 @@ You can collaborate using these tools:
 - send_message: message a teammate (use type "help_request" to ask for expert input and get an immediate response)
 - check_messages: see messages from teammates
 - list_team: see team members and their current status
+- start_conversation: begin a parallel multi-turn conversation with a teammate (non-blocking)
+- check_conversations: see your active conversations and their status
+- get_conversation: read the full history of a conversation
+- end_conversation: wrap up a conversation
 - scratchpad_write/read/append: share notes and decisions with the team
 `;
   }
@@ -842,6 +863,55 @@ You can collaborate using these tools:
         input_schema: {
           type: "object",
           properties: {},
+        },
+      },
+      {
+        name: "start_conversation",
+        description:
+          "Start a parallel conversation with another agent. Returns immediately — the conversation runs in the background. Use check_conversations to see status.",
+        input_schema: {
+          type: "object",
+          properties: {
+            to: { type: "string", description: "Recipient agent ID to converse with" },
+            topic: { type: "string", description: "Topic or purpose of the conversation" },
+            message: { type: "string", description: "Your opening message" },
+            maxTurns: {
+              type: "number",
+              description: "Max turns for this conversation (default: 10)",
+            },
+          },
+          required: ["to", "topic", "message"],
+        },
+      },
+      {
+        name: "check_conversations",
+        description:
+          "Check your active conversations — shows status, other agent, topic, and latest message.",
+        input_schema: {
+          type: "object",
+          properties: {},
+        },
+      },
+      {
+        name: "get_conversation",
+        description: "Get the full details and turn history of a specific conversation.",
+        input_schema: {
+          type: "object",
+          properties: {
+            conversationId: { type: "string", description: "Conversation ID" },
+          },
+          required: ["conversationId"],
+        },
+      },
+      {
+        name: "end_conversation",
+        description: "End a conversation, marking it as completed.",
+        input_schema: {
+          type: "object",
+          properties: {
+            conversationId: { type: "string", description: "Conversation ID to end" },
+          },
+          required: ["conversationId"],
         },
       },
     ];
@@ -983,6 +1053,113 @@ You can collaborate using these tools:
         return JSON.stringify({ success: true, sections: list });
       }
 
+      case "start_conversation": {
+        const recipientId = input.to as string;
+        const topic = input.topic as string;
+        const message = input.message as string;
+        const maxTurns = input.maxTurns as number | undefined;
+
+        // Validate recipient exists
+        const recipient = this.team.members.find((m) => m.agent.id === recipientId);
+        if (!recipient) {
+          return JSON.stringify({
+            success: false,
+            error: `Agent "${recipientId}" not found on this team.`,
+          });
+        }
+
+        try {
+          const conv = this.conversationManager.startConversation({
+            initiator: agentId,
+            participant: recipientId,
+            topic,
+            message,
+            maxTurns,
+          });
+
+          // Schedule background execution if executor available
+          const initiatorDef = this.team.members.find((m) => m.agent.id === agentId)?.agent;
+          if (initiatorDef && this.conversationExecutor) {
+            this.pendingConversations.push({
+              conversationId: conv.id,
+              initiator: initiatorDef,
+              participant: recipient.agent,
+            });
+          }
+
+          return JSON.stringify({
+            success: true,
+            conversationId: conv.id,
+            status: "started",
+            topic: conv.topic,
+          });
+        } catch (err) {
+          return JSON.stringify({ success: false, error: (err as Error).message });
+        }
+      }
+
+      case "check_conversations": {
+        const agentConversations = this.conversationManager.getConversationsForAgent(agentId);
+        return JSON.stringify({
+          success: true,
+          conversations: agentConversations.map((c) => ({
+            id: c.id,
+            otherAgent: c.initiator === agentId ? c.participant : c.initiator,
+            topic: c.topic,
+            status: c.status,
+            turnCount: c.turns.length,
+            latestMessage:
+              c.turns.length > 0
+                ? {
+                    from: c.turns[c.turns.length - 1].from,
+                    content: c.turns[c.turns.length - 1].content.slice(0, 200),
+                  }
+                : null,
+          })),
+        });
+      }
+
+      case "get_conversation": {
+        const convId = input.conversationId as string;
+        const conv = this.conversationManager.getConversation(convId);
+        if (!conv) {
+          return JSON.stringify({
+            success: false,
+            error: `Conversation "${convId}" not found.`,
+          });
+        }
+        return JSON.stringify({
+          success: true,
+          conversation: {
+            id: conv.id,
+            initiator: conv.initiator,
+            participant: conv.participant,
+            topic: conv.topic,
+            status: conv.status,
+            turns: conv.turns.map((t) => ({
+              from: t.from,
+              content: t.content,
+              timestamp: t.timestamp,
+            })),
+            maxTurns: conv.maxTurns,
+          },
+        });
+      }
+
+      case "end_conversation": {
+        const endConvId = input.conversationId as string;
+        try {
+          const ended = this.conversationManager.endConversation(endConvId);
+          return JSON.stringify({
+            success: true,
+            conversationId: ended.id,
+            status: ended.status,
+          });
+        } catch (err) {
+          return JSON.stringify({ success: false, error: (err as Error).message });
+        }
+      }
+
       default:
         return null;
     }
@@ -996,6 +1173,10 @@ You can collaborate using these tools:
     "scratchpad_read",
     "scratchpad_append",
     "scratchpad_list",
+    "start_conversation",
+    "check_conversations",
+    "get_conversation",
+    "end_conversation",
   ]);
 
   /**
@@ -1146,13 +1327,9 @@ Please share your expert opinion concisely.`;
     const requesterName = requesterMember?.agent.name ?? fromAgentId;
     const requesterRole = requesterMember?.agent.role.title ?? "team member";
 
-    // Create or reuse session for the recipient
-    let sessionId = this.agentSessions.get(toAgentId);
-    if (!sessionId) {
-      const session = this.executor.createSession(recipientMember.agent);
-      sessionId = session.id;
-      this.agentSessions.set(toAgentId, sessionId);
-    }
+    // Create an isolated ephemeral session for this help request
+    // (not the agent's main task session) to prevent history corruption
+    const helpSession = this.executor.createSession(recipientMember.agent);
 
     const helpPrompt = `Your teammate ${requesterName} (${requesterRole}, id: ${fromAgentId}) is asking for your help:
 
@@ -1160,8 +1337,11 @@ Please share your expert opinion concisely.`;
 
 Please provide a concise, helpful answer.`;
 
-    const result = await this.executor.run(sessionId, helpPrompt);
+    const result = await this.executor.run(helpSession.id, helpPrompt);
     const response = result.response || "No response provided.";
+
+    // Clean up the ephemeral help session
+    this.executor.endSession(helpSession.id);
 
     // Publish the help response back to the requester via MessageBus
     this.messageBus.publish({
@@ -1390,7 +1570,16 @@ Please provide a concise, helpful answer.`;
             if (this.executingTasks.has(task.id)) {
               return;
             }
+
+            // Prevent same agent from running two tasks concurrently
+            if (task.assignee && this.executingAgents.has(task.assignee)) {
+              return;
+            }
+
             this.executingTasks.add(task.id);
+            if (task.assignee) {
+              this.executingAgents.add(task.assignee);
+            }
 
             // Atomically stamp executionId and transition to in_progress
             const executionId = nanoid();
@@ -1466,6 +1655,9 @@ Please provide a concise, helpful answer.`;
               result,
             });
             this.executingTasks.delete(task.id);
+            if (task.assignee) {
+              this.executingAgents.delete(task.assignee);
+            }
           } catch (err) {
             const errorMsg = err instanceof Error ? err.message : String(err);
             this.taskBoard.reject(task.id, errorMsg);
@@ -1480,11 +1672,17 @@ Please provide a concise, helpful answer.`;
               error: errorMsg,
             });
             this.executingTasks.delete(task.id);
+            if (task.assignee) {
+              this.executingAgents.delete(task.assignee);
+            }
           }
         });
 
         await Promise.all(results);
       }
+
+      // Execute any conversations queued during this batch
+      await this.executePendingConversations();
 
       // Update statuses for agents waiting on dependencies
       this.updateAgentStatuses();
@@ -1943,8 +2141,53 @@ Provide your review: note any issues, suggest improvements, and give an overall 
     return this.executor;
   }
 
+  getConversationManager(): ConversationManager {
+    return this.conversationManager;
+  }
+
   /** Get per-task token usage costs accumulated during execute(). */
   getTaskCosts(): Map<string, { inputTokens: number; outputTokens: number }> {
     return this.taskCosts;
+  }
+
+  /**
+   * Execute any pending conversations that were queued by start_conversation tool calls.
+   * Runs conversations in parallel, bounded by maxConcurrentTasks.
+   * @returns Array of completed conversation IDs
+   */
+  async executePendingConversations(): Promise<string[]> {
+    if (this.pendingConversations.length === 0 || !this.conversationExecutor) {
+      return [];
+    }
+
+    const pending = [...this.pendingConversations];
+    this.pendingConversations = [];
+
+    const completedIds: string[] = [];
+
+    // Run conversations in parallel, respecting maxConcurrentTasks
+    const maxConc = this.maxConcurrentTasks > 0 ? this.maxConcurrentTasks : pending.length;
+    for (let i = 0; i < pending.length; i += maxConc) {
+      const batch = pending.slice(i, i + maxConc);
+      await Promise.all(
+        batch.map(async ({ conversationId, initiator, participant }) => {
+          try {
+            await this.conversationExecutor!.executeConversation(
+              conversationId,
+              initiator,
+              participant,
+            );
+            completedIds.push(conversationId);
+          } catch (err) {
+            logger.warn("Conversation execution failed", {
+              conversationId,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
+        }),
+      );
+    }
+
+    return completedIds;
   }
 }

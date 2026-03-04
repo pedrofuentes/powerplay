@@ -363,6 +363,20 @@ powerplay config set token-budget 100000
 
 > **Omit for unlimited:** If no budget is set at any level, token usage is unlimited. To remove a budget, delete the `tokenBudget` field from `.powerplay.json` or unset the global config.
 
+### Concurrency
+
+Control how many tasks and conversations run in parallel:
+
+```bash
+# Per-run override
+powerplay run --concurrent 3
+
+# Global default
+powerplay config set max-concurrent-tasks 10
+```
+
+Default is 5. Set to 0 for unlimited.
+
 ### Cost Estimation
 
 The execution summary shows estimated dollar costs based on model pricing:
@@ -453,17 +467,23 @@ Agents are team players — they can communicate, ask each other for help, and s
 
 **Communication tools available to every agent:**
 
-| Tool                | Purpose                                                       |
-| ------------------- | ------------------------------------------------------------- |
-| `send_message`      | Message a teammate (use type `help_request` for expert input) |
-| `check_messages`    | See messages from teammates                                   |
-| `list_team`         | See team members and their current status                     |
-| `scratchpad_write`  | Write to a shared team document section                       |
-| `scratchpad_read`   | Read shared document sections                                 |
-| `scratchpad_append` | Append to a shared document section                           |
-| `scratchpad_list`   | List all shared document sections                             |
+| Tool                  | Purpose                                                       |
+| --------------------- | ------------------------------------------------------------- |
+| `send_message`        | Message a teammate (use type `help_request` for expert input) |
+| `check_messages`      | See messages from teammates                                   |
+| `list_team`           | See team members and their current status                     |
+| `start_conversation`  | Start a parallel multi-turn conversation with a teammate      |
+| `check_conversations` | See active conversations and their status                     |
+| `get_conversation`    | Read full conversation history                                |
+| `end_conversation`    | Wrap up a conversation                                        |
+| `scratchpad_write`    | Write to a shared team document section                       |
+| `scratchpad_read`     | Read shared document sections                                 |
+| `scratchpad_append`   | Append to a shared document section                           |
+| `scratchpad_list`     | List all shared document sections                             |
 
 **Help requests:** When an agent sends a `help_request`, the orchestrator pauses the requesting agent, runs the recipient agent with the question, and returns the answer — like calling a colleague.
+
+**Parallel conversations:** Agents can start multi-turn conversations with `start_conversation` that run in parallel — Agent A↔B and C↔D can converse simultaneously. Each conversation gets isolated sessions and respects `maxConcurrentTasks`. Use `check_conversations` to monitor progress.
 
 **Manager facilitation:** The manager can query multiple agents on the same question via `facilitate_discussion`, collecting structured perspectives from each specialist.
 
@@ -597,7 +617,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (2081 tests, fully offline)
+pnpm test              # Unit tests (2143 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -635,10 +655,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1234     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/core` | 1296     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
 | `@powerplay/cli`  | 758      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2081** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2143** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

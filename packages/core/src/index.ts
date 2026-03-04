@@ -31,6 +31,20 @@ export type {
   ScratchpadMeta,
   ScratchpadOptions,
 } from "./collaboration/types.js";
+export { ConversationManager } from "./collaboration/conversation-manager.js";
+export { ConversationExecutor } from "./collaboration/conversation-executor.js";
+export type { ConversationUsageResult } from "./collaboration/conversation-executor.js";
+export {
+  ConversationSchema,
+  ConversationTurnSchema,
+  ConversationStatus,
+} from "./collaboration/conversation-types.js";
+export type {
+  Conversation,
+  ConversationTurn,
+  ConversationManagerOptions,
+  StartConversationInput,
+} from "./collaboration/conversation-types.js";
 
 export * from "./team/types.js";
 export { TeamBuilder } from "./team/builder.js";

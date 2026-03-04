@@ -107,6 +107,7 @@ export function createRunCommand(): Command {
     .option("--foreground", "Run in foreground with live output (default: background)")
     .option("--dry-run", "Preview what would execute without making AI calls")
     .option("--budget <tokens>", "Maximum token budget for this run", parseInt)
+    .option("--concurrent <n>", "Maximum parallel tasks/conversations (0 = unlimited)", parseInt)
     .option("--trust", "Trust current directory for this session")
     .option("--trust-always", "Permanently trust current directory")
     .action(
@@ -117,6 +118,7 @@ export function createRunCommand(): Command {
           foreground?: boolean;
           dryRun?: boolean;
           budget?: number;
+          concurrent?: number;
           trust?: boolean;
           trustAlways?: boolean;
         },
@@ -341,6 +343,7 @@ export function createRunCommand(): Command {
             workingDirectory,
             tokenTracker,
             modelPricing: parseModelPricing(config.modelPricing),
+            maxConcurrentTasks: opts.concurrent ?? config.maxConcurrentTasks,
           });
 
           // Graceful shutdown: reset in-progress tasks on interrupt

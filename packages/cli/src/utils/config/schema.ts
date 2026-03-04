@@ -39,6 +39,8 @@ export const CliConfigSchema = z
     devMode: z.boolean().optional(),
     /** Custom sandbox path (defaults to ./sandbox relative to cwd) */
     sandboxPath: z.string().optional(),
+    /** Maximum number of tasks/conversations to run in parallel (0 = unlimited) */
+    maxConcurrentTasks: z.number().int().min(0).optional(),
     /** Directories permanently trusted for agent file operations (legacy: string[]) */
     trustedDirectories: z.array(z.union([z.string(), TrustedDirectoryEntrySchema])).optional(),
     /** Files explicitly unprotected (override default protected patterns) */
@@ -69,6 +71,8 @@ export const ProjectConfigSchema = z
     tokenBudget: z.number().int().positive().optional(),
     /** Cumulative tokens consumed across all runs */
     tokenUsage: z.number().int().nonnegative().optional(),
+    /** Maximum number of tasks/conversations to run in parallel (0 = unlimited) */
+    maxConcurrentTasks: z.number().int().min(0).optional(),
   })
   .strict();
 
