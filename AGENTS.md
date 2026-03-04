@@ -197,6 +197,9 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 - **Output artifacts:** Files created/deleted and command outputs are tracked as structured artifacts on each task result.
 - **Project boundary detection:** The orchestrator auto-detects the project root (via `package.json`, `.git`, etc.) for security trust and file scoping.
 - **Cost safeguards:** All manager loops are bounded (`maxManagerIterations`), task creation is capped (`maxTasksPerPlan`), per-task tokens are limited (`maxTokensPerTask`), parallel execution is throttled (`maxConcurrentTasks`), agent messages are rate-limited (`maxMessagesPerAgentPerTask`), and disk usage is budgeted (`maxDiskUsageMB`). All limits support `0` = unlimited with a startup warning.
+- **Background-first execution:** `powerplay run` delegates to a background worker by default. Use `--foreground` for live output. Workers survive terminal close.
+- **Graceful shutdown:** Foreground runs (`--foreground`) reset in-progress tasks to approved on Ctrl+C. Auto-recovery detects orphaned tasks on startup.
+- **Concurrency safety:** Duplicate worker prevention (same team), concurrent plan warnings, atomic config writes, cross-process task cache refresh before execution.
 
 ## Debugging
 
@@ -207,6 +210,9 @@ POWERPLAY_LOG_LEVEL=DEBUG powerplay status  # Via environment
 
 # Dry-run mode — preview execution without AI calls
 powerplay run --dry-run
+
+# Foreground mode — live output in terminal
+powerplay run --foreground
 
 # Dev mode — isolate agent file operations to sandbox/
 powerplay config set dev-mode true

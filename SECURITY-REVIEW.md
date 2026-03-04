@@ -279,6 +279,21 @@ The security model now implements proper layered defense:
 
 **Fix**: Extracted shared `handleProviderApiError()` utility used by all 4 providers for consistent error classification.
 
+#### 11. Multi-Team Concurrency Safeguards
+
+**Issues found**: Concurrent workers for the same team could corrupt task state; `saveConfig()` used non-atomic writes; no protection against duplicate background workers; stale in-memory caches across processes.
+
+**Fixes**:
+
+- Atomic config writes: `saveConfig()` and `saveProjectConfig()` now use temp-file + rename pattern (matching `JsonStore`)
+- Duplicate worker prevention: `powerplay run` checks for live workers before spawning, warns and aborts if found
+- Concurrent plan warning: `powerplay plan` warns if another plan/run job is active for the same team
+- Cross-process task refresh: Orchestrator re-reads task from disk (`forceRefresh: true`) before execution to prevent stale cache
+- Auto-recovery checks for live workers before resetting orphaned tasks (prevents resetting actively-running tasks)
+- Stale job detection: `powerplay jobs list` validates worker PIDs and marks dead jobs as failed
+
+**Remaining risk**: File-based persistence has no inter-process locking. SQLite migration (ROADMAP Phase 18) is the long-term solution for proper ACID transactions.
+
 ### Files Modified
 
 - `packages/core/src/engine/tools/builtin.ts` — spawnSync, Zod validation
