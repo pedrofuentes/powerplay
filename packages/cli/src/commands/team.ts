@@ -30,7 +30,18 @@ export function createTeamCommand(): Command {
       try {
         if (opts.preset) {
           // Non-interactive: create from preset
-          const teamName = opts.name ?? `${opts.preset}-team`;
+          let teamName = opts.name ?? `${opts.preset}-team`;
+          const rl = createInterface({ input: process.stdin, output: process.stdout });
+          try {
+            const resolved = await resolveUniqueTeamName(teamName, rl);
+            if (!resolved) {
+              info("Team creation cancelled.");
+              return;
+            }
+            teamName = resolved;
+          } finally {
+            rl.close();
+          }
           await createTeamFromPreset(teamName, opts.preset);
         } else {
           // Interactive: prompt the user
@@ -251,6 +262,27 @@ function getActiveTeamName(): string | undefined {
   return config.defaultTeam;
 }
 
+/**
+ * Checks if a team name already exists (case-insensitive). If it does,
+ * warns the user and prompts for a different name using the provided readline.
+ * Returns the resolved unique name, or undefined if the user cancels.
+ */
+async function resolveUniqueTeamName(
+  candidateName: string,
+  rl: ReturnType<typeof createInterface>,
+): Promise<string | undefined> {
+  let name = candidateName;
+  while (getTeamStore().findByName(name)) {
+    warn(`A team named "${name}" already exists (names are case-insensitive).`);
+    const answer = (
+      await rl.question("Enter a different name (or press Enter to cancel): ")
+    ).trim();
+    if (!answer) return undefined;
+    name = answer;
+  }
+  return name;
+}
+
 function showTeamDetails(team: TeamConfig): void {
   header(team.name);
 
@@ -339,12 +371,20 @@ async function createTeamInteractive(providedName?: string): Promise<void> {
 
   try {
     // Ask for team name
-    const teamName = providedName ?? (await rl.question("Team name: ")).trim();
+    let teamName = providedName ?? (await rl.question("Team name: ")).trim();
 
     if (!teamName) {
       error("Team name is required.");
       return;
     }
+
+    // Check for name conflicts
+    const resolved = await resolveUniqueTeamName(teamName, rl);
+    if (!resolved) {
+      info("Team creation cancelled.");
+      return;
+    }
+    teamName = resolved;
 
     // Show available presets
     let presets: Array<{ name: string; description: string }> = [];

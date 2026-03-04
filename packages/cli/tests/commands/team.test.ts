@@ -101,6 +101,18 @@ vi.mock("@powerplay/core", () => ({
   })),
 }));
 
+// ── Mock readline ───────────────────────────────────────────────────────────
+
+const mockQuestion = vi.fn().mockResolvedValue("");
+const mockRlClose = vi.fn();
+
+vi.mock("node:readline/promises", () => ({
+  createInterface: vi.fn(() => ({
+    question: mockQuestion,
+    close: mockRlClose,
+  })),
+}));
+
 // ── Import after mocks ─────────────────────────────────────────────────────
 
 import { createTeamCommand } from "../../src/commands/team.js";
@@ -150,6 +162,9 @@ describe("team command", () => {
     clearMockTeams();
     clearMockConfig();
     vi.clearAllMocks();
+    // Restore default mock implementations after clearAllMocks
+    mockTeamStore.findByName.mockImplementation((name: string) => mockTeams[name] ?? null);
+    mockQuestion.mockResolvedValue("");
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -277,6 +292,19 @@ describe("team command", () => {
       const cmd = createTeamCommand();
       await cmd.parseAsync(["node", "test", "create", "-p", "invalid-preset"]);
       expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+    });
+
+    it("warns when creating team with existing name", async () => {
+      mockTeams["alpha"] = sampleTeam;
+      // findByName returns team on first call (conflict), null on second (after rename)
+      mockTeamStore.findByName.mockReturnValueOnce(sampleTeam).mockReturnValueOnce(null);
+      // Simulate user entering a new name when prompted
+      mockQuestion.mockResolvedValueOnce("beta");
+
+      const cmd = createTeamCommand();
+      await cmd.parseAsync(["node", "test", "create", "-p", "startup", "-n", "alpha"]);
+      expect(captured.warn.some((w) => w.includes("already exists"))).toBe(true);
+      expect(captured.success.some((s) => s.includes("created"))).toBe(true);
     });
   });
 

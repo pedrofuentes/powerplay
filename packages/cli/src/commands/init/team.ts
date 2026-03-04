@@ -89,7 +89,20 @@ export async function setupTeam(
     }
 
     // Step 3: Create and save team
-    const teamName = (await rl.question("Team name: ")).trim() || "my-team";
+    let teamName = (await rl.question("Team name: ")).trim() || "my-team";
+
+    // Check for name conflicts
+    while (getTeamStore().findByName(teamName)) {
+      warn(`A team named "${teamName}" already exists (names are case-insensitive).`);
+      const answer = (
+        await rl.question("Enter a different name (or press Enter to cancel): ")
+      ).trim();
+      if (!answer) {
+        info("Team creation cancelled.");
+        return undefined;
+      }
+      teamName = answer;
+    }
 
     console.log();
 
