@@ -770,6 +770,66 @@ describe("CLI commands", () => {
       );
       expect(captured.warn.some((w) => w.includes("pending approval"))).toBe(false);
     });
+
+    it("shows task dependencies in dry-run mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        {
+          id: "t-1",
+          title: "Setup project",
+          status: "approved",
+          assignee: "architect-1",
+          dependencies: [],
+        },
+        {
+          id: "t-2",
+          title: "Build API",
+          status: "approved",
+          assignee: "dev-1",
+          dependencies: ["t-1"],
+        },
+      ]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run"]);
+
+      expect(captured.dim.some((d) => d.includes("Depends on:"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("t-1"))).toBe(true);
+    });
+
+    it("shows dependencies for specific task in dry-run mode", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.list.mockReturnValue([
+        {
+          id: "t-1",
+          title: "Setup project",
+          status: "approved",
+          assignee: "architect-1",
+          dependencies: [],
+        },
+        {
+          id: "t-2",
+          title: "Build API",
+          status: "approved",
+          assignee: "dev-1",
+          description: "Create endpoints",
+          dependencies: ["t-1"],
+        },
+      ]);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run", "t-2"]);
+
+      expect(captured.dim.some((d) => d.includes("Depends on:"))).toBe(true);
+    });
   });
 
   // ── run - trust handling ──────────────────────────────────────────────
