@@ -23,6 +23,8 @@ const mockTeamStore = {
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
+  loadEffectiveConfig: vi.fn(() => ({ ...mockConfig })),
+  hasProjectConfig: vi.fn(() => false),
   getTeamStore: vi.fn(() => mockTeamStore),
 }));
 
@@ -216,6 +218,24 @@ describe("history command", () => {
     const cmd = createHistoryCommand();
     await cmd.parseAsync(["node", "test"]);
 
-    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+    expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
+  });
+
+  it("accepts --team flag to override active team", async () => {
+    const otherTeam = { ...sampleTeam, id: "team-2", name: "beta" };
+    mockTeams["beta"] = otherTeam;
+    mockTaskStore.listByTeam.mockReturnValue([]);
+
+    const cmd = createHistoryCommand();
+    await cmd.parseAsync(["node", "test", "--team", "beta"]);
+
+    expect(mockTaskStore.listByTeam).toHaveBeenCalledWith("team-2");
+  });
+
+  it("shows error when --team specifies unknown team", async () => {
+    const cmd = createHistoryCommand();
+    await cmd.parseAsync(["node", "test", "--team", "nonexistent"]);
+
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
   });
 });

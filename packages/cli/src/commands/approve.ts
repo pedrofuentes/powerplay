@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig, loadEffectiveConfig } from "../utils/config.js";
+import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import {
   success,
   error,
@@ -26,11 +26,22 @@ export function createApproveCommand(): Command {
   return new Command("approve")
     .argument("[taskId]", "Specific task ID to approve (default: all planned)")
     .description("Approve a pending plan or task")
-    .action(async (taskId?: string) => {
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (taskId?: string, opts?: { team?: string }) => {
       try {
-        const config = loadConfig();
-        const team = resolveActiveTeam(config);
-        if (!team) return;
+        const config = loadEffectiveConfig();
+
+        let team;
+        if (opts?.team) {
+          team = getTeamStore().findByName(opts.team);
+          if (!team) {
+            error(`Team "${opts.team}" not found.`);
+            return;
+          }
+        } else {
+          team = resolveActiveTeam(config, { useProjectConfig: true });
+          if (!team) return;
+        }
 
         const taskStore = new TaskStore();
         const orchestrator = new Orchestrator({
@@ -64,62 +75,77 @@ export function createRejectCommand(): Command {
     .argument("[taskId]", "Specific task ID to reject")
     .option("-r, --reason <reason>", "Reason for rejection")
     .option("--replan", "Automatically create a revised plan after rejection")
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
     .description("Reject a pending plan or task")
-    .action(async (taskId?: string, opts?: { reason?: string; replan?: boolean }) => {
-      try {
-        if (opts?.replan && !opts?.reason) {
-          error(
-            "--replan requires a reason (-r). Provide feedback so the manager knows what to fix.",
-          );
-          return;
+    .action(
+      async (taskId?: string, opts?: { reason?: string; replan?: boolean; team?: string }) => {
+        try {
+          if (opts?.replan && !opts?.reason) {
+            error(
+              "--replan requires a reason (-r). Provide feedback so the manager knows what to fix.",
+            );
+            return;
+          }
+
+          const config = loadEffectiveConfig();
+
+          let team;
+          if (opts?.team) {
+            team = getTeamStore().findByName(opts.team);
+            if (!team) {
+              error(`Team "${opts.team}" not found.`);
+              return;
+            }
+          } else {
+            team = resolveActiveTeam(config, { useProjectConfig: true });
+            if (!team) return;
+          }
+
+          const reason = opts?.reason ?? "Rejected by user";
+
+          const taskStore = new TaskStore();
+          const orchestratorOpts: ConstructorParameters<typeof Orchestrator>[0] = {
+            team,
+            taskStore,
+          };
+
+          if (opts?.replan) {
+            const providerConfig = resolveProviderOrWarn(config);
+            if (!providerConfig) return;
+            orchestratorOpts.provider = createProvider(providerConfig);
+            orchestratorOpts.defaultModel = config.defaultModel;
+            orchestratorOpts.sessionStore = new SessionStore();
+            orchestratorOpts.knowledgeStore = new KnowledgeStore();
+          }
+
+          const orchestrator = new Orchestrator(orchestratorOpts);
+
+          if (taskId) {
+            orchestrator.rejectTask(taskId, reason);
+            success(`Task ${taskId} rejected.`);
+            info('Run "powerplay plan" to create a new plan.');
+          } else {
+            await orchestrator.rejectPlan(reason);
+            success("All planned tasks rejected.");
+            info(
+              'Run "powerplay reject --replan -r \'<feedback>\'" to create a revised plan, or "powerplay plan" to start fresh.',
+            );
+          }
+
+          if (opts?.replan) {
+            const replanMessage = `The previous plan was rejected. Reason: ${reason}. Please create a revised plan addressing this feedback.`;
+            console.log();
+            await renderStream(orchestrator.streamPlan(replanMessage));
+            console.log();
+
+            const tasks = orchestrator.listAllTasks();
+            displayRevisedPlan(tasks);
+          }
+        } catch (err) {
+          error(err instanceof Error ? err.message : String(err));
         }
-
-        const config = loadConfig();
-        const team = resolveActiveTeam(config);
-        if (!team) return;
-
-        const reason = opts?.reason ?? "Rejected by user";
-
-        const taskStore = new TaskStore();
-        const orchestratorOpts: ConstructorParameters<typeof Orchestrator>[0] = { team, taskStore };
-
-        if (opts?.replan) {
-          const effectiveConfig = loadEffectiveConfig();
-          const providerConfig = resolveProviderOrWarn(effectiveConfig);
-          if (!providerConfig) return;
-          orchestratorOpts.provider = createProvider(providerConfig);
-          orchestratorOpts.defaultModel = effectiveConfig.defaultModel;
-          orchestratorOpts.sessionStore = new SessionStore();
-          orchestratorOpts.knowledgeStore = new KnowledgeStore();
-        }
-
-        const orchestrator = new Orchestrator(orchestratorOpts);
-
-        if (taskId) {
-          orchestrator.rejectTask(taskId, reason);
-          success(`Task ${taskId} rejected.`);
-          info('Run "powerplay plan" to create a new plan.');
-        } else {
-          await orchestrator.rejectPlan(reason);
-          success("All planned tasks rejected.");
-          info(
-            'Run "powerplay reject --replan -r \'<feedback>\'" to create a revised plan, or "powerplay plan" to start fresh.',
-          );
-        }
-
-        if (opts?.replan) {
-          const replanMessage = `The previous plan was rejected. Reason: ${reason}. Please create a revised plan addressing this feedback.`;
-          console.log();
-          await renderStream(orchestrator.streamPlan(replanMessage));
-          console.log();
-
-          const tasks = orchestrator.listAllTasks();
-          displayRevisedPlan(tasks);
-        }
-      } catch (err) {
-        error(err instanceof Error ? err.message : String(err));
-      }
-    });
+      },
+    );
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { nanoid } from "nanoid";
 import { DirectiveStore } from "@powerplay/core";
-import { loadConfig } from "../utils/config.js";
+import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import { success, error, info } from "../utils/output.js";
 
@@ -11,10 +11,21 @@ export function createDirectiveCommand(): Command {
   cmd
     .command("add <text>")
     .description("Add a directive for the active team")
-    .action(async (text: string) => {
-      const config = loadConfig();
-      const team = resolveActiveTeam(config);
-      if (!team) return;
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (text: string, opts: { team?: string }) => {
+      const config = loadEffectiveConfig();
+
+      let team;
+      if (opts.team) {
+        team = getTeamStore().findByName(opts.team);
+        if (!team) {
+          error(`Team "${opts.team}" not found.`);
+          return;
+        }
+      } else {
+        team = resolveActiveTeam(config, { useProjectConfig: true });
+        if (!team) return;
+      }
 
       const store = new DirectiveStore();
       store.save({
@@ -30,10 +41,21 @@ export function createDirectiveCommand(): Command {
   cmd
     .command("list")
     .description("List all directives for the active team")
-    .action(async () => {
-      const config = loadConfig();
-      const team = resolveActiveTeam(config);
-      if (!team) return;
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (opts: { team?: string }) => {
+      const config = loadEffectiveConfig();
+
+      let team;
+      if (opts.team) {
+        team = getTeamStore().findByName(opts.team);
+        if (!team) {
+          error(`Team "${opts.team}" not found.`);
+          return;
+        }
+      } else {
+        team = resolveActiveTeam(config, { useProjectConfig: true });
+        if (!team) return;
+      }
 
       const store = new DirectiveStore();
       const directives = store.listByTeam(team.id);
@@ -51,10 +73,21 @@ export function createDirectiveCommand(): Command {
   cmd
     .command("remove <id>")
     .description("Remove a directive by ID")
-    .action(async (id: string) => {
-      const config = loadConfig();
-      const team = resolveActiveTeam(config);
-      if (!team) return;
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (id: string, opts: { team?: string }) => {
+      const config = loadEffectiveConfig();
+
+      let team;
+      if (opts.team) {
+        team = getTeamStore().findByName(opts.team);
+        if (!team) {
+          error(`Team "${opts.team}" not found.`);
+          return;
+        }
+      } else {
+        team = resolveActiveTeam(config, { useProjectConfig: true });
+        if (!team) return;
+      }
 
       const store = new DirectiveStore();
       const deleted = store.delete(id);

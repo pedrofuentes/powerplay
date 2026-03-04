@@ -48,8 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Web package: 18 → 89 tests (component tests, auth tests, integration tests)
 - Core package: 1010 → 1149 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing)
-- CLI package: 621 → 728 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped status)
-- Total: 1649 → 1966 tests
+- CLI package: 621 → 740 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped commands)
+- Total: 1649 → 1978 tests
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 
@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `powerplay status` now respects `.powerplay.json` project config for team resolution (was only reading global config)
 - `powerplay run --dry-run` now correctly scopes tasks to the active team
 - Add `-t, --team <name>` flag to `powerplay status` for explicit team override
+- `powerplay agents stats`, `history`, `approve`, `reject`, `stop`, `directive` now respect `.powerplay.json` project config (was only reading global config)
+- Add `-t, --team <name>` flag to `agents stats`, `history`, `approve`, `reject`, `stop`, `directive` for explicit team override
 - Simplified `powerplay init` flow — removed duplicate "project type" and "tools" questions
 
 ### Changed

@@ -270,6 +270,13 @@ Approve planned tasks so agents can execute them.
 ```bash
 powerplay approve              # Approve all pending/planned tasks
 powerplay approve <taskId>     # Approve a specific task
+powerplay approve -t my-team   # Approve tasks for a specific team
+```
+
+### Options
+
+```
+-t, --team <name>          Use a specific team instead of the active team
 ```
 
 Moves tasks from `pending`/`planned` → `approved`.
@@ -298,6 +305,7 @@ powerplay reject -r "Needs redesign"    # Reject all
 ```
 -r, --reason <reason>    Reason for rejection
 --replan                 Auto-trigger replanning with the rejection feedback
+-t, --team <name>        Use a specific team instead of the active team
 ```
 
 After rejection, shows next steps:
@@ -898,6 +906,13 @@ Stop in-progress tasks. Resets stopped tasks back to `approved` status so they c
 ```bash
 powerplay stop              # Stop all in-progress tasks
 powerplay stop <taskId>     # Stop a specific task
+powerplay stop -t my-team   # Stop tasks for a specific team
+```
+
+### Options
+
+```
+-t, --team <name>          Use a specific team instead of the active team
 ```
 
 ---
@@ -917,6 +932,8 @@ Displays a summary table of all teams with agent counts and task status breakdow
 ## `powerplay directive`
 
 Manage persistent team directives — standing instructions that are automatically injected into manager planning prompts.
+
+All subcommands support `-t, --team <name>` to target a specific team instead of the active team.
 
 ### `directive add <text>`
 
@@ -952,13 +969,15 @@ Show execution history for the active team — recently completed and rejected t
 ```bash
 powerplay history
 powerplay history --limit 20
+powerplay history -t my-team    # Show history for a specific team
 ```
 
 ### Options
 
-| Option        | Description                       |
-| ------------- | --------------------------------- |
-| `--limit <n>` | Number of history entries to show |
+| Option              | Description                                    |
+| ------------------- | ---------------------------------------------- |
+| `--limit <n>`       | Number of history entries to show              |
+| `-t, --team <name>` | Use a specific team instead of the active team |
 
 ---
 
@@ -968,6 +987,13 @@ Show per-agent performance statistics including task completion counts and failu
 
 ```bash
 powerplay agents stats
+powerplay agents stats -t my-team   # Show stats for a specific team
+```
+
+### Options
+
+```
+-t, --team <name>          Use a specific team instead of the active team
 ```
 
 Displays a table of agents with completed tasks, failed tasks, and success rate.

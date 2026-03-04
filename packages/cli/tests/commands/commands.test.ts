@@ -465,16 +465,19 @@ describe("CLI commands", () => {
 
   describe("approve", () => {
     it("warns when no active team", async () => {
-      vi.mocked(loadConfig).mockReturnValue({});
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ teamSource: "global" });
 
       const cmd = createApproveCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+      expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
     });
 
     it("approves all tasks when no taskId", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.approvePlan.mockResolvedValue(undefined);
 
@@ -486,7 +489,10 @@ describe("CLI commands", () => {
     });
 
     it("approves specific task by ID", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
 
       const cmd = createApproveCommand();
@@ -501,7 +507,10 @@ describe("CLI commands", () => {
 
   describe("reject", () => {
     it("rejects all tasks with default reason", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
 
@@ -512,7 +521,10 @@ describe("CLI commands", () => {
     });
 
     it("rejects specific task with reason", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
 
       const cmd = createRejectCommand();
