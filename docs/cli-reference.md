@@ -116,6 +116,18 @@ powerplay config path
 # ~/.powerplay/config.json
 ```
 
+### `config update-pricing`
+
+Use the configured AI model to fetch current model pricing and save to config.
+
+```bash
+powerplay config update-pricing
+```
+
+Queries the AI for current pricing of all known models, parses the response, and updates the `modelPricing` field in your config. Shows a before/after comparison of changed prices.
+
+> **Note:** This uses a small API call (typically ~100-200 tokens). Prices reported by AI may not be perfectly accurate — verify important costs with official provider pricing pages.
+
 ---
 
 ## `powerplay team`
