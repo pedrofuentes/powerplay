@@ -71,6 +71,15 @@ vi.mock("@powerplay/core", () => ({
     },
   ),
   DirectiveStore: vi.fn(() => mockDirectiveStore),
+  resolveModelPricing: vi.fn(() => ({ inputPer1M: 3.0, outputPer1M: 15.0 })),
+  calculateCost: vi.fn(
+    (input: number, output: number, pricing: { inputPer1M: number; outputPer1M: number }) => ({
+      inputCost: (input / 1_000_000) * pricing.inputPer1M,
+      outputCost: (output / 1_000_000) * pricing.outputPer1M,
+      totalCost:
+        (input / 1_000_000) * pricing.inputPer1M + (output / 1_000_000) * pricing.outputPer1M,
+    }),
+  ),
 }));
 
 // ── Mock nanoid ─────────────────────────────────────────────────────────────
@@ -122,6 +131,7 @@ import {
   loadProjectConfig,
   getTeamStore,
 } from "../../src/utils/config.js";
+import { resolveModelPricing } from "@powerplay/core";
 
 // ── Mock team store ─────────────────────────────────────────────────────────
 
@@ -312,8 +322,8 @@ describe("init command (index.ts)", () => {
     // ── Directive tests ──────────────────────────────────────────────────
 
     it("saves project type and tools as directives", async () => {
-      // answers: decline reconfig, pick team 1, project type, tools
-      setRlAnswers(["n", "1", "web app", "React, TypeScript"]);
+      // answers: decline reconfig, pick team 1, decline budget, project type, tools
+      setRlAnswers(["n", "1", "n", "web app", "React, TypeScript"]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
@@ -342,8 +352,8 @@ describe("init command (index.ts)", () => {
     });
 
     it("saves only project type directive when tools are empty", async () => {
-      // answers: decline reconfig, pick team 1, project type, empty tools
-      setRlAnswers(["n", "1", "API", ""]);
+      // answers: decline reconfig, pick team 1, decline budget, project type, empty tools
+      setRlAnswers(["n", "1", "n", "API", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
@@ -367,10 +377,138 @@ describe("init command (index.ts)", () => {
       expect(saveProjectConfig).toHaveBeenCalledWith({ team: "new-team" });
     });
 
+    // ── Budget prompt tests ─────────────────────────────────────────────
+
+    it("skips budget when user declines", async () => {
+      // answers: decline reconfig, pick team 1, decline budget, project type, tech stack
+      setRlAnswers(["n", "1", "n", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith({ team: "team-a" });
+      expect(saveProjectConfig).not.toHaveBeenCalledWith(
+        expect.objectContaining({ tokenBudget: expect.anything() }),
+      );
+    });
+
+    it("sets 1M token budget when user selects preset 1", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "1", project type, tech stack
+      setRlAnswers(["n", "1", "y", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-a", tokenBudget: 1_000_000 }),
+      );
+    });
+
+    it("sets 5M token budget when user selects preset 2", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "2", project type, tech stack
+      setRlAnswers(["n", "1", "y", "2", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-a", tokenBudget: 5_000_000 }),
+      );
+    });
+
+    it("sets 10M token budget when user selects preset 3", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "3", project type, tech stack
+      setRlAnswers(["n", "1", "y", "3", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-a", tokenBudget: 10_000_000 }),
+      );
+    });
+
+    it("sets custom token budget when user selects preset 4", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "4", custom "2500000", project type, tech stack
+      setRlAnswers(["n", "1", "y", "4", "2500000", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-a", tokenBudget: 2_500_000 }),
+      );
+    });
+
+    it("leaves unlimited when user selects preset 5", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "5", project type, tech stack
+      setRlAnswers(["n", "1", "y", "5", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith({ team: "team-a" });
+      expect(saveProjectConfig).not.toHaveBeenCalledWith(
+        expect.objectContaining({ tokenBudget: expect.anything() }),
+      );
+    });
+
+    it("leaves unlimited when user presses enter on preset selection", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "" (enter), project type, tech stack
+      setRlAnswers(["n", "1", "y", "", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).not.toHaveBeenCalledWith(
+        expect.objectContaining({ tokenBudget: expect.anything() }),
+      );
+    });
+
+    it("warns and leaves unlimited on invalid custom budget", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "4", invalid "-5", project type, tech stack
+      setRlAnswers(["n", "1", "y", "4", "-5", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(captured.warn.some((m) => m.includes("Invalid"))).toBe(true);
+      expect(saveProjectConfig).not.toHaveBeenCalledWith(
+        expect.objectContaining({ tokenBudget: expect.anything() }),
+      );
+    });
+
+    it("shows cost estimates when model pricing is available", async () => {
+      // answers: decline reconfig, pick team 1, set budget "y", preset "5" (unlimited), project type, tech stack
+      setRlAnswers(["n", "1", "y", "5", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(captured.dim.some((m) => m.includes("$"))).toBe(true);
+      expect(captured.dim.some((m) => m.includes("referential only"))).toBe(true);
+      expect(captured.dim.some((m) => m.includes("update-pricing"))).toBe(true);
+    });
+
+    it("hides cost estimates when model pricing is unknown", async () => {
+      vi.mocked(resolveModelPricing).mockReturnValueOnce(null);
+      // answers: decline reconfig, pick team 1, set budget "y", preset "1", project type, tech stack
+      setRlAnswers(["n", "1", "y", "1", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ tokenBudget: 1_000_000 }),
+      );
+      // Should not show dollar estimates
+      expect(captured.dim.every((m) => !m.includes("referential only"))).toBe(true);
+    });
+
     it("prompts to trust directory when not already trusted", async () => {
       vi.mocked(isDirectoryTrusted).mockReturnValue(false);
-      // answers: decline reconfig, pick team 1, trust yes, project type, tech stack
-      setRlAnswers(["n", "1", "y", "", ""]);
+      // answers: decline reconfig, pick team 1, decline budget, trust yes, project type, tech stack
+      setRlAnswers(["n", "1", "n", "y", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
@@ -597,8 +735,8 @@ describe("init command (index.ts)", () => {
     });
 
     it("creates directives from project type and tools", async () => {
-      // answers: team "1", provider override "n", model override "n", project type, tools
-      setRlAnswers(["1", "n", "n", "web app", "React, TypeScript"]);
+      // answers: team "1", provider override "n", model override "n", decline budget, project type, tools
+      setRlAnswers(["1", "n", "n", "n", "web app", "React, TypeScript"]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });
@@ -614,6 +752,30 @@ describe("init command (index.ts)", () => {
         }),
       );
       expect(captured.success.some((m) => m.includes("directives"))).toBe(true);
+    });
+
+    it("sets token budget in project config", async () => {
+      // answers: team "1", provider override "n", model override "n", budget "y", preset "2" (5M), type, tools
+      setRlAnswers(["1", "n", "n", "y", "2", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ team: "team-a", tokenBudget: 5_000_000 }),
+      );
+    });
+
+    it("skips budget in project config when user declines", async () => {
+      // answers: team "1", provider override "n", model override "n", decline budget
+      setRlAnswers(["1", "n", "n", "n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(saveProjectConfig).not.toHaveBeenCalledWith(
+        expect.objectContaining({ tokenBudget: expect.anything() }),
+      );
     });
   });
 });
