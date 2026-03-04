@@ -13,7 +13,14 @@ import {
   type ProjectConfig,
 } from "../../utils/config.js";
 import { header, success, error, info, warn, dim } from "../../utils/output.js";
-import { CopilotProvider, DirectiveStore, type RoleCategory } from "@powerplay/core";
+import {
+  CopilotProvider,
+  DirectiveStore,
+  resolveModelPricing,
+  calculateCost,
+  type RoleCategory,
+  type ModelPricing,
+} from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
 import { setupProvider } from "./provider.js";
 import { setupModel } from "./model.js";
@@ -93,6 +100,84 @@ async function selectOrCreateTeam(
   return setupTeam(rl);
 }
 
+const BUDGET_PRESETS = [1_000_000, 5_000_000, 10_000_000];
+
+function formatTokens(tokens: number): string {
+  return `${tokens / 1_000_000}M tokens`;
+}
+
+function parseModelPricingConfig(
+  raw?: Record<string, string>,
+): Record<string, ModelPricing> | undefined {
+  if (!raw) return undefined;
+  const result: Record<string, ModelPricing> = {};
+  for (const [model, value] of Object.entries(raw)) {
+    const parts = value.split("/");
+    if (parts.length === 2) {
+      const inputPer1M = parseFloat(parts[0]);
+      const outputPer1M = parseFloat(parts[1]);
+      if (!isNaN(inputPer1M) && !isNaN(outputPer1M)) {
+        result[model] = { inputPer1M, outputPer1M };
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * Prompt the user to set a project-level token budget.
+ * Returns the budget or undefined for unlimited.
+ */
+async function promptTokenBudget(
+  rl: ReturnType<typeof createInterface>,
+  projectModel?: string,
+): Promise<number | undefined> {
+  const setBudget = (await rl.question("Set a project token budget? (y/N): ")).trim().toLowerCase();
+
+  if (setBudget !== "y" && setBudget !== "yes") return undefined;
+
+  const config = loadConfig();
+  const modelId = projectModel ?? config.defaultModel ?? "claude-sonnet";
+  const userPricing = parseModelPricingConfig(config.modelPricing);
+  const pricing = resolveModelPricing(modelId, userPricing);
+
+  console.log();
+  info("Preset budgets" + (pricing ? ` (estimated cost based on ${modelId} pricing*):` : ":"));
+  for (let i = 0; i < BUDGET_PRESETS.length; i++) {
+    const tokens = BUDGET_PRESETS[i];
+    const label = formatTokens(tokens);
+    if (pricing) {
+      const estimate = calculateCost(Math.round(tokens * 0.6), Math.round(tokens * 0.4), pricing);
+      dim(`  ${i + 1}. ${label}   (~$${estimate.totalCost.toFixed(2)})`);
+    } else {
+      dim(`  ${i + 1}. ${label}`);
+    }
+  }
+  dim("  4. Custom");
+  dim("  5. Unlimited (no budget)");
+
+  if (pricing) {
+    console.log();
+    dim("* Costs are referential only — actual costs depend on input/output ratio and model used.");
+    dim("  Run 'powerplay config update-pricing' to refresh model prices.");
+  }
+
+  const choice = (await rl.question("Select budget [5]: ")).trim();
+
+  if (choice === "1") return BUDGET_PRESETS[0];
+  if (choice === "2") return BUDGET_PRESETS[1];
+  if (choice === "3") return BUDGET_PRESETS[2];
+  if (choice === "4") {
+    const custom = (await rl.question("Enter token budget: ")).trim();
+    const parsed = parseInt(custom, 10);
+    if (parsed > 0) return parsed;
+    warn("Invalid budget. Leaving unlimited.");
+    return undefined;
+  }
+  // "5", empty, or anything else → unlimited
+  return undefined;
+}
+
 /**
  * Create or update .powerplay.json for the current directory.
  * Supports optional provider/model overrides.
@@ -140,6 +225,9 @@ async function setupProjectConfig(
     }
   }
 
+  // Token budget prompt
+  const tokenBudget = await promptTokenBudget(rl, projectModel);
+
   // Check trust BEFORE saving .powerplay.json (which auto-trusts the directory)
   const cwd = process.cwd();
   const wasTrusted = isDirectoryTrusted(cwd);
@@ -148,6 +236,7 @@ async function setupProjectConfig(
     team: teamName,
     ...(projectProvider && { provider: projectProvider }),
     ...(projectModel && { defaultModel: projectModel }),
+    ...(tokenBudget && { tokenBudget }),
   };
 
   saveProjectConfig(projectConfig);
