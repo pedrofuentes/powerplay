@@ -65,6 +65,10 @@ export const ProjectConfigSchema = z
     defaultModel: z.string().optional(),
     sandboxPath: z.string().optional(),
     devMode: z.boolean().optional(),
+    /** Token budget for the project (cumulative across runs) */
+    tokenBudget: z.number().int().positive().optional(),
+    /** Cumulative tokens consumed across all runs */
+    tokenUsage: z.number().int().nonnegative().optional(),
   })
   .strict();
 

@@ -352,9 +352,24 @@ Approved tasks ready to execute: 3
 4. Completed tasks unlock dependent tasks
 5. Manager synthesizes a summary when all tasks finish
 
----
+### Budget Levels
 
-## `powerplay status`
+Budgets can be set at two levels:
+
+1. **Per-run** via `--budget <tokens>` flag or global `tokenBudget` config
+2. **Per-project** via `tokenBudget` in `.powerplay.json`
+
+When both are set, the effective budget is `min(runBudget, projectRemaining)`. After each run, cumulative usage is saved to `.powerplay.json`:
+
+```json
+{
+  "team": "my-team",
+  "tokenBudget": 500000,
+  "tokenUsage": 125000
+}
+```
+
+---
 
 Show team and task dashboard.
 

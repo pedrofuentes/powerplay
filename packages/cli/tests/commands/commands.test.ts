@@ -32,6 +32,8 @@ vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
   loadEffectiveConfig: vi.fn(() => ({ ...mockConfig, teamSource: "global" })),
   hasProjectConfig: vi.fn(() => false),
+  loadProjectConfig: vi.fn(() => null),
+  saveProjectConfig: vi.fn(),
   saveConfig: vi.fn((cfg: Record<string, unknown>) => {
     Object.assign(mockConfig, cfg);
   }),
@@ -217,6 +219,9 @@ import {
   resolveProviderConfig,
   isDirectoryTrusted,
   trustDirectory,
+  loadProjectConfig,
+  saveProjectConfig,
+  hasProjectConfig,
 } from "../../src/utils/config.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -832,6 +837,73 @@ describe("CLI commands", () => {
     });
   });
 
+  // ── run - project budget ──────────────────────────────────────────────
+
+  describe("run command - project budget", () => {
+    it("shows project budget info when tokenBudget is in project config", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "project",
+      });
+      vi.mocked(loadProjectConfig).mockReturnValueOnce({
+        team: "alpha",
+        tokenBudget: 500000,
+        tokenUsage: 100000,
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--no-stream"]);
+
+      expect(captured.dim.some((d) => d.includes("Project budget:"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("100,000") && d.includes("500,000"))).toBe(true);
+    });
+
+    it("uses min of run budget and project remaining", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "project",
+      });
+      // Project has 50K remaining (200K budget, 150K used)
+      vi.mocked(loadProjectConfig).mockReturnValueOnce({
+        team: "alpha",
+        tokenBudget: 200000,
+        tokenUsage: 150000,
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      // Run budget is 100K but project only has 50K remaining
+      await cmd.parseAsync(["node", "test", "--no-stream", "--budget", "100000"]);
+
+      // Should show 50K budget (the tighter constraint)
+      expect(
+        captured.dim.some((d) => d.includes("50,000") && d.includes("tokens")),
+      ).toBe(true);
+    });
+
+    it("saves token usage to project config after run", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "project",
+        tokenBudget: 500000,
+      });
+      vi.mocked(hasProjectConfig).mockReturnValueOnce(true);
+      vi.mocked(loadProjectConfig)
+        .mockReturnValueOnce({ team: "alpha", tokenBudget: 500000, tokenUsage: 0 })
+        .mockReturnValueOnce({ team: "alpha", tokenBudget: 500000, tokenUsage: 0 });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--no-stream"]);
+
+      expect(saveProjectConfig).toHaveBeenCalled();
+    });
+  });
+
   // ── run - trust handling ──────────────────────────────────────────────
 
   describe("run command - trust handling", () => {
@@ -898,7 +970,7 @@ describe("CLI commands", () => {
       await cmd.parseAsync(["node", "test", "--budget", "10000"]);
 
       expect(TokenTracker).toHaveBeenCalledWith(10000);
-      expect(captured.dim.some((d) => d.includes("Token budget:"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("Token budget for this run:"))).toBe(true);
     });
   });
 

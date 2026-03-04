@@ -7,6 +7,9 @@ import {
   isDirectoryTrusted,
   trustDirectory,
   wouldTrustHomeDirectory,
+  loadProjectConfig,
+  saveProjectConfig,
+  hasProjectConfig,
 } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import { header, success, error, info, warn, dim } from "../utils/output.js";
@@ -202,11 +205,27 @@ export function createRunCommand(): Command {
             return;
           }
 
-          // Budget from flag or config
-          const tokenBudget = opts.budget ?? config.tokenBudget;
-          const tokenTracker = tokenBudget ? new TokenTracker(tokenBudget) : undefined;
+          // Budget: min(per-run budget, project remaining budget)
+          const runBudget = opts.budget ?? config.tokenBudget;
+          const projectConfig = loadProjectConfig();
+          let effectiveBudget = runBudget;
+
+          if (projectConfig?.tokenBudget) {
+            const projectUsage = projectConfig.tokenUsage ?? 0;
+            const projectRemaining = Math.max(0, projectConfig.tokenBudget - projectUsage);
+            if (effectiveBudget !== undefined) {
+              effectiveBudget = Math.min(effectiveBudget, projectRemaining);
+            } else {
+              effectiveBudget = projectRemaining;
+            }
+            dim(
+              `Project budget: ${projectUsage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens used`,
+            );
+          }
+
+          const tokenTracker = effectiveBudget ? new TokenTracker(effectiveBudget) : undefined;
           if (tokenTracker) {
-            dim(`Token budget: ${tokenBudget!.toLocaleString()} tokens`);
+            dim(`Token budget for this run: ${effectiveBudget!.toLocaleString()} tokens`);
           }
 
           if (taskId) {
@@ -292,6 +311,26 @@ export function createRunCommand(): Command {
 
           console.log();
           success("Execution complete.");
+
+          // Save cumulative token usage to project config
+          if (tokenTracker && hasProjectConfig()) {
+            const updatedProjectConfig = loadProjectConfig();
+            if (updatedProjectConfig) {
+              const tokensUsedThisRun = tokenTracker.totalTokens;
+              updatedProjectConfig.tokenUsage =
+                (updatedProjectConfig.tokenUsage ?? 0) + tokensUsedThisRun;
+              saveProjectConfig(updatedProjectConfig);
+              if (updatedProjectConfig.tokenBudget) {
+                const remaining = Math.max(
+                  0,
+                  updatedProjectConfig.tokenBudget - updatedProjectConfig.tokenUsage,
+                );
+                dim(
+                  `Project usage: ${updatedProjectConfig.tokenUsage.toLocaleString()} / ${updatedProjectConfig.tokenBudget.toLocaleString()} tokens (${remaining.toLocaleString()} remaining)`,
+                );
+              }
+            }
+          }
         } catch (err) {
           error(err instanceof Error ? err.message : String(err));
         }
