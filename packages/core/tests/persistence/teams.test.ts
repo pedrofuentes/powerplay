@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TeamStore } from "../../src/persistence/teams.js";
+import { DuplicateTeamNameError } from "../../src/errors.js";
 import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
 
@@ -119,8 +120,8 @@ describe("TeamStore", () => {
 
   it("should list all teams", () => {
     const store = new TeamStore(tmpDir);
-    store.save(makeTeam({ id: "t1" }));
-    store.save(makeTeam({ id: "t2" }));
+    store.save(makeTeam({ id: "t1", name: "Team One" }));
+    store.save(makeTeam({ id: "t2", name: "Team Two" }));
 
     const all = store.list();
     expect(all).toHaveLength(2);
@@ -163,8 +164,8 @@ describe("TeamStore", () => {
 
   it("should clear all teams", () => {
     const store = new TeamStore(tmpDir);
-    store.save(makeTeam({ id: "t1" }));
-    store.save(makeTeam({ id: "t2" }));
+    store.save(makeTeam({ id: "t1", name: "Team One" }));
+    store.save(makeTeam({ id: "t2", name: "Team Two" }));
 
     store.clear();
     expect(store.list()).toEqual([]);
@@ -241,5 +242,35 @@ describe("TeamStore", () => {
 
     const loaded = store.get("upd")!;
     expect(loaded.name).toBe("Updated");
+  });
+
+  // ── name uniqueness on save ───────────────────────────────────────────────
+
+  it("should throw DuplicateTeamNameError when saving a new team with a conflicting name", () => {
+    const store = new TeamStore(tmpDir);
+    store.save(makeTeam({ id: "t1", name: "Alpha" }));
+
+    expect(() => store.save(makeTeam({ id: "t2", name: "Alpha" }))).toThrow(DuplicateTeamNameError);
+  });
+
+  it("should throw DuplicateTeamNameError for case-insensitive name collision on save", () => {
+    const store = new TeamStore(tmpDir);
+    store.save(makeTeam({ id: "t1", name: "My Team" }));
+
+    expect(() => store.save(makeTeam({ id: "t2", name: "my team" }))).toThrow(
+      DuplicateTeamNameError,
+    );
+    expect(() => store.save(makeTeam({ id: "t3", name: "MY TEAM" }))).toThrow(
+      DuplicateTeamNameError,
+    );
+  });
+
+  it("should allow saving the same team id with a different name", () => {
+    const store = new TeamStore(tmpDir);
+    store.save(makeTeam({ id: "t1", name: "Original" }));
+    store.save(makeTeam({ id: "t1", name: "Renamed" }));
+
+    const loaded = store.get("t1")!;
+    expect(loaded.name).toBe("Renamed");
   });
 });

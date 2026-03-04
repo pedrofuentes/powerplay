@@ -1,4 +1,5 @@
 import type { TeamConfig } from "../team/types.js";
+import { DuplicateTeamNameError } from "../errors.js";
 import { JsonStore } from "./store.js";
 
 export class TeamStore {
@@ -9,6 +10,12 @@ export class TeamStore {
   }
 
   save(team: TeamConfig): void {
+    const conflict = this.store
+      .list()
+      .find((t) => t.name.toLowerCase() === team.name.toLowerCase() && t.id !== team.id);
+    if (conflict) {
+      throw new DuplicateTeamNameError(team.name, conflict.name);
+    }
     this.store.save(team);
   }
 
