@@ -263,6 +263,8 @@ Or set pricing manually via `modelPricing` in `~/.powerplay/config.json`:
 
 Format: `"inputPer1M/outputPer1M"` in USD per 1 million tokens. User overrides take precedence over built-in defaults.
 
+> **⚠️ Estimates only.** Dollar costs shown in the execution summary are approximate. Actual billing may differ due to provider pricing changes, prompt caching, batching discounts, or other factors. Always verify costs on your provider's billing dashboard.
+
 ---
 
 ## Credential Storage

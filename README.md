@@ -350,6 +350,8 @@ Token usage per task:
   Total: 2,230 input / 970 output (~$0.0212)
 ```
 
+> **⚠️ Estimates only.** Dollar amounts are approximate and based on built-in or user-configured pricing rates. Actual costs may differ due to pricing changes, prompt caching, batching discounts, or provider-specific billing. Always verify costs on your provider's billing dashboard.
+
 Built-in pricing is included for major models (Claude, GPT-4o). To update pricing using AI:
 
 ```bash
