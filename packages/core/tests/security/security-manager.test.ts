@@ -148,6 +148,22 @@ describe("SecurityManager", () => {
       const result = await manager.checkToolCall("agent-1", "@powerplay/extra-tools", {});
       expect(result.allowed).toBe(true);
     });
+
+    it("allows agent communication tools as built-in", async () => {
+      const commTools = [
+        "send_message",
+        "check_messages",
+        "list_team",
+        "scratchpad_write",
+        "scratchpad_read",
+        "scratchpad_append",
+        "scratchpad_list",
+      ];
+      for (const tool of commTools) {
+        const result = await manager.checkToolCall("agent-1", tool, {});
+        expect(result.allowed).toBe(true);
+      }
+    });
   });
 
   describe("audit log", () => {
