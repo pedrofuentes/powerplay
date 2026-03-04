@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extract CircuitBreaker into standalone reusable class
 - Add graceful shutdown handlers (SIGINT/SIGTERM) to CLI
 - Add async I/O methods to JsonStore (`saveAsync`, `getAsync`, `listAsync`)
+- Atomic config writes — `saveConfig()` and `saveProjectConfig()` now use temp-file + rename pattern (prevents partial reads)
+- Duplicate worker prevention — `powerplay run` warns and aborts if a background worker is already running for the same team
+- Concurrent plan warning — `powerplay plan` warns if another plan or run job is active for the same team
+- Cross-process task refresh — Orchestrator re-reads task state from disk before execution (prevents stale cache)
+- `JsonStore.get()` supports `forceRefresh` option to bypass in-memory cache
 
 ### Performance
 

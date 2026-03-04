@@ -16,7 +16,7 @@ import {
   table,
 } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
-import { delegateToWorker } from "../utils/jobs.js";
+import { delegateToWorker, JobStore, isProcessAlive } from "../utils/jobs.js";
 import {
   Orchestrator,
   TaskStore,
@@ -130,6 +130,26 @@ export function createPlanCommand(): Command {
           info(
             `Team: ${team.name}${config.teamSource === "project" ? " (from .powerplay.json)" : ""}`,
           );
+
+          // Warn if another plan or run job is active for this team
+          const jobStore = new JobStore();
+          jobStore.detectStaleJobs();
+          const activeJob = jobStore
+            .list()
+            .find(
+              (j) =>
+                j.status === "running" &&
+                (j.command === "plan" || j.command === "run") &&
+                (j.args as Record<string, unknown>).teamName === config.defaultTeam &&
+                j.pid != null &&
+                isProcessAlive(j.pid),
+            );
+          if (activeJob) {
+            warn(
+              `A background ${activeJob.command} job is running for team "${team.name}" (job ${activeJob.id}). Planning concurrently may cause conflicts.`,
+            );
+          }
+
           dim("Asking the manager to decompose the objective into tasks...");
           console.log();
 

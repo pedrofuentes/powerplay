@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { TeamStore } from "@powerplay/core";
@@ -57,7 +57,9 @@ export function loadConfig(): CliConfig {
 
 export function saveConfig(config: CliConfig): void {
   ensureConfigDir();
-  writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), "utf-8");
+  const tmpPath = CONFIG_FILE + ".tmp";
+  writeFileSync(tmpPath, JSON.stringify(config, null, 2), "utf-8");
+  renameSync(tmpPath, CONFIG_FILE);
 }
 
 // ── API Key ─────────────────────────────────────────────────────────────────
@@ -132,7 +134,9 @@ export function loadProjectConfig(dir: string = process.cwd()): ProjectConfig | 
  */
 export function saveProjectConfig(config: ProjectConfig, dir: string = process.cwd()): void {
   const configPath = join(dir, PROJECT_CONFIG_FILE);
-  writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", "utf-8");
+  const tmpPath = configPath + ".tmp";
+  writeFileSync(tmpPath, JSON.stringify(config, null, 2) + "\n", "utf-8");
+  renameSync(tmpPath, configPath);
 }
 
 /**

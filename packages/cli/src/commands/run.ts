@@ -197,6 +197,28 @@ export function createRunCommand(): Command {
 
           // Background by default — delegate unless --foreground
           if (!opts.foreground) {
+            // Prevent duplicate workers for the same team
+            const jobStore = new JobStore();
+            jobStore.detectStaleJobs();
+            const existingJob = jobStore
+              .list()
+              .find(
+                (j) =>
+                  j.status === "running" &&
+                  j.command === "run" &&
+                  (j.args as Record<string, unknown>).teamName === config.defaultTeam &&
+                  j.pid != null &&
+                  isProcessAlive(j.pid),
+              );
+            if (existingJob) {
+              warn(
+                `A background worker is already running for team "${team.name}" (job ${existingJob.id}).`,
+              );
+              dim(`Watch it: powerplay jobs watch ${existingJob.id}`);
+              dim("Or stop it first: powerplay stop");
+              return;
+            }
+
             await delegateToWorker("run", { taskId, teamName: config.defaultTeam! });
             dim("Monitor progress: powerplay status --watch");
             return;
@@ -218,14 +240,16 @@ export function createRunCommand(): Command {
             .filter((t) => t.status === "in_progress");
           if (orphaned.length > 0) {
             const jobStore = new JobStore();
-            const hasLiveWorker = jobStore.list().some(
-              (j) =>
-                j.status === "running" &&
-                j.command === "run" &&
-                (j.args as Record<string, unknown>).teamName === team.name &&
-                j.pid != null &&
-                isProcessAlive(j.pid),
-            );
+            const hasLiveWorker = jobStore
+              .list()
+              .some(
+                (j) =>
+                  j.status === "running" &&
+                  j.command === "run" &&
+                  (j.args as Record<string, unknown>).teamName === team.name &&
+                  j.pid != null &&
+                  isProcessAlive(j.pid),
+              );
 
             if (hasLiveWorker) {
               warn(

@@ -853,6 +853,14 @@ export class Orchestrator {
       for (const batch of batches) {
         const results: Promise<void>[] = batch.map(async (task) => {
           try {
+            // Re-read task from disk to get latest state (cross-process safety)
+            if (this.taskStore) {
+              const freshTask = this.taskStore.get(task.id, { forceRefresh: true });
+              if (freshTask) {
+                this.taskBoard.importTask(freshTask);
+              }
+            }
+
             // Idempotency check: skip tasks with an existing executionId
             // (indicates a prior execution was in progress when interrupted)
             const current = this.taskBoard.getTaskOrThrow(task.id);

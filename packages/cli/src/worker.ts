@@ -95,18 +95,22 @@ async function main(): Promise<void> {
         // Skip if another worker is actively running tasks for this team
         const orphaned = taskStore.listByTeam(team.id).filter((t) => t.status === "in_progress");
         if (orphaned.length > 0) {
-          const hasLiveWorker = store.list().some(
-            (j) =>
-              j.status === "running" &&
-              j.command === "run" &&
-              j.id !== jobId &&
-              (j.args as Record<string, unknown>).teamName === teamName &&
-              j.pid != null &&
-              isProcessAlive(j.pid),
-          );
+          const hasLiveWorker = store
+            .list()
+            .some(
+              (j) =>
+                j.status === "running" &&
+                j.command === "run" &&
+                j.id !== jobId &&
+                (j.args as Record<string, unknown>).teamName === teamName &&
+                j.pid != null &&
+                isProcessAlive(j.pid),
+            );
 
           if (hasLiveWorker) {
-            log(`Found ${orphaned.length} in-progress task(s) but another worker is running — skipping recovery.`);
+            log(
+              `Found ${orphaned.length} in-progress task(s) but another worker is running — skipping recovery.`,
+            );
           } else {
             log(`Recovering ${orphaned.length} orphaned task(s) from previous run...`);
             for (const task of orphaned) {
