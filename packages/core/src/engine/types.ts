@@ -1,6 +1,7 @@
 import type { AgentDefinition } from "../agents/types.js";
 import type { TaskBoard } from "../tasks/board.js";
 import type { MessageBus } from "../messages/bus.js";
+import type { Scratchpad } from "../collaboration/scratchpad.js";
 import type { AIProvider } from "./providers/types.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { TokenTracker } from "./token-tracker.js";
@@ -28,6 +29,7 @@ export interface AgentSession {
 export interface ExecutionContext {
   taskBoard: TaskBoard;
   messageBus: MessageBus;
+  scratchpad: Scratchpad;
   teamId: string;
   members: AgentDefinition[];
 }

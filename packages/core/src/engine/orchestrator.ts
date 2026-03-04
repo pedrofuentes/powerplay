@@ -34,6 +34,7 @@ import { logger } from "../logger.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
 import { resolveModelPricing, calculateCost, type ModelPricing } from "./model-pricing.js";
+import { Scratchpad } from "../collaboration/scratchpad.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -116,6 +117,7 @@ export class Orchestrator {
   private _executorOptions?: AgentExecutorOptions;
   private taskBoard: TaskBoard;
   private messageBus: MessageBus;
+  private scratchpad: Scratchpad;
   private context: ExecutionContext;
   private listeners: Set<(event: OrchestratorEvent) => void> = new Set();
   private plannedTasks: Task[] = [];
@@ -209,6 +211,7 @@ export class Orchestrator {
     this.tokenTracker = resolvedTokenTracker;
     this.taskBoard = new TaskBoard();
     this.messageBus = new MessageBus();
+    this.scratchpad = new Scratchpad();
 
     // Build executor options - only if provider or apiKey is provided
     // This allows read-only operations (like getAgentStatuses) without a provider
@@ -238,6 +241,7 @@ export class Orchestrator {
     this.context = {
       taskBoard: this.taskBoard,
       messageBus: this.messageBus,
+      scratchpad: this.scratchpad,
       teamId: team.id,
       members: team.members.map((m) => m.agent),
     };
@@ -669,6 +673,492 @@ export class Orchestrator {
     return `\nRelevant context from previous work:\n${context}\n`;
   }
 
+  private static readonly MAX_INJECTED_MESSAGES = 20;
+
+  /**
+   * Build message context for an agent by fetching unread messages and marking them as read.
+   */
+  private buildMessageContext(agentId: string): string {
+    const unread = this.messageBus.getUnreadFor(agentId, Orchestrator.MAX_INJECTED_MESSAGES);
+    if (unread.length === 0) return "";
+
+    const lines = unread.map((m) => `- [${m.type}] from ${m.from}: ${m.content}`);
+
+    // Mark all as read
+    for (const msg of unread) {
+      this.messageBus.markAsRead(msg.id, agentId);
+    }
+
+    return `\n📨 Pending messages from your team:\n${lines.join("\n")}\n`;
+  }
+
+  /**
+   * Build waiting awareness context for an agent.
+   * Shows who is waiting on the agent's current task and what the agent is blocked on.
+   */
+  private buildWaitingContext(agentId: string, currentTask: Task): string {
+    const allTasks = this.taskBoard.listTasks();
+    const lines: string[] = [];
+
+    // Find tasks that depend on the current task and are not yet completed
+    const waitingTasks = allTasks.filter(
+      (t) =>
+        t.dependencies.includes(currentTask.id) &&
+        t.status !== "completed" &&
+        t.status !== "rejected" &&
+        t.assignee &&
+        t.assignee !== agentId,
+    );
+
+    if (waitingTasks.length > 0) {
+      lines.push("⚠️ Team members waiting on YOUR current task:");
+      for (const wt of waitingTasks) {
+        const member = this.team.members.find((m) => m.agent.id === wt.assignee);
+        const name = member?.agent.name ?? wt.assignee;
+        lines.push(`- ${name} (${wt.assignee}) is waiting to start "${wt.title}"`);
+      }
+    }
+
+    // Find uncompleted dependencies of the current task (what this agent is blocked on)
+    const blockedOn = currentTask.dependencies
+      .map((depId) => this.taskBoard.getTask(depId))
+      .filter((dep) => dep && dep.status !== "completed") as Task[];
+
+    if (blockedOn.length > 0) {
+      lines.push("ℹ️ You are waiting on:");
+      for (const dep of blockedOn) {
+        const member = this.team.members.find((m) => m.agent.id === dep.assignee);
+        const name = member?.agent.name ?? dep.assignee ?? "unassigned";
+        lines.push(
+          `- Task "${dep.title}" (assigned to ${name}, status: ${dep.status}) must complete first`,
+        );
+      }
+    }
+
+    if (lines.length === 0) return "";
+    return `\n${lines.join("\n")}\n`;
+  }
+
+  // ── Agent Communication Tools ─────────────────────────────────────────
+
+  /** Tool definitions available to worker agents for inter-agent communication. */
+  private getAgentCommunicationTools(): ToolDefinition[] {
+    return [
+      {
+        name: "send_message",
+        description: "Send a message to another team member or the user through the message bus.",
+        input_schema: {
+          type: "object",
+          properties: {
+            to: { type: "string", description: "Recipient agent ID or 'user'" },
+            content: { type: "string", description: "Message content" },
+            type: {
+              type: "string",
+              enum: ["chat", "status_update", "result", "help_request"],
+              description: "Type of message (default: chat)",
+            },
+          },
+          required: ["to", "content"],
+        },
+      },
+      {
+        name: "check_messages",
+        description: "Check for messages from other agents addressed to you.",
+        input_schema: {
+          type: "object",
+          properties: {},
+        },
+      },
+      {
+        name: "list_team",
+        description:
+          "List all team members with their IDs, names, roles, skills, and current status.",
+        input_schema: {
+          type: "object",
+          properties: {},
+        },
+      },
+      {
+        name: "scratchpad_write",
+        description:
+          "Write content to a named section of the shared team scratchpad (creates or overwrites).",
+        input_schema: {
+          type: "object",
+          properties: {
+            section: { type: "string", description: "Name of the scratchpad section" },
+            content: { type: "string", description: "Content to write" },
+          },
+          required: ["section", "content"],
+        },
+      },
+      {
+        name: "scratchpad_read",
+        description: "Read a section (or all sections) from the shared team scratchpad.",
+        input_schema: {
+          type: "object",
+          properties: {
+            section: { type: "string", description: "Section name. Omit to read all sections." },
+          },
+        },
+      },
+      {
+        name: "scratchpad_append",
+        description: "Append content to an existing section of the shared team scratchpad.",
+        input_schema: {
+          type: "object",
+          properties: {
+            section: { type: "string", description: "Name of the scratchpad section" },
+            content: { type: "string", description: "Content to append" },
+          },
+          required: ["section", "content"],
+        },
+      },
+      {
+        name: "scratchpad_list",
+        description: "List all sections in the shared team scratchpad with their metadata.",
+        input_schema: {
+          type: "object",
+          properties: {},
+        },
+      },
+    ];
+  }
+
+  /** Per-agent message counters for rate limiting within a task execution. */
+  private agentMessageCounts: Map<string, number> = new Map();
+
+  /**
+   * Handle a communication tool call from a worker agent.
+   * Returns the tool result string, or null if the tool is not a communication tool.
+   */
+  private async handleAgentCommTool(
+    agentId: string,
+    toolName: string,
+    input: Record<string, unknown>,
+  ): Promise<string | null> {
+    switch (toolName) {
+      case "send_message": {
+        const maxMsgs = this.maxMessagesPerAgentPerTask;
+        const currentCount = this.agentMessageCounts.get(agentId) ?? 0;
+        if (maxMsgs > 0 && currentCount >= maxMsgs) {
+          return JSON.stringify({
+            success: false,
+            error: `Message limit (${maxMsgs}) reached. Cannot send more messages in this task.`,
+          });
+        }
+
+        const msgType = (input.type as string) ?? "chat";
+        const recipientId = input.to as string;
+        const content = input.content as string;
+
+        // Publish the message to the bus
+        const message = this.messageBus.publish({
+          from: agentId,
+          to: recipientId,
+          channel: `${this.team.id}-comms`,
+          content,
+          type: msgType as "chat" | "status_update" | "result" | "help_request",
+        });
+        this.agentMessageCounts.set(agentId, currentCount + 1);
+        this.emit({ type: "message", from: agentId, to: recipientId, content });
+
+        // Handle help_request: run the recipient agent and return their response
+        if (msgType === "help_request") {
+          return this.handleHelpRequest(agentId, recipientId, content, message.id);
+        }
+
+        return JSON.stringify({ success: true, messageId: message.id });
+      }
+
+      case "check_messages": {
+        const messages = this.messageBus.getMessagesFor(agentId);
+        return JSON.stringify({
+          success: true,
+          messages: messages.map((m) => ({
+            id: m.id,
+            from: m.from,
+            content: m.content,
+            type: m.type,
+            timestamp: m.timestamp,
+          })),
+        });
+      }
+
+      case "list_team": {
+        const statuses = this.computeAgentStatuses();
+        const members = this.team.members.map((m) => {
+          const status = statuses.get(m.agent.id);
+          return {
+            id: m.agent.id,
+            name: m.agent.name,
+            role: m.agent.role.title,
+            skills: m.agent.skills.map((s) => s.name),
+            status: status?.status ?? m.status,
+            currentTask: status?.currentTask,
+          };
+        });
+        return JSON.stringify({ success: true, members });
+      }
+
+      case "scratchpad_write": {
+        try {
+          const section = this.scratchpad.write(
+            input.section as string,
+            input.content as string,
+            agentId,
+          );
+          return JSON.stringify({ success: true, section: section.name, version: section.version });
+        } catch (err) {
+          return JSON.stringify({ success: false, error: (err as Error).message });
+        }
+      }
+
+      case "scratchpad_read": {
+        const sectionName = input.section as string | undefined;
+        if (sectionName) {
+          const section = this.scratchpad.read(sectionName);
+          if (!section) {
+            return JSON.stringify({ success: true, section: null });
+          }
+          return JSON.stringify({
+            success: true,
+            section: {
+              name: section.name,
+              content: section.content,
+              author: section.author,
+              version: section.version,
+            },
+          });
+        }
+        const all = this.scratchpad.readAll();
+        return JSON.stringify({
+          success: true,
+          sections: all.map((s) => ({
+            name: s.name,
+            content: s.content,
+            author: s.author,
+            version: s.version,
+          })),
+        });
+      }
+
+      case "scratchpad_append": {
+        try {
+          const section = this.scratchpad.append(
+            input.section as string,
+            input.content as string,
+            agentId,
+          );
+          return JSON.stringify({ success: true, section: section.name, version: section.version });
+        } catch (err) {
+          return JSON.stringify({ success: false, error: (err as Error).message });
+        }
+      }
+
+      case "scratchpad_list": {
+        const list = this.scratchpad.list();
+        return JSON.stringify({ success: true, sections: list });
+      }
+
+      default:
+        return null;
+    }
+  }
+
+  private static readonly COMM_TOOL_NAMES = new Set([
+    "send_message",
+    "check_messages",
+    "list_team",
+    "scratchpad_write",
+    "scratchpad_read",
+    "scratchpad_append",
+    "scratchpad_list",
+  ]);
+
+  /**
+   * Send unblock notifications to agents whose tasks depend on the completed task.
+   * Skips self-notifications (same assignee on both tasks).
+   * @param completedTaskId - The ID of the task that just completed
+   * @public
+   */
+  sendUnblockNotifications(completedTaskId: string): void {
+    const completedTask = this.taskBoard.getTask(completedTaskId);
+    if (!completedTask || completedTask.status !== "completed") return;
+
+    const allTasks = this.taskBoard.listTasks();
+    const dependentTasks = allTasks.filter(
+      (t) =>
+        t.dependencies.includes(completedTaskId) &&
+        t.assignee &&
+        t.assignee !== completedTask.assignee &&
+        t.status !== "completed" &&
+        t.status !== "rejected",
+    );
+
+    for (const depTask of dependentTasks) {
+      const resultSummary = completedTask.result
+        ? ` Result: ${completedTask.result.slice(0, 500)}`
+        : "";
+      this.messageBus.publish({
+        from: completedTask.assignee ?? "system",
+        to: depTask.assignee!,
+        channel: `${this.team.id}-comms`,
+        content: `Task "${completedTask.title}" has been completed.${resultSummary} Your task "${depTask.title}" is now unblocked.`,
+        type: "unblock",
+      });
+    }
+  }
+
+  /**
+   * Facilitate a discussion by querying multiple agents with the same question and collecting responses.
+   * @param question - The question to ask all agents
+   * @param agentIds - Array of agent IDs to consult
+   * @param context - Optional background context for the question
+   * @returns Structured responses from each agent
+   * @public
+   */
+  async facilitateDiscussion(
+    question: string,
+    agentIds: string[],
+    context?: string,
+  ): Promise<{
+    question: string;
+    responses: Array<{
+      agentId: string;
+      agentName: string;
+      role: string;
+      response?: string;
+      error?: string;
+    }>;
+  }> {
+    if (agentIds.length === 0) {
+      throw new ValidationError("facilitateDiscussion requires at least one agent ID.");
+    }
+
+    const responses: Array<{
+      agentId: string;
+      agentName: string;
+      role: string;
+      response?: string;
+      error?: string;
+    }> = [];
+
+    for (const agentId of agentIds) {
+      const member = this.team.members.find((m) => m.agent.id === agentId);
+      if (!member) {
+        responses.push({
+          agentId,
+          agentName: agentId,
+          role: "unknown",
+          error: `Agent "${agentId}" not found on this team.`,
+        });
+        continue;
+      }
+
+      // Create or reuse session
+      let sessionId = this.agentSessions.get(agentId);
+      if (!sessionId) {
+        const session = this.executor.createSession(member.agent);
+        sessionId = session.id;
+        this.agentSessions.set(agentId, sessionId);
+      }
+
+      const contextLine = context ? `\nContext: ${context}` : "";
+      const discussionPrompt = `The team manager is facilitating a discussion and wants your perspective.
+
+Question: ${question}${contextLine}
+
+Please share your expert opinion concisely.`;
+
+      // Publish the question to MessageBus for audit
+      this.messageBus.publish({
+        from: this.team.manager.id,
+        to: agentId,
+        channel: `${this.team.id}-discussions`,
+        content: question,
+        type: "chat",
+        metadata: { discussionType: "facilitate" },
+      });
+
+      const result = await this.executor.run(sessionId, discussionPrompt);
+      const response = result.response || "";
+
+      // Publish the response for audit
+      this.messageBus.publish({
+        from: agentId,
+        to: this.team.manager.id,
+        channel: `${this.team.id}-discussions`,
+        content: response,
+        type: "result",
+        metadata: { discussionType: "facilitate" },
+      });
+
+      responses.push({
+        agentId,
+        agentName: member.agent.name,
+        role: member.agent.role.title,
+        response,
+      });
+    }
+
+    return { question, responses };
+  }
+  private async handleHelpRequest(
+    fromAgentId: string,
+    toAgentId: string,
+    question: string,
+    _requestMessageId: string,
+  ): Promise<string> {
+    // Find the recipient agent
+    const recipientMember = this.team.members.find((m) => m.agent.id === toAgentId);
+    if (!recipientMember) {
+      return JSON.stringify({
+        success: false,
+        error: `Agent "${toAgentId}" not found on this team.`,
+      });
+    }
+
+    // Find requester info for context
+    const requesterMember = this.team.members.find((m) => m.agent.id === fromAgentId);
+    const requesterName = requesterMember?.agent.name ?? fromAgentId;
+    const requesterRole = requesterMember?.agent.role.title ?? "team member";
+
+    // Create or reuse session for the recipient
+    let sessionId = this.agentSessions.get(toAgentId);
+    if (!sessionId) {
+      const session = this.executor.createSession(recipientMember.agent);
+      sessionId = session.id;
+      this.agentSessions.set(toAgentId, sessionId);
+    }
+
+    const helpPrompt = `Your teammate ${requesterName} (${requesterRole}, id: ${fromAgentId}) is asking for your help:
+
+"${question}"
+
+Please provide a concise, helpful answer.`;
+
+    const result = await this.executor.run(sessionId, helpPrompt);
+    const response = result.response || "No response provided.";
+
+    // Publish the help response back to the requester via MessageBus
+    this.messageBus.publish({
+      from: toAgentId,
+      to: fromAgentId,
+      channel: `${this.team.id}-comms`,
+      content: response,
+      type: "help_response",
+    });
+
+    return JSON.stringify({
+      success: true,
+      helpResponse: {
+        from: toAgentId,
+        fromName: recipientMember.agent.name,
+        response,
+      },
+    });
+  }
+
   // ── Plan ──────────────────────────────────────────────────────────────
 
   /** Prepends team directives to the objective when any exist. */
@@ -938,6 +1428,9 @@ export class Orchestrator {
             }
             this.persistTask(task.id);
 
+            // Send unblock notifications to agents waiting on this task
+            this.sendUnblockNotifications(task.id);
+
             // Set agent back to idle
             this.setAgentStatus(task.assignee, "idle");
 
@@ -1166,12 +1659,18 @@ export class Orchestrator {
     // Inject knowledge context
     const knowledgeContext = this.buildKnowledgeContext(task);
 
+    // Inject unread messages for this agent (cap at 20 most recent)
+    const messageContext = this.buildMessageContext(agentDef.id);
+
+    // Inject waiting awareness context
+    const waitingContext = this.buildWaitingContext(agentDef.id, task);
+
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-${knowledgeContext}
+${knowledgeContext}${messageContext}${waitingContext}
 Provide a detailed result of your work.`;
 
     // Audit the agent interaction
@@ -1180,19 +1679,24 @@ Provide a detailed result of your work.`;
       taskTitle: task.title,
     });
 
-    // Get tool definitions if executor is configured
-    const tools = this.toolExecutor?.getToolDefinitions();
+    // Get tool definitions: builtin file/terminal tools + communication tools
+    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
+    const commTools = this.getAgentCommunicationTools();
+    const tools = [...builtinTools, ...commTools];
+
+    // Reset per-agent message counter for this task execution
+    this.agentMessageCounts.set(agentDef.id, 0);
 
     // Track per-task token usage for cap enforcement
     const taskTokensBefore = this.tokenTracker?.totalTokens ?? 0;
 
     // Execute with tool loop
-    let result = await this.executor.run(sessionId, prompt, tools);
+    let result = await this.executor.run(sessionId, prompt, tools.length > 0 ? tools : undefined);
     result = await this.validateToolCalls(result, agentDef.id);
 
     // Tool execution loop: if the AI returned tool calls, execute them and continue
     let iterations = 0;
-    while (result.toolCalls.length > 0 && this.toolExecutor && iterations < 10) {
+    while (result.toolCalls.length > 0 && iterations < 10) {
       iterations++;
 
       // Budget re-check after each API call
@@ -1212,7 +1716,11 @@ Provide a detailed result of your work.`;
 
       const toolResults: string[] = [];
       for (const call of result.toolCalls) {
-        if (this.toolExecutor.isBuiltinTool(call.name)) {
+        // Try communication tools first
+        const commResult = await this.handleAgentCommTool(agentDef.id, call.name, call.input);
+        if (commResult !== null) {
+          toolResults.push(`Tool ${call.name} (id: ${call.id}): ${commResult}`);
+        } else if (this.toolExecutor?.isBuiltinTool(call.name)) {
           const toolResult = await this.toolExecutor.execute(agentDef.id, call.name, call.input);
           toolResults.push(
             `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
@@ -1223,7 +1731,11 @@ Provide a detailed result of your work.`;
       if (toolResults.length === 0) break;
 
       // Send tool results back to the agent
-      result = await this.executor.run(sessionId, toolResults.join("\n\n"), tools);
+      result = await this.executor.run(
+        sessionId,
+        toolResults.join("\n\n"),
+        tools.length > 0 ? tools : undefined,
+      );
       result = await this.validateToolCalls(result, agentDef.id);
     }
 
@@ -1387,6 +1899,10 @@ Provide your review: note any issues, suggest improvements, and give an overall 
 
   getMessageBus(): MessageBus {
     return this.messageBus;
+  }
+
+  getScratchpad(): Scratchpad {
+    return this.scratchpad;
   }
 
   getTeam(): TeamConfig {

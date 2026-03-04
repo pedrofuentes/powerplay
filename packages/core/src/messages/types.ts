@@ -8,6 +8,9 @@ export const MessageType = z.enum([
   "status_update",
   "delegation",
   "result",
+  "help_request",
+  "help_response",
+  "unblock",
 ]);
 export type MessageType = z.infer<typeof MessageType>;
 

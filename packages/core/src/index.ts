@@ -25,6 +25,13 @@ export * from "./messages/types.js";
 export { MessageBus } from "./messages/bus.js";
 export { ConversationHistory } from "./messages/history.js";
 
+export { Scratchpad } from "./collaboration/scratchpad.js";
+export type {
+  ScratchpadSection,
+  ScratchpadMeta,
+  ScratchpadOptions,
+} from "./collaboration/types.js";
+
 export * from "./team/types.js";
 export { TeamBuilder } from "./team/builder.js";
 export { TeamManager } from "./team/manager.js";

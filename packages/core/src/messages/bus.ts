@@ -12,6 +12,8 @@ export class MessageBus {
   private channelListeners: Map<string, Set<(msg: Message) => void>> = new Map();
   private globalListeners: Set<(msg: Message) => void> = new Set();
   private readonly maxMessages: number;
+  /** Tracks which messages have been read by which recipients: Set<"messageId:recipientId"> */
+  private readReceipts: Set<string> = new Set();
 
   constructor(options?: { maxMessages?: number }) {
     this.maxMessages = options?.maxMessages ?? 10_000;
@@ -98,8 +100,35 @@ export class MessageBus {
     return Array.from(channels);
   }
 
+  /**
+   * Mark a message as read by a specific recipient.
+   */
+  markAsRead(messageId: string, recipientId: string): void {
+    this.readReceipts.add(`${messageId}:${recipientId}`);
+  }
+
+  /**
+   * Get unread messages for a recipient (messages addressed to them or "all", excluding own sends).
+   * Returns most recent `limit` messages if specified.
+   */
+  getUnreadFor(recipientId: string, limit?: number): Message[] {
+    const matching = this.messages.filter((m) => {
+      // Skip messages sent by the recipient themselves
+      if (m.from === recipientId) return false;
+      // Must be addressed to this recipient or "all"
+      if (m.to !== recipientId && m.to !== "all") return false;
+      // Must not be already read
+      return !this.readReceipts.has(`${m.id}:${recipientId}`);
+    });
+    if (limit !== undefined && limit >= 0 && matching.length > limit) {
+      return matching.slice(-limit);
+    }
+    return matching;
+  }
+
   clear(): void {
     this.messages = [];
+    this.readReceipts.clear();
   }
 
   get messageCount(): number {
