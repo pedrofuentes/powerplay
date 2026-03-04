@@ -29,6 +29,7 @@ const captured: Record<string, string[]> = {
   success: [],
   error: [],
   warn: [],
+  info: [],
 };
 
 vi.mock("../../src/utils/output.js", () => ({
@@ -36,7 +37,7 @@ vi.mock("../../src/utils/output.js", () => ({
   error: vi.fn((msg: string) => captured.error.push(msg)),
   warn: vi.fn((msg: string) => captured.warn.push(msg)),
   header: vi.fn(),
-  info: vi.fn(),
+  info: vi.fn((msg: string) => captured.info.push(msg)),
   dim: vi.fn(),
   taskStatus: vi.fn(() => "pending"),
   table: vi.fn(),
@@ -130,6 +131,18 @@ describe("approve command", () => {
     expect(captured.success.some((s) => s.includes("approved"))).toBe(true);
   });
 
+  it("shows next-step hint after approving all tasks", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.approvePlan.mockResolvedValue(undefined);
+
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.info.some((m) => m.includes("powerplay run"))).toBe(true);
+    expect(captured.info.some((m) => m.includes("--budget"))).toBe(true);
+  });
+
   it("approves specific task by ID", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
@@ -139,6 +152,17 @@ describe("approve command", () => {
 
     expect(mockOrchestrator.approveTask).toHaveBeenCalledWith("task-42");
     expect(captured.success.some((s) => s.includes("task-42"))).toBe(true);
+  });
+
+  it("shows next-step hint after approving specific task", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test", "task-42"]);
+
+    expect(captured.info.some((m) => m.includes("powerplay run"))).toBe(true);
+    expect(captured.info.some((m) => m.includes("--budget"))).toBe(true);
   });
 
   it("catches and reports errors", async () => {
@@ -181,6 +205,17 @@ describe("reject command", () => {
     expect(captured.success.some((s) => s.includes("rejected"))).toBe(true);
   });
 
+  it("shows next-step hint after rejecting all tasks", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.info.some((m) => m.includes("--replan"))).toBe(true);
+  });
+
   it("rejects specific task with custom reason", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
@@ -190,6 +225,16 @@ describe("reject command", () => {
 
     expect(mockOrchestrator.rejectTask).toHaveBeenCalledWith("task-99", "Not needed");
     expect(captured.success.some((s) => s.includes("task-99"))).toBe(true);
+  });
+
+  it("shows next-step hint after rejecting specific task", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "task-99", "-r", "Not needed"]);
+
+    expect(captured.info.some((m) => m.includes("powerplay plan"))).toBe(true);
   });
 
   it("rejects all tasks with custom reason via --reason", async () => {
