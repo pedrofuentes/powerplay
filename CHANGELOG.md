@@ -52,9 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Testing
 
 - Web package: 18 → 89 tests (component tests, auth tests, integration tests)
-- Core package: 1010 → 1316 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing, recovery transitions, cost estimation)
+- Core package: 1010 → 1320 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing, recovery transitions, cost estimation)
 - CLI package: 621 → 765 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped commands, background-first run, cost estimation)
-- Total: 1649 → 2170 tests
+- Total: 1649 → 2174 tests
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 

@@ -3,6 +3,7 @@ import {
   type Task,
   type TaskEvent,
   type TaskStatus,
+  type TokenCount,
   type CreateTaskInput,
   TaskSchema,
   CreateTaskInputSchema,
@@ -241,11 +242,7 @@ export class TaskBoard {
     return updated;
   }
 
-  complete(
-    id: string,
-    result: string,
-    tokenUsage?: { inputTokens: number; outputTokens: number },
-  ): Task {
+  complete(id: string, result: string, tokenUsage?: TokenCount): Task {
     const existing = this.getTaskOrThrow(id);
     this.validateTransition(existing.status, "completed");
 

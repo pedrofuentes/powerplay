@@ -26,6 +26,8 @@ import {
   type OrchestratorEvent,
   type ModelPricing,
   type TaskStatus,
+  type Task,
+  type ExecutionCostEstimate,
   SecurityManager,
   getDefaultSecurityPolicy,
   detectProjectRoot,
@@ -207,37 +209,23 @@ export function createRunCommand(): Command {
 
             // Cost estimation
             const tasksToEstimate = taskId ? approved.filter((t) => t.id === taskId) : approved;
-            const modelId = config.defaultModel ?? "claude-sonnet";
-            const pricingOverrides = parseModelPricing(config.modelPricing);
-            const pricing = resolveModelPricing(modelId, pricingOverrides ?? undefined);
+            const estimate = computeCostEstimate(tasksToEstimate, completed, config);
 
-            if (pricing && tasksToEstimate.length > 0) {
-              const estimate = estimateExecutionCost(tasksToEstimate, {
-                modelId,
-                pricing,
-                historicalTasks: completed,
-              });
-
+            if (estimate) {
               console.log();
-              info("Cost Estimate:");
-              for (const t of estimate.tasks) {
-                dim(
-                  `  ${t.title}: ~${(t.estimatedInputTokens + t.estimatedOutputTokens).toLocaleString()} tokens (~$${t.estimatedCost.totalCost.toFixed(4)}) [${t.basis}]`,
+              displayCostEstimate(estimate);
+
+              // Check cost limit (also applies in dry-run/estimate mode)
+              if (opts.costLimit !== undefined && estimate.total.totalCost > opts.costLimit) {
+                console.log();
+                error(
+                  `Estimated cost $${estimate.total.totalCost.toFixed(4)} exceeds --cost-limit $${opts.costLimit.toFixed(2)}.`,
                 );
               }
-              console.log();
-              info(
-                `Total: ~${estimate.totalTokens.toLocaleString()} tokens (~$${estimate.total.totalCost.toFixed(4)})`,
-              );
-              dim(
-                `Confidence: ${estimate.confidence} (based on ${estimate.historicalTaskCount} past task${estimate.historicalTaskCount !== 1 ? "s" : ""})`,
-              );
-              dim(
-                "Dollar estimates are approximate — verify on your provider's billing dashboard.",
-              );
             } else if (tasksToEstimate.length === 0) {
               info("No approved tasks to estimate.");
             } else {
+              const modelId = config.defaultModel ?? "claude-sonnet";
               warn(`No pricing data available for model "${modelId}".`);
             }
 
@@ -417,45 +405,36 @@ export function createRunCommand(): Command {
             const allTasks = preEstimateStore.listByTeam(team.id);
             const approvedForEstimate = allTasks.filter((t) => t.status === "approved");
             const completedForEstimate = allTasks.filter((t) => t.status === "completed");
-            const modelId = config.defaultModel ?? "claude-sonnet";
-            const pricingOverrides = parseModelPricing(config.modelPricing);
-            const pricing = resolveModelPricing(modelId, pricingOverrides ?? undefined);
 
-            if (pricing && approvedForEstimate.length > 0) {
-              const estimate = estimateExecutionCost(approvedForEstimate, {
-                modelId,
-                pricing,
-                historicalTasks: completedForEstimate,
-              });
+            const estimate = computeCostEstimate(approvedForEstimate, completedForEstimate, config);
 
-              if (estimate.total.totalCost > 0) {
-                info(
-                  `Estimated cost: ~$${estimate.total.totalCost.toFixed(4)} for ${approvedForEstimate.length} task${approvedForEstimate.length !== 1 ? "s" : ""} (~${estimate.totalTokens.toLocaleString()} tokens)`,
+            if (estimate && estimate.total.totalCost > 0) {
+              info(
+                `Estimated cost: ~$${estimate.total.totalCost.toFixed(4)} for ${approvedForEstimate.length} task${approvedForEstimate.length !== 1 ? "s" : ""} (~${estimate.totalTokens.toLocaleString()} tokens)`,
+              );
+              dim(
+                `Confidence: ${estimate.confidence} (based on ${estimate.historicalTaskCount} past task${estimate.historicalTaskCount !== 1 ? "s" : ""})`,
+              );
+
+              // Check cost limit
+              if (opts.costLimit !== undefined && estimate.total.totalCost > opts.costLimit) {
+                error(
+                  `Estimated cost $${estimate.total.totalCost.toFixed(4)} exceeds --cost-limit $${opts.costLimit.toFixed(2)}. Aborting.`,
                 );
-                dim(
-                  `Confidence: ${estimate.confidence} (based on ${estimate.historicalTaskCount} past task${estimate.historicalTaskCount !== 1 ? "s" : ""})`,
-                );
+                return;
+              }
 
-                // Check cost limit
-                if (opts.costLimit !== undefined && estimate.total.totalCost > opts.costLimit) {
-                  error(
-                    `Estimated cost $${estimate.total.totalCost.toFixed(4)} exceeds --cost-limit $${opts.costLimit.toFixed(2)}. Aborting.`,
-                  );
+              // Interactive confirmation
+              const rl = createInterface({ input: process.stdin, output: process.stdout });
+              try {
+                const answer = await rl.question("Proceed? [Y/n]: ");
+                const choice = answer.toLowerCase().trim();
+                if (choice === "n" || choice === "no") {
+                  info("Aborted by user.");
                   return;
                 }
-
-                // Interactive confirmation
-                const rl = createInterface({ input: process.stdin, output: process.stdout });
-                try {
-                  const answer = await rl.question("Proceed? [Y/n]: ");
-                  const choice = answer.toLowerCase().trim();
-                  if (choice === "n" || choice === "no") {
-                    info("Aborted by user.");
-                    return;
-                  }
-                } finally {
-                  rl.close();
-                }
+              } finally {
+                rl.close();
               }
             }
           }
@@ -541,4 +520,45 @@ function parseModelPricing(raw?: Record<string, string>): Record<string, ModelPr
     }
   }
   return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/**
+ * Resolve pricing and compute a cost estimate for a set of tasks.
+ * Returns null if pricing can't be resolved or no tasks to estimate.
+ */
+function computeCostEstimate(
+  tasksToEstimate: Task[],
+  historicalTasks: Task[],
+  config: { defaultModel?: string; modelPricing?: Record<string, string> },
+): ExecutionCostEstimate | null {
+  if (tasksToEstimate.length === 0) return null;
+
+  const modelId = config.defaultModel ?? "claude-sonnet";
+  const pricingOverrides = parseModelPricing(config.modelPricing);
+  const pricing = resolveModelPricing(modelId, pricingOverrides ?? undefined);
+  if (!pricing) return null;
+
+  return estimateExecutionCost(tasksToEstimate, {
+    modelId,
+    pricing,
+    historicalTasks,
+  });
+}
+
+/** Display a cost estimate summary to the console. */
+function displayCostEstimate(estimate: ExecutionCostEstimate): void {
+  info("Cost Estimate:");
+  for (const t of estimate.tasks) {
+    dim(
+      `  ${t.title}: ~${(t.estimatedInputTokens + t.estimatedOutputTokens).toLocaleString()} tokens (~$${t.estimatedCost.totalCost.toFixed(4)}) [${t.basis}]`,
+    );
+  }
+  console.log();
+  info(
+    `Total: ~${estimate.totalTokens.toLocaleString()} tokens (~$${estimate.total.totalCost.toFixed(4)})`,
+  );
+  dim(
+    `Confidence: ${estimate.confidence} (based on ${estimate.historicalTaskCount} past task${estimate.historicalTaskCount !== 1 ? "s" : ""})`,
+  );
+  dim("Dollar estimates are approximate — verify on your provider's billing dashboard.");
 }

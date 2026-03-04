@@ -1,5 +1,5 @@
 import type { TeamConfig } from "../team/types.js";
-import type { Task } from "../tasks/types.js";
+import type { Task, TokenCount } from "../tasks/types.js";
 import type { AgentDefinition } from "../agents/types.js";
 import type {
   AgentExecutorOptions,
@@ -131,7 +131,7 @@ export class Orchestrator {
   private directiveStore?: DirectiveStore;
   private securityManager?: SecurityManager;
   private toolExecutor?: BuiltinToolExecutor;
-  private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
+  private taskCosts: Map<string, TokenCount> = new Map();
   private executingTasks: Set<string> = new Set();
   private executingAgents: Set<string> = new Set();
   private pendingConversations: Array<{
@@ -1634,15 +1634,13 @@ Please provide a concise, helpful answer.`;
               );
 
               // Complete after review (persist token usage from execution)
-              const finalUsage = this.taskCosts.get(task.id);
               this.taskBoard.complete(
                 task.id,
                 reviewResult.response || result.response || "Task completed",
-                finalUsage,
+                taskTokenUsage,
               );
             } else {
-              const finalUsage = this.taskCosts.get(task.id);
-              this.taskBoard.complete(task.id, result.response || "Task completed", finalUsage);
+              this.taskBoard.complete(task.id, result.response || "Task completed", taskTokenUsage);
             }
             this.persistTask(task.id);
 
@@ -2152,7 +2150,7 @@ Provide your review: note any issues, suggest improvements, and give an overall 
   }
 
   /** Get per-task token usage costs accumulated during execute(). */
-  getTaskCosts(): Map<string, { inputTokens: number; outputTokens: number }> {
+  getTaskCosts(): Map<string, TokenCount> {
     return this.taskCosts;
   }
 
