@@ -226,6 +226,21 @@ export class ManagerAgent {
     ];
   }
 
+  /**
+   * Returns a subset of tools suited for planning (decompose).
+   * Excludes messaging, approval, and completion tools that are
+   * irrelevant during planning and waste iterations.
+   */
+  getPlanningTools(): ToolDefinition[] {
+    const planningToolNames = new Set([
+      "create_task",
+      "assign_task",
+      "set_dependency",
+      "check_status",
+    ]);
+    return this.getManagerTools().filter((t) => planningToolNames.has(t.name));
+  }
+
   // ── Tool Call Handler ─────────────────────────────────────────────────
 
   async handleToolCall(name: string, input: Record<string, unknown>): Promise<string> {
@@ -425,17 +440,18 @@ export class ManagerAgent {
    */
   async decompose(objective: string): Promise<Task[]> {
     const sid = this.ensureSession();
-    const tools = this.getManagerTools();
+    const tools = this.getPlanningTools();
 
     const members = this.formatMemberDescriptions();
     const prompt = `You are the team manager. Break down the following objective into concrete tasks using the create_task tool.
+Assign each task to the most suitable team member using assign_task, and set dependencies between tasks using set_dependency where appropriate.
 
 Your team members:
 ${members}
 
 Objective: ${objective}
 
-Create tasks suited to your team's capabilities and skills. Consider dependencies between tasks and assign appropriate priorities.`;
+Focus on creating tasks, assigning them, and setting dependencies. Do not ask the user questions — work with the information provided. When all tasks are created, stop.`;
 
     this.taskCreationCount = 0;
     let result: AgentRunResult = await this.executor.run(sid, prompt, tools);
@@ -474,17 +490,18 @@ Create tasks suited to your team's capabilities and skills. Consider dependencie
 
   async *streamDecompose(objective: string): AsyncGenerator<StreamEvent> {
     const sid = this.ensureSession();
-    const tools = this.getManagerTools();
+    const tools = this.getPlanningTools();
 
     const members = this.formatMemberDescriptions();
     const prompt = `You are the team manager. Break down the following objective into concrete tasks using the create_task tool.
+Assign each task to the most suitable team member using assign_task, and set dependencies between tasks using set_dependency where appropriate.
 
 Your team members:
 ${members}
 
 Objective: ${objective}
 
-Create tasks suited to your team's capabilities and skills. Consider dependencies between tasks and assign appropriate priorities.`;
+Focus on creating tasks, assigning them, and setting dependencies. Do not ask the user questions — work with the information provided. When all tasks are created, stop.`;
 
     this.taskCreationCount = 0;
     const createdTasks: Task[] = [];

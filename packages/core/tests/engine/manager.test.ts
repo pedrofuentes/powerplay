@@ -175,6 +175,63 @@ describe("ManagerAgent", () => {
     });
   });
 
+  // ── getPlanningTools ─────────────────────────────────────────────────
+
+  describe("getPlanningTools", () => {
+    it("returns only 4 planning-relevant tools", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools).toHaveLength(4);
+    });
+
+    it("includes create_task tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "create_task")).toBeDefined();
+    });
+
+    it("includes assign_task tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "assign_task")).toBeDefined();
+    });
+
+    it("includes set_dependency tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "set_dependency")).toBeDefined();
+    });
+
+    it("includes check_status tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "check_status")).toBeDefined();
+    });
+
+    it("does NOT include send_message tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "send_message")).toBeUndefined();
+    });
+
+    it("does NOT include request_approval tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "request_approval")).toBeUndefined();
+    });
+
+    it("does NOT include check_messages tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "check_messages")).toBeUndefined();
+    });
+
+    it("does NOT include mark_complete tool", () => {
+      const tools = mgr.getPlanningTools();
+      expect(tools.find((t) => t.name === "mark_complete")).toBeUndefined();
+    });
+
+    it("all tools have valid input_schema with type object", () => {
+      const tools = mgr.getPlanningTools();
+      for (const tool of tools) {
+        expect(tool.input_schema.type).toBe("object");
+        expect(tool.input_schema.properties).toBeDefined();
+      }
+    });
+  });
+
   // ── handleToolCall ────────────────────────────────────────────────────
 
   describe("handleToolCall", () => {
@@ -458,7 +515,7 @@ describe("ManagerAgent", () => {
       const callArgs = mockRun.mock.calls[0];
       expect(callArgs[0]).toBe("session-1"); // sessionId
       expect(callArgs[1]).toContain("Build something"); // prompt includes objective
-      expect(callArgs[2]).toHaveLength(8); // all manager tools
+      expect(callArgs[2]).toHaveLength(4); // planning tools only
     });
 
     it("includes team member context in the prompt", async () => {
