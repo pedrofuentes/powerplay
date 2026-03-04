@@ -979,6 +979,9 @@ export class Orchestrator {
         totalLine += ` (~$${totalEstimate.totalCost.toFixed(4)})`;
       }
       summary += `\n\nToken usage per task:\n${costLines.join("\n")}\n${totalLine}`;
+      if (pricing) {
+        summary += `\n  (Dollar estimates are approximate — verify on your provider's billing dashboard)`;
+      }
     }
 
     this.log("Execution completed", { completedTaskCount: completedTasks.length });
