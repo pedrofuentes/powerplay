@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+// ── Token Count ──────────────────────────────────────────────────────────────
+
+/** Reusable schema for input/output token counts. */
+export const TokenCountSchema = z.object({
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+});
+export type TokenCount = z.infer<typeof TokenCountSchema>;
+
 // ── Task Status ──────────────────────────────────────────────────────────────
 
 export const TaskStatus = z.enum([
@@ -44,12 +53,7 @@ export const TaskSchema = z.object({
   /** Unique execution ID to prevent duplicate execution on crash/retry */
   executionId: z.string().optional(),
   /** Token usage from the last execution (persisted for cost estimation) */
-  tokenUsage: z
-    .object({
-      inputTokens: z.number().int().nonnegative(),
-      outputTokens: z.number().int().nonnegative(),
-    })
-    .optional(),
+  tokenUsage: TokenCountSchema.optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

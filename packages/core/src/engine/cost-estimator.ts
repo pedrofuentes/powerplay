@@ -18,6 +18,12 @@ export const DEFAULT_TOKENS_PER_TASK = 10_000;
 /** Default input/output token ratio (60% input, 40% output). */
 export const DEFAULT_INPUT_OUTPUT_RATIO = 0.6;
 
+/** Minimum historical task count for "high" confidence. */
+export const HIGH_CONFIDENCE_THRESHOLD = 6;
+
+/** Minimum historical task count for "medium" confidence. */
+export const MEDIUM_CONFIDENCE_THRESHOLD = 1;
+
 // ── Types ───────────────────────────────────────────────────────────────────
 
 export interface CostEstimationOptions {
@@ -44,7 +50,7 @@ export interface ExecutionCostEstimate {
   tasks: TaskCostEstimate[];
   total: CostEstimate;
   totalTokens: number;
-  /** high = 6+ historical tasks, medium = 1-5, low = 0. */
+  /** Confidence based on historical data (thresholds: HIGH_CONFIDENCE_THRESHOLD, MEDIUM_CONFIDENCE_THRESHOLD). */
   confidence: "high" | "medium" | "low";
   historicalTaskCount: number;
 }
@@ -117,9 +123,9 @@ export function estimateExecutionCost(
 
   // Confidence based on historical data
   let confidence: "high" | "medium" | "low";
-  if (historicalTaskCount >= 6) {
+  if (historicalTaskCount >= HIGH_CONFIDENCE_THRESHOLD) {
     confidence = "high";
-  } else if (historicalTaskCount >= 1) {
+  } else if (historicalTaskCount >= MEDIUM_CONFIDENCE_THRESHOLD) {
     confidence = "medium";
   } else {
     confidence = "low";

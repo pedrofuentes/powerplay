@@ -479,6 +479,34 @@ describe("TaskBoard", () => {
     it("throws for non-existent task", () => {
       expect(() => board.complete("nope", "result")).toThrow('Task "nope" not found');
     });
+
+    it("stores tokenUsage when provided", () => {
+      const task = addTask(board, { status: "in_progress" });
+      const completed = board.complete(task.id, "Done", { inputTokens: 500, outputTokens: 200 });
+      expect(completed.tokenUsage).toEqual({ inputTokens: 500, outputTokens: 200 });
+    });
+
+    it("preserves existing tokenUsage when none provided", () => {
+      const task = addTask(board, { status: "in_progress" });
+      board.updateTask(task.id, { tokenUsage: { inputTokens: 100, outputTokens: 50 } });
+      board.transition(task.id, "review");
+      const completed = board.complete(task.id, "Done");
+      expect(completed.tokenUsage).toEqual({ inputTokens: 100, outputTokens: 50 });
+    });
+
+    it("overrides existing tokenUsage when new value provided", () => {
+      const task = addTask(board, { status: "in_progress" });
+      board.updateTask(task.id, { tokenUsage: { inputTokens: 100, outputTokens: 50 } });
+      board.transition(task.id, "review");
+      const completed = board.complete(task.id, "Done", { inputTokens: 999, outputTokens: 888 });
+      expect(completed.tokenUsage).toEqual({ inputTokens: 999, outputTokens: 888 });
+    });
+
+    it("returns undefined tokenUsage when none set anywhere", () => {
+      const task = addTask(board, { status: "in_progress" });
+      const completed = board.complete(task.id, "Done");
+      expect(completed.tokenUsage).toBeUndefined();
+    });
   });
 
   // ── Dependency tracking ───────────────────────────────────────────────

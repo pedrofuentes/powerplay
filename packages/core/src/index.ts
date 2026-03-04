@@ -111,6 +111,8 @@ export {
   computeHistoricalAverages,
   DEFAULT_TOKENS_PER_TASK,
   DEFAULT_INPUT_OUTPUT_RATIO,
+  HIGH_CONFIDENCE_THRESHOLD,
+  MEDIUM_CONFIDENCE_THRESHOLD,
   type CostEstimationOptions,
   type ExecutionCostEstimate,
   type TaskCostEstimate,
