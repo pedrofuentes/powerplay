@@ -214,10 +214,10 @@ powerplay team edit "My Team" --remove-agent agent-123
 
 ### Options
 
-| Option                    | Description                         |
-| ------------------------- | ----------------------------------- |
-| `--add-role <roleId>`     | Add an agent from a role template   |
-| `--remove-agent <agentId>`| Remove an agent by ID               |
+| Option                     | Description                       |
+| -------------------------- | --------------------------------- |
+| `--add-role <roleId>`      | Add an agent from a role template |
+| `--remove-agent <agentId>` | Remove an agent by ID             |
 
 ---
 
@@ -275,6 +275,7 @@ powerplay approve <taskId>     # Approve a specific task
 Moves tasks from `pending`/`planned` → `approved`.
 
 After approval, shows next steps:
+
 - `powerplay run` to start execution
 - `powerplay run --dry-run` to preview
 - `--budget <tokens>` to set a spending limit
@@ -300,6 +301,7 @@ powerplay reject -r "Needs redesign"    # Reject all
 ```
 
 After rejection, shows next steps:
+
 - `powerplay reject --replan -r '<feedback>'` to create a revised plan
 - `powerplay plan` to start fresh
 
@@ -954,9 +956,9 @@ powerplay history --limit 20
 
 ### Options
 
-| Option            | Description                            |
-| ----------------- | -------------------------------------- |
-| `--limit <n>`     | Number of history entries to show      |
+| Option        | Description                       |
+| ------------- | --------------------------------- |
+| `--limit <n>` | Number of history entries to show |
 
 ---
 

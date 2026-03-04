@@ -46,7 +46,11 @@ export function createStatusCommand(): Command {
         }
 
         if (opts.watch) {
-          await runDashboard(team, opts.team ?? config.defaultTeam!, parseInt(opts.interval ?? "3", 10));
+          await runDashboard(
+            team,
+            opts.team ?? config.defaultTeam!,
+            parseInt(opts.interval ?? "3", 10),
+          );
         } else {
           displayStatus(team);
         }
@@ -177,7 +181,9 @@ async function runDashboard(
         const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
         console.log(
           chalk.dim("  Budget: ") +
-            chalk.white(`${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens (${pct}%)`) +
+            chalk.white(
+              `${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens (${pct}%)`,
+            ) +
             chalk.dim(` — ${remaining.toLocaleString()} remaining`) +
             (costStr ? chalk.dim(costStr) : ""),
         );

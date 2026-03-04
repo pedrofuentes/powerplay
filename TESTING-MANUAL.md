@@ -22,6 +22,7 @@
   ```
 
 **Expected:**
+
 - [ ] Interactive wizard starts
 - [ ] Prompts for provider selection (choose Anthropic or your preferred)
 - [ ] Prompts for API key (or detects from environment/keychain)
@@ -45,6 +46,7 @@
   ```
 
 **Expected:**
+
 - [ ] Creates a team with 9 agents: Manager, Product Manager, Architect, 2 Developers, Frontend Dev, UX Designer, Graphic Designer, Tester
 - [ ] Shows success message with team name
 
@@ -53,6 +55,7 @@
 ### Test 1.3 — Set the team as active
 
 - [ ] Run:
+
   ```bash
   powerplay team use todo-team
   ```
@@ -69,6 +72,7 @@
   ```
 
 **Expected:**
+
 - [ ] Prompts to select team (choose todo-team) or create a new one
 - [ ] Creates `.powerplay.json` in the current directory
 - [ ] Optionally override model/provider
@@ -84,6 +88,7 @@
 ### Test 2.1 — Set team-wide directives
 
 - [ ] Run:
+
   ```bash
   powerplay directive add "Use TypeScript for all code"
   powerplay directive add "Follow React best practices with functional components and hooks"
@@ -96,6 +101,7 @@
 ### Test 2.2 — List directives
 
 - [ ] Run:
+
   ```bash
   powerplay directive list
   ```
@@ -109,11 +115,13 @@
 ### Test 3.1 — Plan the project (interactive input)
 
 - [ ] Run:
+
   ```bash
   powerplay plan
   ```
 
 - [ ] When prompted, type:
+
   ```
   Build a web-based to-do list application with the following features:
   - User can add, edit, delete, and mark tasks as complete
@@ -126,6 +134,7 @@
 - [ ] Press Enter twice to submit.
 
 **Expected:**
+
 - [ ] Shows "Planning: ..." header with your objective
 - [ ] Shows team name
 - [ ] Streams the manager's thinking and task creation in real-time
@@ -141,6 +150,7 @@
   ```
 
 **Expected:**
+
 - [ ] Shows team name with all agents
 - [ ] Shows task table with all planned tasks
 - [ ] All tasks should be in `pending` or `planned` status
@@ -149,6 +159,7 @@
 ### Test 3.3 — View task details
 
 - [ ] Pick a task ID from the status output and run:
+
   ```bash
   powerplay tasks show <taskId>
   ```
@@ -158,6 +169,7 @@
 ### Test 3.4 — View the overview
 
 - [ ] Run:
+
   ```bash
   powerplay overview
   ```
@@ -176,6 +188,7 @@
   ```
 
 **Expected:**
+
 - [ ] Shows tasks rejected
 - [ ] Automatically triggers replanning with the feedback
 - [ ] Streams the manager creating a revised plan
@@ -184,6 +197,7 @@
 ### Test 4.2 — Verify revised plan
 
 - [ ] Run:
+
   ```bash
   powerplay status
   ```
@@ -197,6 +211,7 @@
 ### Test 5.1 — Approve all tasks
 
 - [ ] Run:
+
   ```bash
   powerplay approve
   ```
@@ -206,6 +221,7 @@
 ### Test 5.2 — Verify approval
 
 - [ ] Run:
+
   ```bash
   powerplay status
   ```
@@ -224,6 +240,7 @@
   ```
 
 **Expected:**
+
 - [ ] Shows "DRY RUN" header
 - [ ] Lists all approved tasks that would be executed
 - [ ] Shows assignees and task details
@@ -238,6 +255,7 @@
   ```
 
 **Expected:**
+
 - [ ] Prompts for directory trust (approve it)
 - [ ] Streams execution progress
 - [ ] Shows each task starting and completing
@@ -253,6 +271,7 @@
   ```
 
 **Expected:**
+
 - [ ] Live dashboard refreshing every 3 seconds
 - [ ] Agent statuses change (idle → busy → idle)
 - [ ] Task statuses progress (approved → in_progress → completed)
@@ -265,6 +284,7 @@
 ### Test 7.1 — Stop a task (if execution is still running)
 
 - [ ] Run:
+
   ```bash
   powerplay stop
   ```
@@ -274,6 +294,7 @@
 ### Test 7.2 — Resume execution
 
 - [ ] Run:
+
   ```bash
   powerplay run
   ```
@@ -292,6 +313,7 @@
   ```
 
 **Expected:**
+
 - [ ] All tasks show `completed` status
 - [ ] All agents show `idle`
 - [ ] Progress bar at 100%
@@ -299,6 +321,7 @@
 ### Test 8.2 — View execution history
 
 - [ ] Run:
+
   ```bash
   powerplay history
   ```
@@ -308,6 +331,7 @@
 ### Test 8.3 — View agent performance
 
 - [ ] Run:
+
   ```bash
   powerplay agents stats
   ```
@@ -317,6 +341,7 @@
 ### Test 8.4 — Verify created files
 
 - [ ] Run:
+
   ```bash
   ls -la
   # or on Windows:
@@ -332,6 +357,7 @@
 ### Test 9.1 — Chat with the manager
 
 - [ ] Run:
+
   ```bash
   powerplay chat
   ```
@@ -339,6 +365,7 @@
 - [ ] Type: `Summarize what the team accomplished and any issues encountered.`
 
 **Expected:**
+
 - [ ] Manager provides a summary of completed work
 - [ ] References specific tasks and agents
 - [ ] Mentions any challenges or decisions made
@@ -349,6 +376,7 @@
 ### Test 9.2 — Chat with a specific agent
 
 - [ ] Run:
+
   ```bash
   powerplay chat "Frontend Dev"
   ```
@@ -365,6 +393,7 @@
 ### Test 10.1 — Create a second team
 
 - [ ] Run:
+
   ```bash
   powerplay team create --name design-review --preset design-team
   ```
@@ -374,6 +403,7 @@
 ### Test 10.2 — Cross-team overview
 
 - [ ] Run:
+
   ```bash
   powerplay overview
   ```
@@ -383,6 +413,7 @@
 ### Test 10.3 — Cross-team chat
 
 - [ ] Run:
+
   ```bash
   powerplay chat --team design-review
   ```
@@ -404,6 +435,7 @@
   ```
 
 **Expected:**
+
 - [ ] New tasks are created IN ADDITION to existing completed tasks
 - [ ] Manager considers existing work when planning
 - [ ] New tasks assigned to appropriate agents
@@ -416,6 +448,7 @@
   ```
 
 **Expected:**
+
 - [ ] Previous tasks are cleared for this team
 - [ ] Fresh set of tasks created
 - [ ] Only new tasks visible in `powerplay status`
@@ -427,6 +460,7 @@
 ### Test 12.1 — Team management
 
 - [ ] Run:
+
   ```bash
   powerplay team edit todo-team --add-role devops
   ```
@@ -434,6 +468,7 @@
 - [ ] **Expected:** DevOps agent added to the team.
 
 - [ ] Run:
+
   ```bash
   powerplay team show todo-team
   ```
@@ -443,6 +478,7 @@
 ### Test 12.2 — Export team for backup
 
 - [ ] Run:
+
   ```bash
   powerplay team export todo-team todo-team-backup.json
   ```
@@ -457,6 +493,7 @@
   ```
 
 **Expected:**
+
 - [ ] First prompt: "Are you sure?" → type `yes`
 - [ ] Second prompt: "Type RESET" → type `RESET`
 - [ ] All data wiped
@@ -467,38 +504,38 @@
 
 ## Test Results Checklist
 
-| # | Test | Result | Notes |
-|---|------|--------|-------|
-| 1.1 | Init wizard | ☐ | |
-| 1.2 | Team create (fullstack) | ☐ | |
-| 1.3 | Team use | ☐ | |
-| 1.4 | Init project | ☐ | |
-| 2.1 | Add directives | ☐ | |
-| 2.2 | List directives | ☐ | |
-| 3.1 | Plan (interactive) | ☐ | |
-| 3.2 | Status check | ☐ | |
-| 3.3 | Task detail view | ☐ | |
-| 3.4 | Overview | ☐ | |
-| 4.1 | Reject with replan | ☐ | |
-| 4.2 | Verify revised plan | ☐ | |
-| 5.1 | Approve all | ☐ | |
-| 5.2 | Verify approval | ☐ | |
-| 6.1 | Dry run | ☐ | |
-| 6.2 | Execute with budget | ☐ | |
-| 6.3 | Live monitoring | ☐ | |
-| 7.1 | Stop execution | ☐ | |
-| 7.2 | Resume execution | ☐ | |
-| 8.1 | Final status | ☐ | |
-| 8.2 | History | ☐ | |
-| 8.3 | Agent stats | ☐ | |
-| 8.4 | Verify files | ☐ | |
-| 9.1 | Chat with manager | ☐ | |
-| 9.2 | Chat with agent | ☐ | |
-| 10.1 | Create second team | ☐ | |
-| 10.2 | Cross-team overview | ☐ | |
-| 10.3 | Cross-team chat | ☐ | |
-| 11.1 | Incremental plan | ☐ | |
-| 11.2 | Fresh plan | ☐ | |
-| 12.1 | Team edit | ☐ | |
-| 12.2 | Team export | ☐ | |
-| 12.3 | Full reset | ☐ | |
+| #    | Test                    | Result | Notes |
+| ---- | ----------------------- | ------ | ----- |
+| 1.1  | Init wizard             | ☐      |       |
+| 1.2  | Team create (fullstack) | ☐      |       |
+| 1.3  | Team use                | ☐      |       |
+| 1.4  | Init project            | ☐      |       |
+| 2.1  | Add directives          | ☐      |       |
+| 2.2  | List directives         | ☐      |       |
+| 3.1  | Plan (interactive)      | ☐      |       |
+| 3.2  | Status check            | ☐      |       |
+| 3.3  | Task detail view        | ☐      |       |
+| 3.4  | Overview                | ☐      |       |
+| 4.1  | Reject with replan      | ☐      |       |
+| 4.2  | Verify revised plan     | ☐      |       |
+| 5.1  | Approve all             | ☐      |       |
+| 5.2  | Verify approval         | ☐      |       |
+| 6.1  | Dry run                 | ☐      |       |
+| 6.2  | Execute with budget     | ☐      |       |
+| 6.3  | Live monitoring         | ☐      |       |
+| 7.1  | Stop execution          | ☐      |       |
+| 7.2  | Resume execution        | ☐      |       |
+| 8.1  | Final status            | ☐      |       |
+| 8.2  | History                 | ☐      |       |
+| 8.3  | Agent stats             | ☐      |       |
+| 8.4  | Verify files            | ☐      |       |
+| 9.1  | Chat with manager       | ☐      |       |
+| 9.2  | Chat with agent         | ☐      |       |
+| 10.1 | Create second team      | ☐      |       |
+| 10.2 | Cross-team overview     | ☐      |       |
+| 10.3 | Cross-team chat         | ☐      |       |
+| 11.1 | Incremental plan        | ☐      |       |
+| 11.2 | Fresh plan              | ☐      |       |
+| 12.1 | Team edit               | ☐      |       |
+| 12.2 | Team export             | ☐      |       |
+| 12.3 | Full reset              | ☐      |       |

@@ -889,9 +889,7 @@ describe("CLI commands", () => {
       await cmd.parseAsync(["node", "test", "--no-stream", "--budget", "100000"]);
 
       // Should show 50K budget (the tighter constraint)
-      expect(
-        captured.dim.some((d) => d.includes("50,000") && d.includes("tokens")),
-      ).toBe(true);
+      expect(captured.dim.some((d) => d.includes("50,000") && d.includes("tokens"))).toBe(true);
     });
 
     it("saves token usage to project config after run", async () => {
