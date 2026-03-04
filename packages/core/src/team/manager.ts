@@ -7,7 +7,12 @@ import {
   type MemberStatus,
   type TeamConfig,
 } from "./types.js";
-import { TeamNotFoundError, DuplicateMemberError, MemberNotFoundError } from "../errors.js";
+import {
+  TeamNotFoundError,
+  DuplicateMemberError,
+  MemberNotFoundError,
+  DuplicateTeamNameError,
+} from "../errors.js";
 
 export class TeamManager {
   private teams: Map<string, TeamConfig> = new Map();
@@ -20,6 +25,10 @@ export class TeamManager {
       createdAt: now,
       updatedAt: now,
     });
+    const existing = this.findTeamByName(config.name);
+    if (existing) {
+      throw new DuplicateTeamNameError(config.name, existing.name);
+    }
     this.teams.set(config.id, config);
     return config;
   }
@@ -41,7 +50,7 @@ export class TeamManager {
   }
 
   findTeamByName(name: string): TeamConfig | undefined {
-    return this.listTeams().find((t) => t.name === name);
+    return this.listTeams().find((t) => t.name.toLowerCase() === name.toLowerCase());
   }
 
   updateTeam(
@@ -56,6 +65,12 @@ export class TeamManager {
       createdAt: existing.createdAt,
       updatedAt: new Date(),
     });
+    if (updated.name.toLowerCase() !== existing.name.toLowerCase()) {
+      const conflict = this.findTeamByName(updated.name);
+      if (conflict) {
+        throw new DuplicateTeamNameError(updated.name, conflict.name);
+      }
+    }
     this.teams.set(id, updated);
     return updated;
   }

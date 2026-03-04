@@ -19,6 +19,7 @@ export const ErrorCode = {
 
   // Conflict / validation errors
   DUPLICATE_MEMBER: "DUPLICATE_MEMBER",
+  DUPLICATE_TEAM_NAME: "DUPLICATE_TEAM_NAME",
   INVALID_TRANSITION: "INVALID_TRANSITION",
   VALIDATION_ERROR: "VALIDATION_ERROR",
   INVALID_CONFIG: "INVALID_CONFIG",
@@ -149,6 +150,22 @@ export class DuplicateMemberError extends PowerplayError {
     this.agentId = agentId;
     this.reason = reason;
     this.teamId = teamId;
+  }
+}
+
+/** @public */
+export class DuplicateTeamNameError extends PowerplayError {
+  readonly attemptedName: string;
+  readonly existingName: string;
+
+  constructor(attemptedName: string, existingName: string) {
+    super(
+      ErrorCode.DUPLICATE_TEAM_NAME,
+      `A team named "${existingName}" already exists (names are case-insensitive)`,
+    );
+    this.name = "DuplicateTeamNameError";
+    this.attemptedName = attemptedName;
+    this.existingName = existingName;
   }
 }
 
