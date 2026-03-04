@@ -26,11 +26,14 @@ const VALID_KEYS: Record<string, string> = {
   "token-budget": "tokenBudget",
   "dev-mode": "devMode",
   "sandbox-path": "sandboxPath",
+  "max-concurrent-tasks": "maxConcurrentTasks",
 };
 
 const SENSITIVE_KEYS = new Set(["anthropic-key", "cloudflare-api-token", "github-token"]);
 
 const BOOLEAN_KEYS = new Set(["dev-mode"]);
+
+const NUMERIC_KEYS = new Set(["token-budget", "max-concurrent-tasks"]);
 
 function resolveKey(key: string): string | undefined {
   return VALID_KEYS[key];
@@ -155,7 +158,7 @@ export function createConfigCommand(): Command {
         }
 
         // Boolean parsing for boolean config keys
-        let parsedValue: string | boolean = finalValue;
+        let parsedValue: string | boolean | number = finalValue;
         if (BOOLEAN_KEYS.has(key)) {
           if (finalValue === "true" || finalValue === "1" || finalValue === "yes") {
             parsedValue = true;
@@ -165,6 +168,18 @@ export function createConfigCommand(): Command {
             error(`Invalid boolean value "${finalValue}" for ${key}. Use: true/false, yes/no, 1/0`);
             return;
           }
+        }
+
+        // Numeric parsing for numeric config keys
+        if (NUMERIC_KEYS.has(key)) {
+          const num = parseInt(finalValue, 10);
+          if (isNaN(num) || num < 0) {
+            error(
+              `Invalid numeric value "${finalValue}" for ${key}. Must be a non-negative integer.`,
+            );
+            return;
+          }
+          parsedValue = num;
         }
 
         (config as Record<string, unknown>)[configKey] = parsedValue;

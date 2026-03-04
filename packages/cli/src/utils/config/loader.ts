@@ -173,6 +173,7 @@ export function loadEffectiveConfig(dir: string = process.cwd()): EffectiveConfi
     sandboxPath: projectConfig.sandboxPath ?? globalConfig.sandboxPath,
     devMode: projectConfig.devMode ?? globalConfig.devMode,
     tokenBudget: projectConfig.tokenBudget ?? globalConfig.tokenBudget,
+    maxConcurrentTasks: projectConfig.maxConcurrentTasks ?? globalConfig.maxConcurrentTasks,
     teamSource: "project",
     projectConfigPath: getProjectConfigPath(dir),
   };

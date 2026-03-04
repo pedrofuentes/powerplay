@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 2081+ tests)
+pnpm test             # Run all tests (must pass — 2143+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -189,6 +189,7 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 
 - **Task dependencies:** The manager can set inter-task dependencies via the `set_dependency` tool during planning. The orchestrator respects these when scheduling execution.
 - **Agent-to-agent communication:** Agents can exchange messages directly via the `check_messages` tool, not just through the manager.
+- **Parallel conversations:** Agents can start multi-turn conversations via `start_conversation` that run in parallel with isolated sessions. Multiple agent pairs (A↔B, C↔D) can converse simultaneously, bounded by `maxConcurrentTasks`. Help requests use ephemeral sessions to prevent corruption.
 - **Cost estimation:** Each task execution reports a per-task token breakdown (input/output tokens and estimated cost) in the execution summary.
 - **Hard budget stop:** A `BudgetExceededError` is thrown before any API call that would exceed the configured budget, preventing cost overruns. Budget is re-checked after every API call in all loops.
 - **Retry/recovery:** Transient API errors (rate limits, network timeouts) are retried automatically with exponential backoff.

@@ -290,6 +290,10 @@ _Goal: Agents work together like real teammates — consulting, waiting, unblock
 - [x] **Unblock notifications** — when a waited-on agent responds or VP approves, waiting agents are automatically resumed with the response in their context
 - [x] **Manager as meeting facilitator** — manager can query multiple agents on the same question, synthesize answers, and make a decision via `facilitateDiscussion()`
 - [x] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting via `scratchpad_write`, `scratchpad_read`, `scratchpad_append`, `scratchpad_list` tools
+- [x] **Parallel conversations** — agents can start multi-turn conversations via `start_conversation` that run in parallel with isolated sessions. Multiple agent pairs (A↔B, C↔D) can converse simultaneously, bounded by `maxConcurrentTasks`. New tools: `start_conversation`, `check_conversations`, `get_conversation`, `end_conversation`
+- [x] **Help request session isolation** — help requests use ephemeral sessions instead of reusing the agent's main task session, preventing history corruption during concurrent execution
+- [x] **Per-agent execution guard** — prevents same agent from running two tasks concurrently in the same batch
+- [x] **Configurable concurrency** — `maxConcurrentTasks` is now user-configurable via `powerplay config set max-concurrent-tasks N` or `--concurrent` flag on `powerplay run`
 
 ### Phase 14: VP Directives & Quality Gates
 
@@ -449,7 +453,7 @@ _What breaks at 20 agents, 500 tasks, or large projects — address before produ
 _Race conditions and data integrity issues in the parallel execution engine — fix before production use._
 
 - [ ] **Token/cost tracking race condition** — non-atomic read-modify-write on `taskCosts` Map during `Promise.all()` batch execution; concurrent tasks can lose cost updates. Fix: accumulate costs locally per task, merge after batch completes
-- [ ] **Session history corruption during help requests** — help requests mutate the same `session.history` array concurrently with the main task; memory compression also mutates in-place. Fix: clone history for help request sessions
+- [x] **Session history corruption during help requests** — ~~help requests mutate the same `session.history` array concurrently with the main task; memory compression also mutates in-place. Fix: clone history for help request sessions~~ Fixed: help requests now use ephemeral isolated sessions, cleaned up after response
 - [ ] **Circuit breaker failure count not reset** — when circuit reopens after cooldown, failure counter isn't cleared; a single new failure immediately re-opens. Sub-threshold failures never decay. Fix: reset count on open→half-open→closed transition; add time-based decay
 - [ ] **Per-task token isolation** — global `TokenTracker` doesn't tag tokens by taskId; no per-task `TokenTracker` exists. `maxTokensPerTask` cannot be reliably enforced during parallel execution. Fix: create per-task trackers that roll up to global
 
