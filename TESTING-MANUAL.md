@@ -26,7 +26,13 @@
 - [ ] Prompts for provider selection (choose Anthropic or your preferred)
 - [ ] Prompts for API key (or detects from environment/keychain)
 - [ ] Prompts for model selection
-- [ ] Prompts for team creation
+- [ ] Prompts for team creation:
+  - Domain selection (Engineering, Research, Content, Design, Marketing, Custom)
+  - Preset selection (recommended preset marked)
+  - Team name
+- [ ] Prompts for project directives with domain-appropriate examples:
+  - "What type of project?" (e.g., for Marketing: "product launch, ad campaign, SEO strategy")
+  - "Tools or platforms?" (e.g., for Marketing: "HubSpot, Google Ads, Mailchimp")
 - [ ] Shows "Next steps" at the end
 
 - [ ] **Verify:** `powerplay config list` shows provider, model, and default-team configured.
@@ -63,9 +69,11 @@
   ```
 
 **Expected:**
-- [ ] Prompts to select team (choose todo-team)
+- [ ] Prompts to select team (choose todo-team) or create a new one
 - [ ] Creates `.powerplay.json` in the current directory
 - [ ] Optionally override model/provider
+- [ ] Prompts for project directives with domain-appropriate examples
+  - Examples shown match the team's domain (e.g., Engineering → "web app, API, mobile app")
 
 - [ ] **Verify:** `cat .powerplay.json` shows team name and config.
 
