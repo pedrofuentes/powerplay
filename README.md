@@ -203,7 +203,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay tasks show <taskId>`         | Show detailed task view (description, deps, assignee)           |
 | `powerplay tasks clear`                 | Clear all tasks for the active team                             |
 | `powerplay stop [taskId]`               | Stop in-progress tasks (resets to approved)                     |
-| `powerplay status`                      | Show team and task dashboard                                    |
+| `powerplay status`                      | Show team and task dashboard (`-t <team>`, `-w`, `-i <sec>`)    |
 | `powerplay overview`                    | Cross-team overview with member counts and task stats           |
 | `powerplay history`                     | Show execution history (`--limit <n>`)                          |
 | `powerplay agents stats`               | Show per-agent performance stats                                |
@@ -538,7 +538,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1961 tests, fully offline)
+pnpm test              # Unit tests (1966 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -577,9 +577,9 @@ powerplay config set dev-mode false
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
 | `@powerplay/core` | 1149     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 723      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/cli`  | 728      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1961** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1966** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

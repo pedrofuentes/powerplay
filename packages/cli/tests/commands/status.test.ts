@@ -17,7 +17,9 @@ const mockTeamStore = {
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
+  loadEffectiveConfig: vi.fn(() => ({ ...mockConfig })),
   loadProjectConfig: vi.fn(() => null),
+  hasProjectConfig: vi.fn(() => false),
   getTeamStore: vi.fn(() => mockTeamStore),
 }));
 
@@ -60,6 +62,7 @@ vi.mock("chalk", () => {
 
 const mockTaskStoreInstance = {
   list: vi.fn(() => []),
+  listByTeam: vi.fn(() => []),
   get: vi.fn(),
   save: vi.fn(),
 };
@@ -71,6 +74,8 @@ const mockOrchestrator = {
 vi.mock("@powerplay/core", () => ({
   Orchestrator: vi.fn(() => mockOrchestrator),
   TaskStore: vi.fn(() => mockTaskStoreInstance),
+  resolveModelPricing: vi.fn(() => null),
+  calculateCost: vi.fn(() => ({ totalCost: 0 })),
 }));
 
 // ── Import after mocks ─────────────────────────────────────────────────────
@@ -121,7 +126,8 @@ describe("status command", () => {
   it("warns when no active team", async () => {
     const cmd = createStatusCommand();
     await cmd.parseAsync(["node", "test"]);
-    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+    // With useProjectConfig: true and no project config, warns about team configuration
+    expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
   });
 
   it("shows error when team not found", async () => {
@@ -157,7 +163,7 @@ describe("status command", () => {
   it("displays task counts when tasks exist", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    mockTaskStoreInstance.list.mockReturnValue([
+    mockTaskStoreInstance.listByTeam.mockReturnValue([
       { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
       {
         id: "t2",
@@ -177,7 +183,7 @@ describe("status command", () => {
   it("shows no tasks message when none exist", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
-    mockTaskStoreInstance.list.mockReturnValue([]);
+    mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
     const cmd = createStatusCommand();
     await cmd.parseAsync(["node", "test"]);
@@ -209,10 +215,85 @@ describe("status command", () => {
     mockTaskStoreInstance.list.mockImplementation(() => {
       throw new Error("disk error");
     });
+    mockTaskStoreInstance.listByTeam.mockImplementation(() => {
+      throw new Error("disk error");
+    });
 
     const cmd = createStatusCommand();
     await cmd.parseAsync(["node", "test"]);
 
     expect(captured.error.some((e) => e.includes("disk error"))).toBe(true);
+  });
+
+  it("filters tasks by team using listByTeam", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    const teamTasks = [
+      { id: "t1", title: "Team task", status: "pending", teamId: "team-1", priority: "high" },
+    ];
+    mockTaskStoreInstance.listByTeam.mockReturnValue(teamTasks);
+    mockTaskStoreInstance.list.mockReturnValue([
+      ...teamTasks,
+      { id: "t99", title: "Other team task", status: "pending", teamId: "team-other" },
+    ]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(mockTaskStoreInstance.listByTeam).toHaveBeenCalledWith("team-1");
+  });
+
+  it("does not show tasks from other teams", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.listByTeam.mockReturnValue([
+      { id: "t1", title: "My task", status: "completed", priority: "high" },
+    ]);
+    mockTaskStoreInstance.list.mockReturnValue([
+      { id: "t1", title: "My task", status: "completed", teamId: "team-1", priority: "high" },
+      {
+        id: "t99",
+        title: "Foreign task",
+        status: "in_progress",
+        teamId: "other-team",
+        priority: "low",
+      },
+    ]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    // Should show 1 task (team-scoped), not 2 (global)
+    expect(captured.info.some((i) => i.includes("Total: 1"))).toBe(true);
+  });
+
+  it("accepts --team flag to override active team", () => {
+    const cmd = createStatusCommand();
+    const teamOpt = cmd.options.find((o) => o.long === "--team");
+    expect(teamOpt).toBeDefined();
+    expect(teamOpt!.short).toBe("-t");
+  });
+
+  it("uses --team flag to select a different team", async () => {
+    const otherTeam = {
+      ...sampleTeam,
+      id: "team-2",
+      name: "beta",
+    };
+    mockTeams["beta"] = otherTeam;
+    mockTaskStoreInstance.listByTeam.mockReturnValue([]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test", "--team", "beta"]);
+
+    expect(captured.header.some((h) => h.includes("beta"))).toBe(true);
+    expect(mockTaskStoreInstance.listByTeam).toHaveBeenCalledWith("team-2");
+  });
+
+  it("shows error when --team specifies unknown team", async () => {
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test", "--team", "nonexistent"]);
+
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
   });
 });
