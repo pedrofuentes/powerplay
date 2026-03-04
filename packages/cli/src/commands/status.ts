@@ -12,7 +12,14 @@ import {
   progressBar,
 } from "../utils/output.js";
 import chalk from "chalk";
-import { TaskStore, Orchestrator, type Task, type TeamConfig } from "@powerplay/core";
+import {
+  TaskStore,
+  Orchestrator,
+  resolveModelPricing,
+  calculateCost,
+  type Task,
+  type TeamConfig,
+} from "@powerplay/core";
 
 // ── Status command ──────────────────────────────────────────────────────────
 
@@ -139,18 +146,37 @@ async function runDashboard(
     // Tasks section
     displayDashboardTasks(tasks);
 
-    // Budget section (if project budget configured)
+    // Usage section
     const projectConfig = loadProjectConfig();
-    if (projectConfig?.tokenBudget) {
-      const usage = projectConfig.tokenUsage ?? 0;
-      const remaining = Math.max(0, projectConfig.tokenBudget - usage);
-      const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
+    const usage = projectConfig?.tokenUsage ?? 0;
+    if (usage > 0 || projectConfig?.tokenBudget) {
+      const config = loadConfig();
+      const modelId = config.defaultModel ?? projectConfig?.defaultModel;
+      const userPricing = parseModelPricingConfig(config.modelPricing);
+      const pricing = modelId ? resolveModelPricing(modelId, userPricing) : null;
+      let costStr = "";
+      if (pricing && usage > 0) {
+        const estimate = calculateCost(Math.round(usage * 0.6), Math.round(usage * 0.4), pricing);
+        costStr = ` ~$${estimate.totalCost.toFixed(2)}`;
+      }
+
       console.log();
-      console.log(
-        chalk.dim("  Budget: ") +
-          chalk.white(`${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens (${pct}%)`) +
-          chalk.dim(` — ${remaining.toLocaleString()} remaining`),
-      );
+      if (projectConfig?.tokenBudget) {
+        const remaining = Math.max(0, projectConfig.tokenBudget - usage);
+        const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
+        console.log(
+          chalk.dim("  Budget: ") +
+            chalk.white(`${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens (${pct}%)`) +
+            chalk.dim(` — ${remaining.toLocaleString()} remaining`) +
+            (costStr ? chalk.dim(costStr) : ""),
+        );
+      } else {
+        console.log(
+          chalk.dim("  Usage: ") +
+            chalk.white(`${usage.toLocaleString()} tokens`) +
+            (costStr ? chalk.dim(costStr) : ""),
+        );
+      }
     }
 
     // Footer
@@ -335,17 +361,57 @@ function displayTaskStatus(): void {
   table(taskHeaders, taskRows);
   console.log();
 
-  // Show project budget if configured
+  // Show usage & budget
   const projectConfig = loadProjectConfig();
-  if (projectConfig?.tokenBudget) {
-    const usage = projectConfig.tokenUsage ?? 0;
-    const remaining = Math.max(0, projectConfig.tokenBudget - usage);
-    const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
-    header("Budget");
-    info(
-      `Project: ${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens used (${pct}%)`,
-    );
-    dim(`Remaining: ${remaining.toLocaleString()} tokens`);
+  const config = loadConfig();
+  const usage = projectConfig?.tokenUsage ?? 0;
+
+  if (usage > 0 || projectConfig?.tokenBudget) {
+    header("Usage");
+
+    // Estimated cost
+    const modelId = config.defaultModel ?? projectConfig?.defaultModel;
+    const userPricing = parseModelPricingConfig(config.modelPricing);
+    const pricing = modelId ? resolveModelPricing(modelId, userPricing) : null;
+    let costStr = "";
+    if (pricing && usage > 0) {
+      // Rough split: assume 60% input / 40% output (typical for agent workloads)
+      const estimate = calculateCost(Math.round(usage * 0.6), Math.round(usage * 0.4), pricing);
+      costStr = ` (~$${estimate.totalCost.toFixed(2)})`;
+    }
+
+    if (projectConfig?.tokenBudget) {
+      const remaining = Math.max(0, projectConfig.tokenBudget - usage);
+      const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
+      info(
+        `Project: ${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens used (${pct}%)${costStr}`,
+      );
+      dim(`Remaining: ${remaining.toLocaleString()} tokens`);
+    } else {
+      info(`Total tokens used: ${usage.toLocaleString()}${costStr}`);
+    }
+    if (costStr) {
+      dim("Dollar estimate is approximate — verify on your provider's billing dashboard.");
+    }
     console.log();
   }
+}
+
+/** Parse config modelPricing strings into ModelPricing objects for resolveModelPricing. */
+function parseModelPricingConfig(
+  raw?: Record<string, string>,
+): Record<string, { inputPer1M: number; outputPer1M: number }> | undefined {
+  if (!raw) return undefined;
+  const result: Record<string, { inputPer1M: number; outputPer1M: number }> = {};
+  for (const [model, value] of Object.entries(raw)) {
+    const parts = value.split("/");
+    if (parts.length === 2) {
+      const inputPer1M = parseFloat(parts[0]);
+      const outputPer1M = parseFloat(parts[1]);
+      if (!isNaN(inputPer1M) && !isNaN(outputPer1M)) {
+        result[model] = { inputPer1M, outputPer1M };
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
 }
