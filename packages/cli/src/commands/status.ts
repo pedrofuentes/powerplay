@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig } from "../utils/config.js";
+import { loadConfig, loadProjectConfig } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import {
   header,
@@ -138,6 +138,20 @@ async function runDashboard(
 
     // Tasks section
     displayDashboardTasks(tasks);
+
+    // Budget section (if project budget configured)
+    const projectConfig = loadProjectConfig();
+    if (projectConfig?.tokenBudget) {
+      const usage = projectConfig.tokenUsage ?? 0;
+      const remaining = Math.max(0, projectConfig.tokenBudget - usage);
+      const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
+      console.log();
+      console.log(
+        chalk.dim("  Budget: ") +
+          chalk.white(`${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens (${pct}%)`) +
+          chalk.dim(` — ${remaining.toLocaleString()} remaining`),
+      );
+    }
 
     // Footer
     console.log();
@@ -320,4 +334,18 @@ function displayTaskStatus(): void {
 
   table(taskHeaders, taskRows);
   console.log();
+
+  // Show project budget if configured
+  const projectConfig = loadProjectConfig();
+  if (projectConfig?.tokenBudget) {
+    const usage = projectConfig.tokenUsage ?? 0;
+    const remaining = Math.max(0, projectConfig.tokenBudget - usage);
+    const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
+    header("Budget");
+    info(
+      `Project: ${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens used (${pct}%)`,
+    );
+    dim(`Remaining: ${remaining.toLocaleString()} tokens`);
+    console.log();
+  }
 }
