@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 2174+ tests)
+pnpm test             # Run all tests (must pass — 2216+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -189,6 +189,7 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 
 - **Task dependencies:** The manager can set inter-task dependencies via the `set_dependency` tool during planning. The orchestrator respects these when scheduling execution.
 - **Agent-to-agent communication:** Agents can exchange messages directly via the `check_messages` tool, not just through the manager.
+- **Agent-to-human clarification:** All agents have an `ask_user` tool to ask the VP/Director clarification questions. In foreground mode, the CLI prompts immediately. In background mode, questions are queued for `powerplay answer`. Configurable rate limit and timeout.
 - **Parallel conversations:** Agents can start multi-turn conversations via `start_conversation` that run in parallel with isolated sessions. Multiple agent pairs (A↔B, C↔D) can converse simultaneously, bounded by `maxConcurrentTasks`. Help requests use ephemeral sessions to prevent corruption.
 - **Cost estimation:** Each task execution reports a per-task token breakdown (input/output tokens and estimated cost) in the execution summary.
 - **Hard budget stop:** A `BudgetExceededError` is thrown before any API call that would exceed the configured budget, preventing cost overruns. Budget is re-checked after every API call in all loops.
@@ -197,7 +198,7 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 - **Session resume:** Agents remember prior context across CLI invocations, enabling continuity between `powerplay run` calls.
 - **Output artifacts:** Files created/deleted and command outputs are tracked as structured artifacts on each task result.
 - **Project boundary detection:** The orchestrator auto-detects the project root (via `package.json`, `.git`, etc.) for security trust and file scoping.
-- **Cost safeguards:** All manager loops are bounded (`maxManagerIterations`), task creation is capped (`maxTasksPerPlan`), per-task tokens are limited (`maxTokensPerTask`), parallel execution is throttled (`maxConcurrentTasks`), agent messages are rate-limited (`maxMessagesPerAgentPerTask`), and disk usage is budgeted (`maxDiskUsageMB`). All limits support `0` = unlimited with a startup warning.
+- **Cost safeguards:** All manager loops are bounded (`maxManagerIterations`), task creation is capped (`maxTasksPerPlan`), per-task tokens are limited (`maxTokensPerTask`), parallel execution is throttled (`maxConcurrentTasks`), agent messages are rate-limited (`maxMessagesPerAgentPerTask`), agent questions are rate-limited (`maxQuestionsPerAgentPerTask`), and disk usage is budgeted (`maxDiskUsageMB`). All limits support `0` = unlimited with a startup warning.
 - **Background-first execution:** `powerplay run` delegates to a background worker by default. Use `--foreground` for live output. Workers survive terminal close.
 - **Graceful shutdown:** Foreground runs (`--foreground`) reset in-progress tasks to approved on Ctrl+C. Auto-recovery detects orphaned tasks on startup.
 - **Concurrency safety:** Duplicate worker prevention (same team), concurrent plan warnings, atomic config writes, cross-process task cache refresh before execution.

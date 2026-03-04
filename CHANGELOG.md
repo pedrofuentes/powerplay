@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Features
+
+- **Agent-to-human clarification (`ask_user` tool)** — agents can now ask the VP/Director clarification questions during task execution
+  - Foreground mode: CLI prompts the user immediately and returns their answer to the agent
+  - Background mode: questions queued in `QuestionStore`, answered via new `powerplay answer` command
+  - Configurable rate limit (`max-questions-per-task`, default: 3) and timeout (`question-timeout`, default: 300s)
+  - System prompt injection makes all agents aware of the capability
+  - New orchestrator events: `user_question`, `user_answer`, `question_timeout`
+  - Pending questions shown in `powerplay status`
+  - `QuestionStore` persistence with status transitions (pending → answered/timed_out/skipped)
+
 ### Security
 
 - Replace `execSync` with `spawnSync` for safer command execution in builtin tools

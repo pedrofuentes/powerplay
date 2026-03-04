@@ -41,6 +41,10 @@ export const CliConfigSchema = z
     sandboxPath: z.string().optional(),
     /** Maximum number of tasks/conversations to run in parallel (0 = unlimited) */
     maxConcurrentTasks: z.number().int().min(0).optional(),
+    /** Maximum questions an agent can ask the user per task (0 = unlimited) */
+    maxQuestionsPerAgentPerTask: z.number().int().min(0).optional(),
+    /** Timeout in seconds for user question responses (0 = no timeout). Default: 300 */
+    questionTimeout: z.number().int().min(0).optional(),
     /** Directories permanently trusted for agent file operations (legacy: string[]) */
     trustedDirectories: z.array(z.union([z.string(), TrustedDirectoryEntrySchema])).optional(),
     /** Files explicitly unprotected (override default protected patterns) */
@@ -73,6 +77,10 @@ export const ProjectConfigSchema = z
     tokenUsage: z.number().int().nonnegative().optional(),
     /** Maximum number of tasks/conversations to run in parallel (0 = unlimited) */
     maxConcurrentTasks: z.number().int().min(0).optional(),
+    /** Maximum questions an agent can ask the user per task (0 = unlimited) */
+    maxQuestionsPerAgentPerTask: z.number().int().min(0).optional(),
+    /** Timeout in seconds for user question responses (0 = no timeout). Default: 300 */
+    questionTimeout: z.number().int().min(0).optional(),
   })
   .strict();
 

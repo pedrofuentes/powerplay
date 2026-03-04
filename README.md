@@ -239,6 +239,8 @@ powerplay status                    # 5. Monitor progress
 | `powerplay directive add <text>`        | Add a persistent team directive                                         |
 | `powerplay directive list`              | List active team directives                                             |
 | `powerplay directive remove <id>`       | Remove a team directive                                                 |
+| `powerplay answer`                      | Answer pending questions from agents (interactive)                      |
+| `powerplay answer <id> "<response>"`   | Answer a specific agent question directly                               |
 | `powerplay jobs`                        | Manage background jobs                                                  |
 | `powerplay jobs watch <id>`             | Watch a job until it completes or fails                                 |
 | `powerplay security status`             | Show security configuration                                             |
@@ -630,7 +632,7 @@ powerplay run --foreground --cost-limit 5.00
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (2174 tests, fully offline)
+pnpm test              # Unit tests (2216 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -668,10 +670,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1320     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/core` | 1362     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
 | `@powerplay/cli`  | 765      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2174** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2216** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

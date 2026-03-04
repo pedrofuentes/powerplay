@@ -83,6 +83,8 @@ export type {
 } from "./persistence/knowledge.js";
 export { DirectiveStore } from "./persistence/directives.js";
 export type { Directive } from "./persistence/directives.js";
+export { QuestionStore, QuestionSchema, QuestionStatus } from "./persistence/questions.js";
+export type { Question } from "./persistence/questions.js";
 
 export * from "./engine/types.js";
 export { AgentExecutor, SUPPORTED_MODELS, type ModelInfo } from "./engine/executor.js";
@@ -91,6 +93,7 @@ export {
   Orchestrator,
   type OrchestratorEvent,
   type OrchestratorOptions,
+  type UserQuestion,
 } from "./engine/orchestrator.js";
 export { CircuitBreaker } from "./engine/circuit-breaker.js";
 export type { CircuitBreakerOptions } from "./engine/circuit-breaker.js";

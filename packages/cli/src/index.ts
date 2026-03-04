@@ -22,6 +22,7 @@ import { createDirectiveCommand } from "./commands/directive.js";
 import { createStopCommand } from "./commands/stop.js";
 import { createHistoryCommand } from "./commands/history.js";
 import { createAgentsCommand } from "./commands/agents.js";
+import { createAnswerCommand } from "./commands/answer.js";
 
 const program = new Command();
 
@@ -57,6 +58,7 @@ program.addCommand(createDirectiveCommand());
 program.addCommand(createStopCommand());
 program.addCommand(createHistoryCommand());
 program.addCommand(createAgentsCommand());
+program.addCommand(createAnswerCommand());
 
 // ── Graceful Shutdown ────────────────────────────────────────────────────────
 

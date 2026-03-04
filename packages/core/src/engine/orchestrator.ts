@@ -19,6 +19,8 @@ import type { TaskStore } from "../persistence/tasks.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { KnowledgeStore, KnowledgeEntry } from "../persistence/knowledge.js";
 import type { DirectiveStore } from "../persistence/directives.js";
+import type { QuestionStore } from "../persistence/questions.js";
+import type { Question } from "../persistence/questions.js";
 import {
   TaskNotFoundError,
   AgentNotFoundError,
@@ -59,7 +61,16 @@ export type OrchestratorEvent =
     }
   | { type: "execution_complete"; summary: string }
   | { type: "message"; from: string; to: string; content: string }
-  | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string };
+  | { type: "agent_status_changed"; agentId: string; status: string; waitingOn?: string }
+  | {
+      type: "user_question";
+      agentId: string;
+      taskId: string;
+      question: string;
+      questionId: string;
+    }
+  | { type: "user_answer"; questionId: string; answer: string }
+  | { type: "question_timeout"; questionId: string; agentId: string };
 
 // ── Orchestrator Options ────────────────────────────────────────────────────
 
@@ -102,6 +113,29 @@ export interface OrchestratorOptions {
   maxDiskUsageMB?: number;
   /** User-configured model pricing overrides (model ID → pricing). */
   modelPricing?: Record<string, ModelPricing>;
+
+  // ── User Interaction ──────────────────────────────────────────────────
+  /** Callback for handling agent questions to the user (foreground mode). Return null to skip. */
+  userInputCallback?: (question: UserQuestion) => Promise<string | null>;
+  /** Question store for persisting agent questions (enables background mode). */
+  questionStore?: QuestionStore;
+  /** Max questions an agent can ask per task. 0 = unlimited. Default: 3 */
+  maxQuestionsPerAgentPerTask?: number;
+  /** Timeout in ms for waiting on user answers in foreground mode. 0 = no timeout. Default: 300000 (5 min) */
+  userQuestionTimeoutMs?: number;
+}
+
+/** Data passed to the user input callback when an agent asks a question. */
+export interface UserQuestion {
+  id: string;
+  teamId: string;
+  taskId: string;
+  agentId: string;
+  agentName: string;
+  agentRole: string;
+  question: string;
+  context?: string;
+  options?: string[];
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -134,6 +168,8 @@ export class Orchestrator {
   private taskCosts: Map<string, TokenCount> = new Map();
   private executingTasks: Set<string> = new Set();
   private executingAgents: Set<string> = new Set();
+  /** Maps agent ID → current task ID during execution (for tool handlers). */
+  private currentAgentTask: Map<string, string> = new Map();
   private pendingConversations: Array<{
     conversationId: string;
     initiator: AgentDefinition;
@@ -143,6 +179,10 @@ export class Orchestrator {
   private defaultModel?: string;
   private modelPricing?: Record<string, ModelPricing>;
   private correlationId: string = nanoid();
+  private userInputCallback?: (question: UserQuestion) => Promise<string | null>;
+  private questionStore?: QuestionStore;
+  private maxQuestionsPerAgentPerTask: number;
+  private userQuestionTimeoutMs: number;
 
   // Cost safeguard limits (0 = unlimited)
   private maxManagerIterations: number;
@@ -178,6 +218,8 @@ export class Orchestrator {
       this.maxSessionResumeTokens = 50_000;
       this.circuitBreakerThreshold = 5;
       this.maxDiskUsageMB = 500;
+      this.maxQuestionsPerAgentPerTask = 3;
+      this.userQuestionTimeoutMs = 300_000;
       this.circuitBreaker = new CircuitBreaker({ threshold: this.circuitBreakerThreshold });
     } else {
       // New signature: constructor(options)
@@ -206,6 +248,12 @@ export class Orchestrator {
       this.circuitBreakerThreshold = options.circuitBreakerThreshold ?? 5;
       this.maxDiskUsageMB = options.maxDiskUsageMB ?? 500;
       this.circuitBreaker = new CircuitBreaker({ threshold: this.circuitBreakerThreshold });
+
+      // User interaction options
+      this.userInputCallback = options.userInputCallback;
+      this.questionStore = options.questionStore;
+      this.maxQuestionsPerAgentPerTask = options.maxQuestionsPerAgentPerTask ?? 3;
+      this.userQuestionTimeoutMs = options.userQuestionTimeoutMs ?? 300_000;
 
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
@@ -313,6 +361,11 @@ export class Orchestrator {
         description: "retries to degraded providers",
       },
       { key: "maxDiskUsageMB", value: this.maxDiskUsageMB, description: "unbounded disk usage" },
+      {
+        key: "maxQuestionsPerAgentPerTask",
+        value: this.maxQuestionsPerAgentPerTask,
+        description: "unbounded user questions",
+      },
     ];
 
     for (const cap of caps) {
@@ -783,6 +836,22 @@ You can collaborate using these tools:
 `;
   }
 
+  /**
+   * Build user interaction context that tells the agent about the ask_user tool.
+   * Injected for ALL agents, even in single-agent teams.
+   */
+  private buildUserInteractionContext(): string {
+    return `
+🧑 You can ask the VP/Director (human) for clarification:
+- ask_user: Ask the human a question and wait for their response. Use this when:
+  • Requirements are ambiguous and guessing could waste effort
+  • You need a decision that affects the project direction
+  • You're choosing between multiple valid approaches and want guidance
+  • You hit a blocker that only the human can resolve
+Do NOT ask for clarification on things you can reasonably decide yourself. The human trusts you to make good decisions — only escalate when it truly matters.
+`;
+  }
+
   // ── Agent Communication Tools ─────────────────────────────────────────
 
   /** Tool definitions available to worker agents for inter-agent communication. */
@@ -914,11 +983,39 @@ You can collaborate using these tools:
           required: ["conversationId"],
         },
       },
+      {
+        name: "ask_user",
+        description:
+          "Ask the VP/Director (human) a clarification question and wait for their response. Use when requirements are ambiguous, you need a decision on direction, or you hit a blocker only the human can resolve. Do NOT ask for things you can reasonably decide yourself.",
+        input_schema: {
+          type: "object",
+          properties: {
+            question: {
+              type: "string",
+              description: "The question to ask the human",
+            },
+            context: {
+              type: "string",
+              description:
+                "Why you need this clarification — what you're working on and why you can't decide alone",
+            },
+            options: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "Optional suggested answers for the human to choose from (they can also give a custom answer)",
+            },
+          },
+          required: ["question"],
+        },
+      },
     ];
   }
 
   /** Per-agent message counters for rate limiting within a task execution. */
   private agentMessageCounts: Map<string, number> = new Map();
+  /** Per-agent question counters for rate limiting within a task execution. */
+  private agentQuestionCounts: Map<string, number> = new Map();
 
   /**
    * Handle a communication tool call from a worker agent.
@@ -1160,6 +1257,10 @@ You can collaborate using these tools:
         }
       }
 
+      case "ask_user": {
+        return this.handleAskUser(agentId, input);
+      }
+
       default:
         return null;
     }
@@ -1177,6 +1278,7 @@ You can collaborate using these tools:
     "check_conversations",
     "get_conversation",
     "end_conversation",
+    "ask_user",
   ]);
 
   /**
@@ -1362,9 +1464,205 @@ Please provide a concise, helpful answer.`;
     });
   }
 
-  // ── Plan ──────────────────────────────────────────────────────────────
+  // ── Ask User Handler ─────────────────────────────────────────────────
 
-  /** Prepends team directives to the objective when any exist. */
+  /**
+   * Handle an ask_user tool call from an agent.
+   * In foreground mode: invokes the user input callback and waits.
+   * In background mode: saves to QuestionStore and polls for answer.
+   */
+  private async handleAskUser(agentId: string, input: Record<string, unknown>): Promise<string> {
+    // Rate limit check
+    const maxQuestions = this.maxQuestionsPerAgentPerTask;
+    const currentCount = this.agentQuestionCounts.get(agentId) ?? 0;
+    if (maxQuestions > 0 && currentCount >= maxQuestions) {
+      return JSON.stringify({
+        success: false,
+        error: `Question limit (${maxQuestions}) reached for this task. Proceed with your best judgment.`,
+      });
+    }
+
+    const questionText = input.question as string;
+    const context = input.context as string | undefined;
+    const options = input.options as string[] | undefined;
+
+    // Find agent info
+    const member = this.team.members.find((m) => m.agent.id === agentId);
+    const agentName = member?.agent.name ?? agentId;
+    const agentRole = member?.agent.role.title ?? "team member";
+
+    // Find the current task for this agent
+    const taskId = this.currentAgentTask.get(agentId) ?? "unknown";
+
+    const questionId = nanoid();
+    this.agentQuestionCounts.set(agentId, currentCount + 1);
+
+    // Emit the event
+    this.emit({
+      type: "user_question",
+      agentId,
+      taskId,
+      question: questionText,
+      questionId,
+    });
+
+    // Build the UserQuestion object
+    const userQuestion: UserQuestion = {
+      id: questionId,
+      teamId: this.team.id,
+      taskId,
+      agentId,
+      agentName,
+      agentRole,
+      question: questionText,
+      context,
+      options,
+    };
+
+    // Persist to QuestionStore if available
+    if (this.questionStore) {
+      const questionRecord: Question = {
+        id: questionId,
+        teamId: this.team.id,
+        taskId,
+        agentId,
+        agentName,
+        question: questionText,
+        context,
+        options,
+        status: "pending",
+        askedAt: new Date(),
+        timeoutMs: this.userQuestionTimeoutMs > 0 ? this.userQuestionTimeoutMs : undefined,
+      };
+      this.questionStore.save(questionRecord);
+    }
+
+    // Foreground mode: invoke callback
+    if (this.userInputCallback) {
+      try {
+        const answer = await this.withQuestionTimeout(
+          this.userInputCallback(userQuestion),
+          questionId,
+          agentId,
+        );
+
+        if (answer !== null) {
+          // Mark as answered in store
+          if (this.questionStore) {
+            this.questionStore.answer(questionId, answer);
+          }
+          this.emit({ type: "user_answer", questionId, answer });
+          return JSON.stringify({
+            success: true,
+            answer,
+            answeredBy: "user",
+          });
+        }
+      } catch {
+        // Timeout or callback error — fall through to timeout handling
+      }
+
+      // Timeout or null response
+      if (this.questionStore) {
+        this.questionStore.timeout(questionId);
+      }
+      this.emit({ type: "question_timeout", questionId, agentId });
+      return JSON.stringify({
+        success: true,
+        answer:
+          "No response from the user — proceed with your best judgment and note any assumptions you made.",
+        answeredBy: "timeout",
+      });
+    }
+
+    // Background mode: poll QuestionStore for answer
+    if (this.questionStore) {
+      const answer = await this.pollForAnswer(questionId, agentId);
+      if (answer !== null) {
+        this.emit({ type: "user_answer", questionId, answer });
+        return JSON.stringify({
+          success: true,
+          answer,
+          answeredBy: "user",
+        });
+      }
+
+      // Poll timed out
+      this.questionStore.timeout(questionId);
+      this.emit({ type: "question_timeout", questionId, agentId });
+      return JSON.stringify({
+        success: true,
+        answer:
+          "No response from the user — proceed with your best judgment and note any assumptions you made.",
+        answeredBy: "timeout",
+      });
+    }
+
+    // No callback and no question store — agent must proceed on their own
+    return JSON.stringify({
+      success: true,
+      answer:
+        "User interaction is not available in this mode. Proceed with your best judgment and note any assumptions.",
+      answeredBy: "unavailable",
+    });
+  }
+
+  /**
+   * Wrap a promise with optional timeout based on userQuestionTimeoutMs.
+   */
+  private async withQuestionTimeout(
+    promise: Promise<string | null>,
+    questionId: string,
+    _agentId: string,
+  ): Promise<string | null> {
+    if (this.userQuestionTimeoutMs <= 0) {
+      return promise;
+    }
+
+    return Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        setTimeout(
+          () => reject(new Error(`Question ${questionId} timed out`)),
+          this.userQuestionTimeoutMs,
+        );
+      }),
+    ]);
+  }
+
+  private static readonly QUESTION_POLL_INTERVAL_MS = 2000;
+  private static readonly QUESTION_MAX_POLL_INTERVAL_MS = 30000;
+
+  /**
+   * Poll the QuestionStore for an answer to a question.
+   * Uses exponential backoff up to a max interval.
+   */
+  private async pollForAnswer(questionId: string, _agentId: string): Promise<string | null> {
+    const startTime = Date.now();
+    const timeoutMs = this.userQuestionTimeoutMs;
+    let interval = Orchestrator.QUESTION_POLL_INTERVAL_MS;
+
+    while (timeoutMs <= 0 || Date.now() - startTime < timeoutMs) {
+      await new Promise((r) => setTimeout(r, interval));
+
+      const question = this.questionStore?.get(questionId, { forceRefresh: true });
+      if (!question) return null;
+
+      if (question.status === "answered" && question.answer !== undefined) {
+        return question.answer;
+      }
+      if (question.status === "skipped" || question.status === "timed_out") {
+        return null;
+      }
+
+      // Exponential backoff
+      interval = Math.min(interval * 1.5, Orchestrator.QUESTION_MAX_POLL_INTERVAL_MS);
+    }
+
+    return null;
+  }
+
+  // ── Plan ──────────────────────────────────────────────────────────────
   private prependDirectives(objective: string): string {
     const directives = this.directiveStore?.listByTeam(this.team.id) ?? [];
     if (directives.length > 0) {
@@ -1893,12 +2191,15 @@ Please provide a concise, helpful answer.`;
     // Inject collaboration context (teammate info + tool guidance)
     const collaborationContext = this.buildCollaborationContext(agentDef.id);
 
+    // Inject user interaction context (ask_user tool guidance)
+    const userInteractionContext = this.buildUserInteractionContext();
+
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}
+${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
 Provide a detailed result of your work.`;
 
     // Audit the agent interaction
@@ -1914,6 +2215,10 @@ Provide a detailed result of your work.`;
 
     // Reset per-agent message counter for this task execution
     this.agentMessageCounts.set(agentDef.id, 0);
+    // Reset per-agent question counter for this task execution
+    this.agentQuestionCounts.set(agentDef.id, 0);
+    // Track current task for this agent (used by ask_user handler)
+    this.currentAgentTask.set(agentDef.id, taskId);
 
     // Track per-task token usage for cap enforcement
     const taskTokensBefore = this.tokenTracker?.totalTokens ?? 0;
@@ -1971,6 +2276,9 @@ Provide a detailed result of your work.`;
     if (this.toolExecutor) {
       result.artifacts = this.toolExecutor.getAndClearArtifacts();
     }
+
+    // Clean up current task tracking
+    this.currentAgentTask.delete(agentDef.id);
 
     return result;
   }

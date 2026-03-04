@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Command } from "commander";
+import chalk from "chalk";
 import {
   loadEffectiveConfig,
   isDirectoryTrusted,
@@ -21,9 +22,11 @@ import {
   TaskStore,
   SessionStore,
   KnowledgeStore,
+  QuestionStore,
   createProvider,
   TokenTracker,
   type OrchestratorEvent,
+  type UserQuestion,
   type ModelPricing,
   type TaskStatus,
   type Task,
@@ -37,6 +40,55 @@ import {
 
 // Session-level trust (cleared when CLI exits)
 const sessionTrustedDirs = new Set<string>();
+
+// ── Foreground User Input Callback ──────────────────────────────────────────
+
+/**
+ * Prompt the user in the terminal when an agent asks a clarification question.
+ * Returns the user's answer, or null if they skip.
+ */
+async function promptUserForAnswer(question: UserQuestion): Promise<string | null> {
+  console.log();
+  console.log(chalk.magenta(`🤔 ${chalk.bold(question.agentName)} (${question.agentRole}) asks:`));
+  console.log(chalk.white(`   ${question.question}`));
+  if (question.context) {
+    console.log(chalk.dim(`   Context: ${question.context}`));
+  }
+
+  if (question.options && question.options.length > 0) {
+    console.log(chalk.dim("   Options:"));
+    for (let i = 0; i < question.options.length; i++) {
+      console.log(chalk.dim(`     [${i + 1}] ${question.options[i]}`));
+    }
+    console.log(chalk.dim(`     [${question.options.length + 1}] Custom answer`));
+    console.log(chalk.dim("     [s] Skip (agent proceeds with best judgment)"));
+  }
+
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const raw = await rl.question(chalk.cyan("   > Your answer: "));
+    const trimmed = raw.trim();
+
+    if (!trimmed || trimmed.toLowerCase() === "s") {
+      console.log(chalk.dim("   Skipped — agent will proceed with best judgment."));
+      return null;
+    }
+
+    // If options were provided and user entered a number, resolve it
+    if (question.options && question.options.length > 0) {
+      const num = parseInt(trimmed, 10);
+      if (!isNaN(num) && num >= 1 && num <= question.options.length) {
+        const selected = question.options[num - 1];
+        console.log(chalk.dim(`   → Selected: ${selected}`));
+        return selected;
+      }
+    }
+
+    return trimmed;
+  } finally {
+    rl.close();
+  }
+}
 
 /**
  * Check directory trust and prompt user if needed.
@@ -373,6 +425,9 @@ export function createRunCommand(): Command {
           };
           const securityManager = new SecurityManager({ policy: policyWithCwd });
 
+          const questionStore = new QuestionStore();
+          const questionTimeoutSec = config.questionTimeout ?? 300;
+
           const orchestrator = new Orchestrator({
             team,
             provider,
@@ -385,6 +440,10 @@ export function createRunCommand(): Command {
             tokenTracker,
             modelPricing: parseModelPricing(config.modelPricing),
             maxConcurrentTasks: opts.concurrent ?? config.maxConcurrentTasks,
+            userInputCallback: promptUserForAnswer,
+            questionStore,
+            maxQuestionsPerAgentPerTask: config.maxQuestionsPerAgentPerTask ?? 3,
+            userQuestionTimeoutMs: questionTimeoutSec > 0 ? questionTimeoutSec * 1000 : 0,
           });
 
           // Graceful shutdown: reset in-progress tasks on interrupt
@@ -463,6 +522,14 @@ export function createRunCommand(): Command {
                   console.log();
                   dim("Summary:");
                   dim(event.summary);
+                  break;
+                case "user_answer":
+                  dim(`Answer received for question ${event.questionId.slice(0, 8)}`);
+                  break;
+                case "question_timeout":
+                  warn(
+                    `Question ${event.questionId.slice(0, 8)} timed out — agent proceeding with best judgment`,
+                  );
                   break;
               }
             });

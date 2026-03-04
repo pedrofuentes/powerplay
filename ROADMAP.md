@@ -306,6 +306,7 @@ _Goal: The human has real leadership power, and output quality is enforced._
 - [ ] Partial approval — approve some planned tasks, send others back for replanning
 - [ ] Delegation — "Let the architect decide on this one" (route approval to another agent)
 - [ ] **VP as unblock authority** — when agents are stuck waiting on each other, VP can intervene and provide direction
+- [x] **Agent-to-human clarification** — agents can ask the VP/Director clarification questions mid-task via `ask_user` tool. Foreground mode: CLI prompts user immediately. Background mode: questions queued and answered via `powerplay answer`. Configurable rate limit (`max-questions-per-task`) and timeout (`question-timeout`).
 
 ### Phase 15: Agent Specialization & Growth
 
