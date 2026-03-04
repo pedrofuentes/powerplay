@@ -62,6 +62,11 @@ vi.mock("../../src/utils/stream-renderer.js", () => ({
 
 vi.mock("../../src/utils/jobs.js", () => ({
   delegateToWorker: vi.fn(),
+  JobStore: vi.fn(() => ({
+    list: vi.fn(() => []),
+    detectStaleJobs: vi.fn(() => 0),
+  })),
+  isProcessAlive: vi.fn(() => false),
 }));
 
 vi.mock("../../src/utils/output.js", () => ({

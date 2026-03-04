@@ -15,6 +15,7 @@ import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import { delegateToWorker } from "../utils/jobs.js";
+import { JobStore, isProcessAlive } from "../utils/jobs.js";
 import {
   Orchestrator,
   TaskStore,
@@ -210,20 +211,37 @@ export function createRunCommand(): Command {
           info(`Team: ${team.name}`);
 
           // Auto-recover orphaned in_progress tasks from previous interrupted runs
+          // Skip if another worker is actively running tasks for this team
           const recoveryStore = new TaskStore();
           const orphaned = recoveryStore
             .listByTeam(team.id)
             .filter((t) => t.status === "in_progress");
           if (orphaned.length > 0) {
-            warn(
-              `Found ${orphaned.length} task(s) from a previous interrupted run — resetting to approved.`,
+            const jobStore = new JobStore();
+            const hasLiveWorker = jobStore.list().some(
+              (j) =>
+                j.status === "running" &&
+                j.command === "run" &&
+                (j.args as Record<string, unknown>).teamName === team.name &&
+                j.pid != null &&
+                isProcessAlive(j.pid),
             );
-            for (const task of orphaned) {
-              task.status = "approved" as TaskStatus;
-              task.executionId = undefined;
-              task.updatedAt = new Date();
-              recoveryStore.save(task);
-              dim(`  Reset: ${task.title} (${task.id.slice(0, 8)})`);
+
+            if (hasLiveWorker) {
+              warn(
+                `Found ${orphaned.length} in-progress task(s) but another worker is running for this team — skipping recovery.`,
+              );
+            } else {
+              warn(
+                `Found ${orphaned.length} task(s) from a previous interrupted run — resetting to approved.`,
+              );
+              for (const task of orphaned) {
+                task.status = "approved" as TaskStatus;
+                task.executionId = undefined;
+                task.updatedAt = new Date();
+                recoveryStore.save(task);
+                dim(`  Reset: ${task.title} (${task.id.slice(0, 8)})`);
+              }
             }
             console.log();
           }
