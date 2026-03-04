@@ -142,7 +142,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["1", "", "alpha"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("alpha");
+    expect(result).toEqual({ teamName: "alpha", category: "engineering" });
     expect(captured.success.some((s) => s.includes("alpha"))).toBe(true);
     expect(mockTeamStore.save).toHaveBeenCalled();
   });
@@ -155,7 +155,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["2", "3", "research-team", "1,2"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("research-team");
+    expect(result).toEqual({ teamName: "research-team", category: "research" });
     expect(mockTeamStore.save).toHaveBeenCalled();
   });
 
@@ -166,7 +166,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["6", "custom-team", "1,2"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("custom-team");
+    expect(result).toEqual({ teamName: "custom-team", category: "custom" });
     expect(captured.info.some((s) => s.includes("grouped by category"))).toBe(true);
     expect(mockTeamStore.save).toHaveBeenCalled();
   });
@@ -183,7 +183,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["1", "", "solo-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("solo-team");
+    expect(result).toEqual({ teamName: "solo-team", category: "engineering" });
     // First preset should be marked as recommended
     expect(captured.dim.some((s) => s.includes("recommended"))).toBe(true);
   });
@@ -195,7 +195,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["1", "2", "big-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("big-team");
+    expect(result).toEqual({ teamName: "big-team", category: "engineering" });
     expect(mockTeamStore.save).toHaveBeenCalled();
   });
 
@@ -210,7 +210,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["2", "3", "empty-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("empty-team");
+    expect(result).toEqual({ teamName: "empty-team", category: "research" });
     expect(captured.warn.some((w) => w.includes("No role templates"))).toBe(true);
   });
 
@@ -221,7 +221,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["2", "3", "bad-team", "99"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("bad-team");
+    expect(result).toEqual({ teamName: "bad-team", category: "research" });
     expect(captured.error.some((e) => e.includes("No valid roles"))).toBe(true);
   });
 
@@ -234,7 +234,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["6", "minimal-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("minimal-team");
+    expect(result).toEqual({ teamName: "minimal-team", category: "custom" });
     expect(
       captured.warn.some((w) => w.includes("No role templates") || w.includes("minimal team")),
     ).toBe(true);
@@ -247,7 +247,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["1", "", ""]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("my-team");
+    expect(result).toEqual({ teamName: "my-team", category: "engineering" });
   });
 
   // ── Error during setup → returns undefined ──────────────────────────────
@@ -274,7 +274,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["1", "fallback-team", "1,2"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("fallback-team");
+    expect(result).toEqual({ teamName: "fallback-team", category: "engineering" });
     // Should have gone to createCategoryTeam since no presets but category != "custom"
     expect(mockTeamStore.save).toHaveBeenCalled();
   });
@@ -286,7 +286,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["99", "", "default-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("default-team");
+    expect(result).toEqual({ teamName: "default-team", category: "engineering" });
     expect(captured.success.some((s) => s.includes("default-team"))).toBe(true);
   });
 
@@ -297,7 +297,7 @@ describe("setupTeam", () => {
     const rl = createMockRl(["1", "2", "ent-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("ent-team");
+    expect(result).toEqual({ teamName: "ent-team", category: "engineering" });
     expect(mockTeamStore.save).toHaveBeenCalled();
   });
 
@@ -308,6 +308,6 @@ describe("setupTeam", () => {
     const rl = createMockRl(["engineering", "", "label-team"]);
     const result = await setupTeam(rl as never);
 
-    expect(result).toBe("label-team");
+    expect(result).toEqual({ teamName: "label-team", category: "engineering" });
   });
 });
