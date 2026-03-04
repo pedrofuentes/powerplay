@@ -354,4 +354,71 @@ describe("TaskStore", () => {
     expect(loaded.plan).toBeUndefined();
     expect(loaded.result).toBeUndefined();
   });
+
+  // ── findByPrefix ────────────────────────────────────────────────────────
+
+  describe("findByPrefix", () => {
+    it("should return exact match when full ID is provided", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc12345xyz" }));
+
+      const result = store.findByPrefix("abc12345xyz");
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe("abc12345xyz");
+    });
+
+    it("should return task matching a unique prefix", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc12345xyz" }));
+      store.save(makeTask({ id: "def67890uvw" }));
+
+      const result = store.findByPrefix("abc1234");
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe("abc12345xyz");
+    });
+
+    it("should return null when no tasks match the prefix", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc12345xyz" }));
+
+      const result = store.findByPrefix("zzz");
+      expect(result).toBeNull();
+    });
+
+    it("should return null when prefix is empty", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc12345xyz" }));
+
+      const result = store.findByPrefix("");
+      expect(result).toBeNull();
+    });
+
+    it("should throw when multiple tasks match the prefix", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc12345xyz" }));
+      store.save(makeTask({ id: "abc12399uvw" }));
+
+      expect(() => store.findByPrefix("abc123")).toThrow(/ambiguous/i);
+    });
+
+    it("should return unique match even with similar IDs", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc12345xyz" }));
+      store.save(makeTask({ id: "abc99999uvw" }));
+
+      const result = store.findByPrefix("abc1234");
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe("abc12345xyz");
+    });
+
+    it("should prefer exact match over prefix match", () => {
+      const store = new TaskStore(tmpDir);
+      store.save(makeTask({ id: "abc" }));
+      store.save(makeTask({ id: "abcdef" }));
+
+      const result = store.findByPrefix("abc");
+      expect(result).not.toBeNull();
+      expect(result!.id).toBe("abc");
+    });
+  });
 });

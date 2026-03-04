@@ -16,6 +16,24 @@ export class TaskStore {
     return this.store.get(id);
   }
 
+  /**
+   * Find a task by ID prefix. Returns the task if exactly one matches.
+   * Returns null if no match. Throws if the prefix is ambiguous (multiple matches).
+   */
+  findByPrefix(prefix: string): Task | null {
+    if (!prefix) return null;
+    // Exact match first
+    const exact = this.store.get(prefix);
+    if (exact) return exact;
+    // Prefix search
+    const matches = this.store.list().filter((t) => t.id.startsWith(prefix));
+    if (matches.length === 0) return null;
+    if (matches.length === 1) return matches[0];
+    throw new Error(
+      `Ambiguous task ID prefix "${prefix}" matches ${matches.length} tasks: ${matches.map((t) => t.id).join(", ")}`,
+    );
+  }
+
   list(): Task[] {
     return this.store.list();
   }
