@@ -569,6 +569,30 @@ export class Orchestrator {
     }
   }
 
+  /**
+   * Reset all currently executing tasks back to approved status.
+   * Clears executionId so tasks can be re-executed.
+   * Used for graceful shutdown and crash recovery.
+   * Returns the IDs of reset tasks.
+   */
+  resetExecutingTasks(): string[] {
+    const resetIds: string[] = [];
+    for (const taskId of this.executingTasks) {
+      const task = this.taskBoard.getTask(taskId);
+      if (task && task.status === "in_progress") {
+        this.taskBoard.updateTask(taskId, {
+          status: "approved",
+          executionId: undefined,
+          updatedAt: new Date(),
+        });
+        this.persistTask(taskId);
+        resetIds.push(taskId);
+      }
+    }
+    this.executingTasks.clear();
+    return resetIds;
+  }
+
   private persistAllPlannedTasks(): void {
     if (!this.taskStore) return;
     for (const task of this.plannedTasks) {

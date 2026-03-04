@@ -47,9 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Testing
 
 - Web package: 18 → 89 tests (component tests, auth tests, integration tests)
-- Core package: 1010 → 1149 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing)
-- CLI package: 621 → 740 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped commands)
-- Total: 1649 → 1978 tests
+- Core package: 1010 → 1149 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing, recovery transitions)
+- CLI package: 621 → 742 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped commands, background-first run)
+- Total: 1649 → 1980 tests
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 
@@ -65,7 +65,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Simplify `powerplay init` team creation flow — removed duplicate "project type" and "tools" questions that were asked both during team setup and project directives
+- **`powerplay run` now delegates to background worker by default** — terminal is freed immediately; use `powerplay status --watch` to monitor progress
+- Add `--foreground` flag to `powerplay run` for live output mode (previous default behavior)
+- Remove `--delegate` flag (now the default behavior)
+- Foreground run (`--foreground`) now gracefully resets in-progress tasks on Ctrl+C / SIGINT
+- Auto-recovery: `powerplay run` detects orphaned `in_progress` tasks from previous interrupted runs and resets them to `approved` automatically
+- Stale job detection: `powerplay jobs list` auto-detects dead worker processes and marks them as failed
+- Allow `in_progress → approved` state transition for task recovery (used by graceful shutdown and auto-recovery)
 - `powerplay init` directive prompts now show domain-appropriate examples (e.g., Marketing teams see "product launch, ad campaign" instead of "web app, API")
 
 ### Added

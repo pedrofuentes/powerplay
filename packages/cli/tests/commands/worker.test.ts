@@ -26,7 +26,10 @@ const mockOrchestrator = {
 
 vi.mock("@powerplay/core", () => ({
   Orchestrator: vi.fn(() => mockOrchestrator),
-  TaskStore: vi.fn(() => ({})),
+  TaskStore: vi.fn(() => ({
+    listByTeam: vi.fn(() => []),
+    save: vi.fn(),
+  })),
   createProvider: vi.fn(() => ({ type: "mock" })),
 }));
 

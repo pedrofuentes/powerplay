@@ -113,7 +113,7 @@
 
 ### Infrastructure
 
-- Test coverage expanded from 653 to 1978 tests
+- Test coverage expanded from 653 to 1980 tests
 - Background job system with worker process
 - `TESTING.md` documentation
 - CI pipeline with GitHub Actions (build, lint, test, coverage)
@@ -144,6 +144,11 @@
 - Dry-run output shows task dependencies (`Depends on: <taskIds>`)
 - Next-step hints after `approve` and `reject` commands (guides to `run`, `--dry-run`, `--budget`)
 - Model pricing system (`model-pricing.ts`) with built-in pricing for major models and user override support
+- Background-first `powerplay run` — delegates to detached worker by default, `--foreground` for live output
+- Graceful shutdown in foreground mode — SIGINT resets in-progress tasks to approved
+- Auto-recovery on startup — detects orphaned in_progress tasks from crashes and resets them
+- Stale job detection — `powerplay jobs list` checks worker PIDs and marks dead jobs as failed
+- `in_progress → approved` state transition for task recovery
 
 ### Phase 11: VP/Director UX & Multi-Team Experience
 

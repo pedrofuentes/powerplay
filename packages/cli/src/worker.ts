@@ -91,6 +91,20 @@ async function main(): Promise<void> {
       }
 
       case "run": {
+        // Auto-recover orphaned in_progress tasks from previous interrupted runs
+        const orphaned = taskStore.listByTeam(team.id).filter((t) => t.status === "in_progress");
+        if (orphaned.length > 0) {
+          log(`Recovering ${orphaned.length} orphaned task(s) from previous run...`);
+          for (const task of orphaned) {
+            task.status = "approved";
+            task.executionId = undefined;
+            task.updatedAt = new Date();
+            taskStore.save(task);
+            log(`  Reset: ${task.title} (${task.id.slice(0, 8)})`);
+          }
+          log("");
+        }
+
         const taskId = args.taskId as string | undefined;
         if (taskId) {
           log(`Running task: ${taskId}`);

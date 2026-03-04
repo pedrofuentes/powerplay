@@ -94,6 +94,7 @@ const mockOrchestrator = {
   subscribe: vi.fn(),
   listAllTasks: vi.fn(() => []),
   getAgentStatuses: vi.fn(() => new Map()),
+  resetExecutingTasks: vi.fn(() => []),
 };
 
 const mockTaskStoreInstance = {
@@ -622,7 +623,7 @@ describe("CLI commands", () => {
       expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
     });
 
-    it("executes all approved tasks", async () => {
+    it("executes all approved tasks with --foreground", async () => {
       vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
         defaultTeam: "alpha",
         teamSource: "global",
@@ -631,13 +632,13 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test"]);
+      await cmd.parseAsync(["node", "test", "--foreground"]);
 
       expect(mockOrchestrator.execute).toHaveBeenCalled();
       expect(captured.success.some((s) => s.includes("complete"))).toBe(true);
     });
 
-    it("streams specific task by ID (default)", async () => {
+    it("streams specific task by ID (default) with --foreground", async () => {
       vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
         defaultTeam: "alpha",
         teamSource: "global",
@@ -645,12 +646,12 @@ describe("CLI commands", () => {
       mockTeams["alpha"] = sampleTeam;
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "task-456"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "task-456"]);
 
       expect(mockOrchestrator.streamRunTask).toHaveBeenCalledWith("task-456");
     });
 
-    it("runs specific task by ID with --no-stream", async () => {
+    it("runs specific task by ID with --no-stream --foreground", async () => {
       vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
         defaultTeam: "alpha",
         teamSource: "global",
@@ -659,12 +660,12 @@ describe("CLI commands", () => {
       mockOrchestrator.runTask.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--no-stream", "task-456"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream", "task-456"]);
 
       expect(mockOrchestrator.runTask).toHaveBeenCalledWith("task-456");
     });
 
-    it("subscribes to events for live progress", async () => {
+    it("subscribes to events for live progress with --foreground", async () => {
       vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
         defaultTeam: "alpha",
         teamSource: "global",
@@ -673,7 +674,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test"]);
+      await cmd.parseAsync(["node", "test", "--foreground"]);
 
       expect(mockOrchestrator.subscribe).toHaveBeenCalled();
     });
@@ -876,7 +877,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--no-stream"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream"]);
 
       expect(captured.dim.some((d) => d.includes("Project budget:"))).toBe(true);
       expect(captured.dim.some((d) => d.includes("100,000") && d.includes("500,000"))).toBe(true);
@@ -898,7 +899,7 @@ describe("CLI commands", () => {
 
       const cmd = createRunCommand();
       // Run budget is 100K but project only has 50K remaining
-      await cmd.parseAsync(["node", "test", "--no-stream", "--budget", "100000"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream", "--budget", "100000"]);
 
       // Should show 50K budget (the tighter constraint)
       expect(captured.dim.some((d) => d.includes("50,000") && d.includes("tokens"))).toBe(true);
@@ -918,7 +919,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--no-stream"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream"]);
 
       expect(saveProjectConfig).toHaveBeenCalled();
     });
@@ -967,7 +968,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--trust"]);
+      await cmd.parseAsync(["node", "test", "--trust", "--foreground"]);
 
       expect(mockOrchestrator.execute).toHaveBeenCalled();
       expect(captured.success.some((s) => s.includes("complete"))).toBe(true);
@@ -987,7 +988,7 @@ describe("CLI commands", () => {
 
       const { TokenTracker } = await import("@powerplay/core");
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--budget", "10000"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--budget", "10000"]);
 
       expect(TokenTracker).toHaveBeenCalledWith(10000);
       expect(captured.dim.some((d) => d.includes("Token budget for this run:"))).toBe(true);
@@ -1008,7 +1009,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test"]);
+      await cmd.parseAsync(["node", "test", "--foreground"]);
 
       expect(captured.dim.some((d) => d.includes("Dev mode: file operations sandboxed"))).toBe(
         true,
@@ -1028,7 +1029,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test"]);
+      await cmd.parseAsync(["node", "test", "--foreground"]);
 
       expect(mkdirSync).toHaveBeenCalled();
     });
@@ -1044,7 +1045,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test"]);
+      await cmd.parseAsync(["node", "test", "--foreground"]);
 
       // Should proceed despite directory not being trusted (dev mode skips trust check)
       expect(mockOrchestrator.execute).toHaveBeenCalled();
@@ -1063,16 +1064,16 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test"]);
+      await cmd.parseAsync(["node", "test", "--foreground"]);
 
       expect(captured.dim.some((d) => d.includes(".powerplay.json"))).toBe(true);
     });
   });
 
-  // ── run - delegate ────────────────────────────────────────────────────
+  // ── run - background default ─────────────────────────────────────────
 
-  describe("run command - delegate", () => {
-    it("delegates to worker with --delegate flag", async () => {
+  describe("run command - background default", () => {
+    it("delegates to worker by default (no --foreground)", async () => {
       vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
         defaultTeam: "alpha",
         teamSource: "global",
@@ -1081,12 +1082,44 @@ describe("CLI commands", () => {
 
       const { delegateToWorker } = await import("../../src/utils/jobs.js");
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--delegate"]);
+      await cmd.parseAsync(["node", "test"]);
 
       expect(delegateToWorker).toHaveBeenCalledWith("run", {
         taskId: undefined,
         teamName: "alpha",
       });
+    });
+
+    it("runs in foreground with --foreground flag", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockOrchestrator.execute.mockResolvedValue(undefined);
+
+      const { delegateToWorker } = await import("../../src/utils/jobs.js");
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--foreground"]);
+
+      expect(delegateToWorker).not.toHaveBeenCalled();
+      expect(mockOrchestrator.execute).toHaveBeenCalled();
+    });
+
+    it("dry-run stays foreground", async () => {
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
+      mockTeams["alpha"] = sampleTeam;
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
+
+      const { delegateToWorker } = await import("../../src/utils/jobs.js");
+      const cmd = createRunCommand();
+      await cmd.parseAsync(["node", "test", "--dry-run"]);
+
+      expect(delegateToWorker).not.toHaveBeenCalled();
+      expect(captured.info.some((i) => i.includes("DRY RUN"))).toBe(true);
     });
   });
 
