@@ -1,6 +1,12 @@
 import { Command } from "commander";
 import { createInterface } from "node:readline/promises";
-import { SUPPORTED_MODELS, createProvider } from "@powerplay/core";
+import {
+  SUPPORTED_MODELS,
+  createProvider,
+  DEFAULT_PRICING,
+  parsePricingResponse,
+  buildPricingPrompt,
+} from "@powerplay/core";
 import { loadConfig, saveConfig, getConfigDir, resolveProviderConfig } from "../utils/config.js";
 import { success, error, info, header, dim, warn } from "../utils/output.js";
 
@@ -231,6 +237,73 @@ export function createConfigCommand(): Command {
     .description("Show config directory path")
     .action(() => {
       info(getConfigDir());
+    });
+
+  // ── update-pricing ──────────────────────────────────────────────────────
+
+  cmd
+    .command("update-pricing")
+    .description("Use AI to fetch current model pricing and save to config")
+    .action(async () => {
+      try {
+        const providerConfig = resolveProviderConfig();
+        const provider = createProvider(providerConfig);
+        const config = loadConfig();
+        const modelId = config.defaultModel ?? "claude-sonnet";
+
+        // Resolve API model ID
+        const catalogModel = provider.models.find((m) => m.id === modelId);
+        const apiModelId = catalogModel?.apiId ?? modelId;
+
+        // Collect all known model IDs
+        const modelIds = Array.from(DEFAULT_PRICING.keys());
+
+        info(`Querying ${provider.name} (${modelId}) for current pricing...`);
+
+        const result = await provider.chat({
+          model: apiModelId,
+          maxTokens: 1024,
+          system:
+            "You are a helpful assistant that provides accurate, up-to-date API pricing information. Respond only with the requested data in the exact format specified.",
+          messages: [{ role: "user", content: buildPricingPrompt(modelIds) }],
+        });
+
+        const parsed = parsePricingResponse(result.text);
+        const count = Object.keys(parsed).length;
+
+        if (count === 0) {
+          warn("Could not parse any pricing data from the AI response.");
+          dim("Raw response:");
+          dim(result.text);
+          return;
+        }
+
+        // Merge with existing pricing
+        const existing = config.modelPricing ?? {};
+        const merged = { ...existing, ...parsed };
+
+        // Show before/after
+        header("Pricing Update");
+        for (const [model, price] of Object.entries(parsed)) {
+          const old = existing[model];
+          if (old && old !== price) {
+            info(`  ${model}: ${old} → ${price}`);
+          } else if (!old) {
+            info(`  ${model}: ${price} (new)`);
+          } else {
+            dim(`  ${model}: ${price} (unchanged)`);
+          }
+        }
+
+        // Save
+        config.modelPricing = merged;
+        saveConfig(config);
+        console.log();
+        success(`${count} model price(s) updated.`);
+        dim(`Tokens used: ${result.usage.inputTokens} input / ${result.usage.outputTokens} output`);
+      } catch (err) {
+        error(err instanceof Error ? err.message : String(err));
+      }
     });
 
   return cmd;

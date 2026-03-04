@@ -47,9 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Testing
 
 - Web package: 18 → 89 tests (component tests, auth tests, integration tests)
-- Core package: 1010 → 1139 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing)
-- CLI package: 621 → 714 tests (worker error messages, approve/reject hints, dry-run dependencies)
-- Total: 1649 → 1942 tests
+- Core package: 1010 → 1149 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing)
+- CLI package: 621 → 720 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing)
+- Total: 1649 → 1958 tests
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 
@@ -111,6 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dry-run output now shows task dependencies (`Depends on: <taskIds>`)
 - Next-step hints after `approve` and `reject` commands (guides to `run`, `--dry-run`, `--budget`)
 - Dollar cost estimation in execution summary — built-in pricing for major models (Anthropic, OpenAI), user overrides via `modelPricing` config
+- AI-assisted pricing update — `powerplay config update-pricing` queries the AI for current model pricing and saves to config
 
 ### Fixed
 

@@ -3,6 +3,8 @@ import {
   DEFAULT_PRICING,
   calculateCost,
   resolveModelPricing,
+  parsePricingResponse,
+  buildPricingPrompt,
   type ModelPricing,
 } from "../../src/engine/model-pricing.js";
 
@@ -124,5 +126,74 @@ describe("resolveModelPricing", () => {
     const userPricing = { "other-model": { inputPer1M: 1.0, outputPer1M: 2.0 } };
     const result = resolveModelPricing("unknown-model", userPricing);
     expect(result).toBeNull();
+  });
+});
+
+// ── parsePricingResponse ───────────────────────────────────────────────────
+
+describe("parsePricingResponse", () => {
+  it("parses valid pricing lines", () => {
+    const text = `claude-sonnet: 3.00/15.00
+gpt-4o: 2.50/10.00`;
+    const result = parsePricingResponse(text);
+    expect(result).toEqual({
+      "claude-sonnet": "3.00/15.00",
+      "gpt-4o": "2.50/10.00",
+    });
+  });
+
+  it("ignores lines without valid pricing format", () => {
+    const text = `Here are the prices:
+claude-sonnet: 3.00/15.00
+This is not a valid line
+gpt-4o: 2.50/10.00
+Some other text`;
+    const result = parsePricingResponse(text);
+    expect(Object.keys(result)).toHaveLength(2);
+    expect(result["claude-sonnet"]).toBe("3.00/15.00");
+    expect(result["gpt-4o"]).toBe("2.50/10.00");
+  });
+
+  it("returns empty object for empty input", () => {
+    expect(parsePricingResponse("")).toEqual({});
+  });
+
+  it("returns empty object for text with no pricing", () => {
+    expect(parsePricingResponse("No pricing available")).toEqual({});
+  });
+
+  it("handles integer prices", () => {
+    const result = parsePricingResponse("claude-opus: 15/75");
+    expect(result["claude-opus"]).toBe("15/75");
+  });
+
+  it("handles leading whitespace", () => {
+    const result = parsePricingResponse("  claude-sonnet: 3.00/15.00");
+    expect(result["claude-sonnet"]).toBe("3.00/15.00");
+  });
+
+  it("handles model IDs with dots and underscores", () => {
+    const result = parsePricingResponse("gpt-4.5_preview: 5.00/25.00");
+    expect(result["gpt-4.5_preview"]).toBe("5.00/25.00");
+  });
+});
+
+// ── buildPricingPrompt ─────────────────────────────────────────────────────
+
+describe("buildPricingPrompt", () => {
+  it("includes all model IDs in the prompt", () => {
+    const prompt = buildPricingPrompt(["claude-sonnet", "gpt-4o"]);
+    expect(prompt).toContain("claude-sonnet");
+    expect(prompt).toContain("gpt-4o");
+  });
+
+  it("includes formatting instructions", () => {
+    const prompt = buildPricingPrompt(["claude-sonnet"]);
+    expect(prompt).toContain("input_price/output_price");
+  });
+
+  it("works with empty model list", () => {
+    const prompt = buildPricingPrompt([]);
+    expect(prompt).toContain("Models:");
   });
 });

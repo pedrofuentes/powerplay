@@ -184,6 +184,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay config get <key>`            | Get configuration value                                         |
 | `powerplay config list`                 | List all configuration                                          |
 | `powerplay config path`                 | Show config file path                                           |
+| `powerplay config update-pricing`       | Use AI to fetch current model pricing and save to config        |
 | `powerplay team create`                 | Create a new team                                               |
 | `powerplay team list`                   | List saved teams                                                |
 | `powerplay team show <name>`            | Show team details                                               |
@@ -477,7 +478,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1942 tests, fully offline)
+pnpm test              # Unit tests (1958 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -515,10 +516,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1139     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 714      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/core` | 1149     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/cli`  | 720      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1942** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1958** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

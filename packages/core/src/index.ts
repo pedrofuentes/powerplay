@@ -80,6 +80,8 @@ export {
   DEFAULT_PRICING,
   calculateCost,
   resolveModelPricing,
+  parsePricingResponse,
+  buildPricingPrompt,
   type ModelPricing,
   type CostEstimate,
 } from "./engine/model-pricing.js";
