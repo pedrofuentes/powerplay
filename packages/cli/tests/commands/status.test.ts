@@ -17,6 +17,7 @@ const mockTeamStore = {
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
+  loadProjectConfig: vi.fn(() => null),
   getTeamStore: vi.fn(() => mockTeamStore),
 }));
 
