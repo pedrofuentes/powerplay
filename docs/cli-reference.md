@@ -262,6 +262,13 @@ powerplay approve <taskId>     # Approve a specific task
 
 Moves tasks from `pending`/`planned` → `approved`.
 
+After approval, shows next steps:
+- `powerplay run` to start execution
+- `powerplay run --dry-run` to preview
+- `--budget <tokens>` to set a spending limit
+
+> **Tip:** Task IDs can be abbreviated — if `powerplay status` shows a truncated ID like `7lej6cgh`, you can use it directly. The CLI resolves partial IDs as long as they're unambiguous.
+
 ---
 
 ## `powerplay reject`
@@ -280,6 +287,10 @@ powerplay reject -r "Needs redesign"    # Reject all
 --replan                 Auto-trigger replanning with the rejection feedback
 ```
 
+After rejection, shows next steps:
+- `powerplay reject --replan -r '<feedback>'` to create a revised plan
+- `powerplay plan` to start fresh
+
 ---
 
 ## `powerplay run`
@@ -294,8 +305,31 @@ powerplay run <taskId>     # Execute a specific task
 ### Options
 
 ```
---no-stream    Disable streaming output
---delegate     Run in background (returns immediately)
+--no-stream              Disable streaming output
+--delegate               Run in background (returns immediately)
+--dry-run                Preview what would execute without making AI calls
+--budget <tokens>        Maximum token budget for this run
+--trust                  Trust current directory for this session
+--trust-always           Permanently trust current directory
+```
+
+### Dry Run
+
+Preview the execution plan without making any AI calls:
+
+```bash
+powerplay run --dry-run
+```
+
+Shows approved tasks with assignees and dependencies:
+
+```
+Approved tasks ready to execute: 3
+  • Setup project scaffolding (abc12345)
+    Assignee: Architect
+  • Build API endpoints (def67890)
+    Assignee: Backend Dev
+    Depends on: abc12345
 ```
 
 ### Execution Flow
@@ -799,6 +833,8 @@ powerplay tasks show <taskId>
 ```
 
 Displays the task description, dependencies, assigned agent, timestamps, and current status.
+
+> **Tip:** Task IDs can be abbreviated. The `status` command shows truncated 8-character IDs — you can use these directly. The CLI resolves partial IDs as long as they're unambiguous.
 
 ---
 

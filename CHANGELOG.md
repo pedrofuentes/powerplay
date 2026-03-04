@@ -47,9 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Testing
 
 - Web package: 18 → 89 tests (component tests, auth tests, integration tests)
-- Core package: 1010 → 1077 tests (circuit breaker, error utils, store integration)
-- CLI package: 621 → 625 tests (worker error messages)
-- Total: 1649 → 1791 tests
+- Core package: 1010 → 1121 tests (circuit breaker, error utils, store integration, planning tools, prefix matching)
+- CLI package: 621 → 714 tests (worker error messages, approve/reject hints, dry-run dependencies)
+- Total: 1649 → 1924 tests
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 
@@ -107,10 +107,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Transactional task transitions — dependency validation before task execution (prevents starting tasks with unfinished deps)
 - Idempotency tracking — `executionId` on tasks prevents duplicate execution on crash/retry
 - Manager team description caching — `formatMemberDescriptions()` result cached per session
+- Task ID prefix matching — `TaskStore.findByPrefix()` resolves truncated IDs (like git short hashes)
+- Dry-run output now shows task dependencies (`Depends on: <taskIds>`)
+- Next-step hints after `approve` and `reject` commands (guides to `run`, `--dry-run`, `--budget`)
 
 ### Fixed
 
 - `approvePlan()` and `rejectPlan()` now work across CLI sessions by falling back to TaskBoard persistence
+- Manager planning now uses restricted tool set (`create_task`, `assign_task`, `set_dependency` only) — prevents wasted iterations on status checks and unanswerable user questions
+- `streamDecompose()` now includes actual tool results in feedback (matching `decompose()` behavior) — prevents manager from calling `check_status` to find task IDs it just created
 
 ## [0.1.0] - 2024-12-01
 
