@@ -53,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 
+### Changed
+
+- Simplify `powerplay init` team creation flow — removed duplicate "project type" and "tools" questions that were asked both during team setup and project directives
+- `powerplay init` directive prompts now show domain-appropriate examples (e.g., Marketing teams see "product launch, ad campaign" instead of "web app, API")
+
 ### Added
 
 - Task dependencies in planning via `set_dependency` manager tool

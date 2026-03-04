@@ -26,10 +26,11 @@ powerplay init
 
 The wizard walks through:
 
-1. Provider selection (Anthropic, Cloudflare AI Gateway, GitHub Models, GitHub Copilot)
-2. API key / authentication configuration
-3. Model selection from the provider's catalog
-4. Team creation with domain-based preset selection
+1. **Provider selection** — Anthropic, Cloudflare AI Gateway, GitHub Models, or GitHub Copilot
+2. **API key / authentication** — configures credentials for the selected provider
+3. **Model selection** — pick from the provider's available models
+4. **Team creation** — choose a domain (Engineering, Research, Content, Design, Marketing, or Custom), select a preset, and name your team
+5. **Project directives** — describe your project type and tools/platforms. Examples shown are tailored to your team's domain (e.g., Marketing teams see "product launch, ad campaign" instead of "web app, API")
 
 ### `init model`
 
@@ -48,6 +49,18 @@ Create or reconfigure your AI agent team.
 ```bash
 powerplay init team
 ```
+
+Walks through domain selection, preset choice, and team naming. Available domains: Engineering, Research, Content, Design, Marketing, and Custom (pick individual roles).
+
+### `init project`
+
+Initialize project-local configuration (`.powerplay.json`) in the current directory.
+
+```bash
+powerplay init project
+```
+
+Select an existing team or create a new one, optionally override provider/model, and set project directives with domain-aware prompts.
 
 ### `init copilot`
 
