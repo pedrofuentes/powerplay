@@ -163,7 +163,7 @@ export function createRunCommand(): Command {
           if (opts.dryRun) {
             info("DRY RUN — no AI calls will be made\n");
             const taskStore = new TaskStore();
-            const allTasks = taskStore.list();
+            const allTasks = taskStore.listByTeam(team.id);
             const approved = allTasks.filter((t) => t.status === "approved");
             const pending = allTasks.filter(
               (t) => t.status === "pending" || t.status === "planned",

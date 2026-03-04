@@ -98,6 +98,7 @@ const mockOrchestrator = {
 
 const mockTaskStoreInstance = {
   list: vi.fn(() => []),
+  listByTeam: vi.fn(() => []),
   get: vi.fn(),
   save: vi.fn(),
 };
@@ -527,16 +528,19 @@ describe("CLI commands", () => {
 
   describe("status", () => {
     it("warns when no active team", async () => {
-      vi.mocked(loadConfig).mockReturnValue({});
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({ teamSource: "global" });
 
       const cmd = createStatusCommand();
       await cmd.parseAsync(["node", "test"]);
 
-      expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+      expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
     });
 
     it("shows error when team not found", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "missing" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "missing",
+        teamSource: "global",
+      });
 
       const cmd = createStatusCommand();
       await cmd.parseAsync(["node", "test"]);
@@ -545,9 +549,12 @@ describe("CLI commands", () => {
     });
 
     it("displays status when team exists", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([]);
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
       const cmd = createStatusCommand();
       await cmd.parseAsync(["node", "test"]);
@@ -556,9 +563,12 @@ describe("CLI commands", () => {
     });
 
     it("displays task status when tasks exist", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
         {
           id: "t2",
@@ -682,7 +692,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1" },
         { id: "t-2", title: "Task Two", status: "pending" },
       ]);
@@ -707,7 +717,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         {
           id: "t-1",
           title: "Task One",
@@ -731,7 +741,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([]);
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
       const cmd = createRunCommand();
       await cmd.parseAsync(["node", "test", "--dry-run", "unknown-id"]);
@@ -745,7 +755,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         { id: "t-1", title: "Task One", status: "approved" },
       ]);
 
@@ -762,7 +772,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         { id: "t-1", title: "Task One", status: "approved", assignee: "dev-1" },
         { id: "t-2", title: "Task Two", status: "approved", assignee: "dev-1" },
       ]);
@@ -782,7 +792,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         {
           id: "t-1",
           title: "Setup project",
@@ -812,7 +822,7 @@ describe("CLI commands", () => {
         teamSource: "global",
       });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         {
           id: "t-1",
           title: "Setup project",
@@ -1074,7 +1084,10 @@ describe("CLI commands", () => {
 
   describe("status command - displayStatus details", () => {
     it("displays agent table with computed statuses", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.getAgentStatuses.mockReturnValue(
         new Map([
@@ -1082,7 +1095,7 @@ describe("CLI commands", () => {
           ["dev-1", { status: "busy", waitingOn: null, currentTask: "Working on task-1" }],
         ]),
       );
-      mockTaskStoreInstance.list.mockReturnValue([]);
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
       const { table } = await import("../../src/utils/output.js");
       const cmd = createStatusCommand();
@@ -1093,9 +1106,12 @@ describe("CLI commands", () => {
     });
 
     it("displays task table with status counts", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([
+      mockTaskStoreInstance.listByTeam.mockReturnValue([
         { id: "t1", title: "Build API", status: "completed", assignee: "dev-1", priority: "high" },
         {
           id: "t2",
@@ -1117,9 +1133,12 @@ describe("CLI commands", () => {
     });
 
     it("shows no tasks message when task list is empty", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([]);
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
       const cmd = createStatusCommand();
       await cmd.parseAsync(["node", "test"]);
@@ -1128,7 +1147,10 @@ describe("CLI commands", () => {
     });
 
     it("displays agent with waiting-on-agent status", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
       mockOrchestrator.getAgentStatuses.mockReturnValue(
         new Map([
@@ -1136,7 +1158,7 @@ describe("CLI commands", () => {
           ["dev-1", { status: "waiting-on-agent", waitingOn: "manager-1", currentTask: null }],
         ]),
       );
-      mockTaskStoreInstance.list.mockReturnValue([]);
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
       const { table } = await import("../../src/utils/output.js");
       const cmd = createStatusCommand();
@@ -1148,9 +1170,12 @@ describe("CLI commands", () => {
     });
 
     it("displays member count including manager", async () => {
-      vi.mocked(loadConfig).mockReturnValue({ defaultTeam: "alpha" });
+      vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+        defaultTeam: "alpha",
+        teamSource: "global",
+      });
       mockTeams["alpha"] = sampleTeam;
-      mockTaskStoreInstance.list.mockReturnValue([]);
+      mockTaskStoreInstance.listByTeam.mockReturnValue([]);
 
       const cmd = createStatusCommand();
       await cmd.parseAsync(["node", "test"]);

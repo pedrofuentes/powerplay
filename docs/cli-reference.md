@@ -379,6 +379,7 @@ Show team and task dashboard.
 powerplay status               # One-shot status display
 powerplay status --watch       # Live dashboard (auto-refreshes)
 powerplay status -w -i 5       # Live dashboard, 5-second refresh
+powerplay status -t my-team    # Show status for a specific team
 ```
 
 ### Options
@@ -386,7 +387,16 @@ powerplay status -w -i 5       # Live dashboard, 5-second refresh
 ```
 -w, --watch                Live dashboard mode
 -i, --interval <seconds>   Refresh interval (default: 3)
+-t, --team <name>          Use a specific team instead of the active team
 ```
+
+### Team Resolution
+
+The status command resolves the active team using this priority:
+
+1. `--team <name>` flag (explicit override)
+2. `.powerplay.json` `team` field (project-level)
+3. Global `defaultTeam` from `~/.powerplay/config.json`
 
 ### Status Display
 

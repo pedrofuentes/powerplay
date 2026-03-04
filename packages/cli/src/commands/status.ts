@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig, loadProjectConfig } from "../utils/config.js";
+import { loadEffectiveConfig, loadProjectConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import {
   header,
@@ -28,14 +28,25 @@ export function createStatusCommand(): Command {
     .description("Show team and task status")
     .option("-w, --watch", "Live dashboard mode (auto-refreshes)")
     .option("-i, --interval <seconds>", "Refresh interval in seconds (default: 3)", "3")
-    .action(async (opts: { watch?: boolean; interval?: string }) => {
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (opts: { watch?: boolean; interval?: string; team?: string }) => {
       try {
-        const config = loadConfig();
-        const team = resolveActiveTeam(config);
-        if (!team) return;
+        const config = loadEffectiveConfig();
+
+        let team: TeamConfig | null;
+        if (opts.team) {
+          team = getTeamStore().findByName(opts.team);
+          if (!team) {
+            error(`Team "${opts.team}" not found.`);
+            return;
+          }
+        } else {
+          team = resolveActiveTeam(config, { useProjectConfig: true });
+          if (!team) return;
+        }
 
         if (opts.watch) {
-          await runDashboard(team, config.defaultTeam!, parseInt(opts.interval ?? "3", 10));
+          await runDashboard(team, opts.team ?? config.defaultTeam!, parseInt(opts.interval ?? "3", 10));
         } else {
           displayStatus(team);
         }
@@ -94,9 +105,9 @@ async function runDashboard(
     );
     console.log();
 
-    // Reload tasks fresh from disk each render
+    // Reload tasks fresh from disk each render (team-scoped)
     const taskStore = new TaskStore();
-    const tasks = taskStore.list();
+    const tasks = taskStore.listByTeam(team.id);
 
     // Task summary bar
     const statusCounts: Record<string, number> = {};
@@ -150,7 +161,7 @@ async function runDashboard(
     const projectConfig = loadProjectConfig();
     const usage = projectConfig?.tokenUsage ?? 0;
     if (usage > 0 || projectConfig?.tokenBudget) {
-      const config = loadConfig();
+      const config = loadEffectiveConfig();
       const modelId = config.defaultModel ?? projectConfig?.defaultModel;
       const userPricing = parseModelPricingConfig(config.modelPricing);
       const pricing = modelId ? resolveModelPricing(modelId, userPricing) : null;
@@ -319,15 +330,15 @@ function displayStatus(team: TeamConfig): void {
   table(agentHeaders, agentRows);
   console.log();
 
-  // Task status from persistent store
-  displayTaskStatus();
+  // Task status from persistent store (team-scoped)
+  displayTaskStatus(team.id);
 }
 
-function displayTaskStatus(): void {
+function displayTaskStatus(teamId: string): void {
   header("Tasks");
 
   const taskStore = new TaskStore();
-  const tasks = taskStore.list();
+  const tasks = taskStore.listByTeam(teamId);
 
   if (tasks.length === 0) {
     dim("No active tasks. Run: powerplay plan <objective>");
@@ -363,7 +374,7 @@ function displayTaskStatus(): void {
 
   // Show usage & budget
   const projectConfig = loadProjectConfig();
-  const config = loadConfig();
+  const config = loadEffectiveConfig();
   const usage = projectConfig?.tokenUsage ?? 0;
 
   if (usage > 0 || projectConfig?.tokenBudget) {
