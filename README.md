@@ -161,6 +161,29 @@ powerplay chat developer            # Chat with a developer
 powerplay chat --team myteam        # Chat using a specific team
 ```
 
+### 7. Guide the team with directives
+
+Directives are persistent instructions that shape how agents plan and execute. Use them to enforce standards, encourage collaboration, or set project constraints:
+
+```bash
+# Collaboration directives — encourage agents to work together
+powerplay directive add "When facing design decisions, use send_message with type help_request to consult a teammate with relevant expertise before proceeding."
+powerplay directive add "Use the shared scratchpad to document decisions and findings for other team members."
+
+# Technical directives
+powerplay directive add "Use TypeScript strict mode for all code."
+powerplay directive add "All API endpoints must include input validation with Zod."
+
+# Process directives
+powerplay directive add "Write tests before implementation."
+
+# Manage directives
+powerplay directive list             # See active directives
+powerplay directive remove <id>      # Remove a directive
+```
+
+> **Tip:** Collaboration directives are especially useful because agents see their teammates and have tools to communicate (`send_message`, `check_messages`, `scratchpad_write`), but they need explicit guidance to use them proactively.
+
 ### TL;DR — the 5 commands
 
 ```bash
@@ -416,6 +439,40 @@ Built-in role templates in `templates/roles/`, organized by category:
 | Design      | `design-team`    | Creative Director + UX Designer + Graphic Designer                                                        |
 | Content     | `content-team`   | Content Strategist + Copywriter                                                                           |
 | Marketing   | `marketing-team` | Marketing Strategist + Growth Analyst + Product Manager                                                   |
+
+### Agent Collaboration
+
+Agents are team players — they can communicate, ask each other for help, and share work through a shared scratchpad. The orchestrator automatically provides collaboration context:
+
+**What agents see in every task prompt:**
+
+- 🤝 **Teammates** — names, roles, and IDs of other team members
+- 📨 **Pending messages** — unread messages from teammates (auto-injected)
+- ⚠️ **Waiting awareness** — who's blocked on their work and what they're waiting for
+- 🔔 **Unblock notifications** — automatic messages when a blocking task completes
+
+**Communication tools available to every agent:**
+
+| Tool                | Purpose                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `send_message`      | Message a teammate (use type `help_request` for expert input) |
+| `check_messages`    | See messages from teammates                                   |
+| `list_team`         | See team members and their current status                     |
+| `scratchpad_write`  | Write to a shared team document section                       |
+| `scratchpad_read`   | Read shared document sections                                 |
+| `scratchpad_append` | Append to a shared document section                           |
+| `scratchpad_list`   | List all shared document sections                             |
+
+**Help requests:** When an agent sends a `help_request`, the orchestrator pauses the requesting agent, runs the recipient agent with the question, and returns the answer — like calling a colleague.
+
+**Manager facilitation:** The manager can query multiple agents on the same question via `facilitate_discussion`, collecting structured perspectives from each specialist.
+
+**Encouraging collaboration:** Agents have the tools but benefit from explicit guidance. Use [directives](#7-guide-the-team-with-directives) to encourage proactive collaboration:
+
+```bash
+powerplay directive add "When facing design decisions, consult a teammate with relevant expertise using help_request."
+powerplay directive add "Document key decisions on the shared scratchpad for other team members."
+```
 
 ## Data Storage
 
