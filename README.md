@@ -451,8 +451,10 @@ powerplay init project
 
 **Configuration hierarchy:**
 
-1. Project `.powerplay.json` — team (required), optional provider/model overrides
+1. Project `.powerplay.json` — team (required), optional provider/model overrides, token budget
 2. Global `~/.powerplay/config.json` — API keys, default provider, default model
+
+The `init` and `init project` commands will prompt you to set an optional **project token budget** — a cumulative limit across all runs. Presets (1M, 5M, 10M tokens) include referential cost estimates based on your configured model's pricing. Run `powerplay config update-pricing` to refresh pricing data via an AI agent.
 
 **Note:** Teams are stored globally in `~/.powerplay/data/teams/`. The project config references a team by name — you create teams once and reuse them across multiple projects.
 
@@ -538,7 +540,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1980 tests, fully offline)
+pnpm test              # Unit tests (1992 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -577,9 +579,9 @@ powerplay config set dev-mode false
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
 | `@powerplay/core` | 1149     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 742      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/cli`  | 754      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1980** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1992** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 
