@@ -245,6 +245,8 @@ powerplay config set token-budget 100000    # Global default
 
 When both are set, the effective budget is `min(runBudget, projectRemaining)`.
 
+> **Omit for unlimited:** If `tokenBudget` is not set, usage is unlimited. Budget must be a positive integer — set a limit or leave it out entirely.
+
 ### Model Pricing
 
 Cost estimation in the execution summary uses built-in pricing for major models (Anthropic, OpenAI). To keep pricing up to date:

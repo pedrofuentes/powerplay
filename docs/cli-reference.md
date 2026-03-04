@@ -369,6 +369,8 @@ When both are set, the effective budget is `min(runBudget, projectRemaining)`. A
 }
 ```
 
+If no budget is set at any level, token usage is unlimited. Budget must be a positive integer — omit the field entirely to disable.
+
 ---
 
 Show team and task dashboard.
