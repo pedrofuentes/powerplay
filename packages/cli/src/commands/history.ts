@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig } from "../utils/config.js";
+import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import { header, error, info, table, taskStatus as formatTaskStatus } from "../utils/output.js";
 import { TaskStore } from "@powerplay/core";
@@ -10,11 +10,22 @@ export function createHistoryCommand(): Command {
   return new Command("history")
     .description("Show execution history for the active team")
     .option("-l, --limit <n>", "Maximum number of entries to show", "20")
-    .action(async (opts: { limit?: string }) => {
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (opts: { limit?: string; team?: string }) => {
       try {
-        const config = loadConfig();
-        const team = resolveActiveTeam(config);
-        if (!team) return;
+        const config = loadEffectiveConfig();
+
+        let team;
+        if (opts.team) {
+          team = getTeamStore().findByName(opts.team);
+          if (!team) {
+            error(`Team "${opts.team}" not found.`);
+            return;
+          }
+        } else {
+          team = resolveActiveTeam(config, { useProjectConfig: true });
+          if (!team) return;
+        }
 
         const taskStore = new TaskStore();
         const tasks = taskStore.listByTeam(team.id);

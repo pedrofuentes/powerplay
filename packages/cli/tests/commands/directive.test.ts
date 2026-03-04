@@ -47,6 +47,8 @@ const mockTeamStore = {
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
+  loadEffectiveConfig: vi.fn(() => ({ ...mockConfig })),
+  hasProjectConfig: vi.fn(() => false),
   getTeamStore: vi.fn(() => mockTeamStore),
 }));
 
@@ -122,7 +124,7 @@ describe("powerplay directive", () => {
       await cmd.parseAsync(["node", "test", "add", "Some directive"]);
 
       expect(mockDirectiveStore.save).not.toHaveBeenCalled();
-      expect(captured.warn.some((m) => m.includes("No active team"))).toBe(true);
+      expect(captured.warn.some((m) => m.includes("No team configured"))).toBe(true);
     });
 
     it("shows error when team not found", async () => {
@@ -177,7 +179,7 @@ describe("powerplay directive", () => {
       const cmd = createDirectiveCommand();
       await cmd.parseAsync(["node", "test", "list"]);
 
-      expect(captured.warn.some((m) => m.includes("No active team"))).toBe(true);
+      expect(captured.warn.some((m) => m.includes("No team configured"))).toBe(true);
     });
   });
 
@@ -218,7 +220,40 @@ describe("powerplay directive", () => {
       const cmd = createDirectiveCommand();
       await cmd.parseAsync(["node", "test", "remove", "d1"]);
 
-      expect(captured.warn.some((m) => m.includes("No active team"))).toBe(true);
+      expect(captured.warn.some((m) => m.includes("No team configured"))).toBe(true);
+    });
+  });
+
+  // ── --team flag ─────────────────────────────────────────────────────────
+
+  describe("--team flag", () => {
+    it("add accepts --team flag", async () => {
+      const otherTeam = { ...sampleTeam, id: "team-2", name: "beta" };
+      mockTeams["beta"] = otherTeam;
+
+      const cmd = createDirectiveCommand();
+      await cmd.parseAsync(["node", "test", "add", "Test directive", "--team", "beta"]);
+
+      expect(mockDirectiveStore.save).toHaveBeenCalledWith(
+        expect.objectContaining({ teamId: "team-2" }),
+      );
+    });
+
+    it("list accepts --team flag", async () => {
+      const otherTeam = { ...sampleTeam, id: "team-2", name: "beta" };
+      mockTeams["beta"] = otherTeam;
+
+      const cmd = createDirectiveCommand();
+      await cmd.parseAsync(["node", "test", "list", "--team", "beta"]);
+
+      expect(mockDirectiveStore.listByTeam).toHaveBeenCalledWith("team-2");
+    });
+
+    it("shows error when --team specifies unknown team", async () => {
+      const cmd = createDirectiveCommand();
+      await cmd.parseAsync(["node", "test", "add", "Test", "--team", "nonexistent"]);
+
+      expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
     });
   });
 });

@@ -113,7 +113,7 @@
 
 ### Infrastructure
 
-- Test coverage expanded from 653 to 1966 tests
+- Test coverage expanded from 653 to 1978 tests
 - Background job system with worker process
 - `TESTING.md` documentation
 - CI pipeline with GitHub Actions (build, lint, test, coverage)
@@ -179,6 +179,8 @@ _Goal: The human acts as VP/Director managing multiple teams across disciplines 
 - [x] `powerplay overview` — all teams at a glance with member counts and task stats
 - [x] `powerplay chat --team <name>` — chat with agents from any team
 - [x] `/team` hint in chat for cross-team switching
+- [x] `-t, --team <name>` flag on all team-scoped commands (`status`, `approve`, `reject`, `stop`, `history`, `agents stats`, `directive`)
+- [x] All team-scoped commands respect `.powerplay.json` project config via `loadEffectiveConfig()`
 
 #### Team Directives
 

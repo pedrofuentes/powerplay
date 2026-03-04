@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { loadConfig } from "../utils/config.js";
+import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import { success, error, info } from "../utils/output.js";
 import { TaskStore } from "@powerplay/core";
@@ -10,11 +10,22 @@ export function createStopCommand(): Command {
   return new Command("stop")
     .argument("[taskId]", "Specific task ID to stop (default: all in-progress)")
     .description("Stop execution of in-progress tasks")
-    .action(async (taskId?: string) => {
+    .option("-t, --team <name>", "Use a specific team instead of the active team")
+    .action(async (taskId?: string, opts?: { team?: string }) => {
       try {
-        const config = loadConfig();
-        const team = resolveActiveTeam(config);
-        if (!team) return;
+        const config = loadEffectiveConfig();
+
+        let team;
+        if (opts?.team) {
+          team = getTeamStore().findByName(opts.team);
+          if (!team) {
+            error(`Team "${opts.team}" not found.`);
+            return;
+          }
+        } else {
+          team = resolveActiveTeam(config, { useProjectConfig: true });
+          if (!team) return;
+        }
 
         const taskStore = new TaskStore();
 

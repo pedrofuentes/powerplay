@@ -18,6 +18,7 @@ const mockTeamStore = {
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ ...mockConfig })),
   loadEffectiveConfig: vi.fn(() => ({ ...mockConfig })),
+  hasProjectConfig: vi.fn(() => false),
   saveConfig: vi.fn(),
   getTeamStore: vi.fn(() => mockTeamStore),
   resolveProviderConfig: vi.fn(() => ({ provider: "anthropic", apiKey: "test-key" })),
@@ -109,7 +110,7 @@ describe("approve command", () => {
   it("warns when no active team", async () => {
     const cmd = createApproveCommand();
     await cmd.parseAsync(["node", "test"]);
-    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+    expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
   });
 
   it("shows error when team not found", async () => {
@@ -190,7 +191,7 @@ describe("reject command", () => {
   it("warns when no active team", async () => {
     const cmd = createRejectCommand();
     await cmd.parseAsync(["node", "test"]);
-    expect(captured.warn.some((w) => w.includes("No active team"))).toBe(true);
+    expect(captured.warn.some((w) => w.includes("No team configured"))).toBe(true);
   });
 
   it("rejects all tasks with default reason", async () => {
@@ -291,5 +292,43 @@ describe("reject command", () => {
 
     expect(captured.error.some((e) => /reason/i.test(e))).toBe(true);
     expect(mockOrchestrator.rejectPlan).not.toHaveBeenCalled();
+  });
+
+  it("accepts --team flag to override active team", async () => {
+    const otherTeam = { ...sampleTeam, id: "team-2", name: "beta" };
+    mockTeams["beta"] = otherTeam;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "--team", "beta"]);
+
+    expect(mockOrchestrator.rejectPlan).toHaveBeenCalled();
+  });
+});
+
+describe("approve --team flag", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(captured)) captured[key] = [];
+    for (const key of Object.keys(mockConfig)) delete mockConfig[key];
+    for (const key of Object.keys(mockTeams)) delete mockTeams[key];
+    vi.clearAllMocks();
+  });
+
+  it("approve accepts --team flag", async () => {
+    const otherTeam = { ...sampleTeam, id: "team-2", name: "beta" };
+    mockTeams["beta"] = otherTeam;
+    mockOrchestrator.approvePlan.mockResolvedValue(undefined);
+
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test", "--team", "beta"]);
+
+    expect(captured.success.some((s) => s.includes("approved"))).toBe(true);
+  });
+
+  it("approve shows error when --team specifies unknown team", async () => {
+    const cmd = createApproveCommand();
+    await cmd.parseAsync(["node", "test", "--team", "nonexistent"]);
+
+    expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
   });
 });
