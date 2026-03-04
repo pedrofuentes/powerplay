@@ -228,6 +228,8 @@ powerplay status                    # 5. Monitor progress
 | `powerplay update --check`              | Check for updates without installing                            |
 | `powerplay update channel <name>`       | Set update channel (stable, beta, edge)                         |
 
+> **Tip:** Task IDs shown by `powerplay status` are truncated to 8 characters. You can use these short IDs with any command that accepts a task ID (`tasks show`, `stop`, `approve`, etc.) — the CLI resolves partial IDs as long as they're unambiguous.
+
 ## Directory Trust
 
 When you first run `powerplay run` in a directory, you'll be prompted to trust it:
