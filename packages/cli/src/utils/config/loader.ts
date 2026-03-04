@@ -168,6 +168,7 @@ export function loadEffectiveConfig(dir: string = process.cwd()): EffectiveConfi
     defaultModel: projectConfig.defaultModel ?? globalConfig.defaultModel,
     sandboxPath: projectConfig.sandboxPath ?? globalConfig.sandboxPath,
     devMode: projectConfig.devMode ?? globalConfig.devMode,
+    tokenBudget: projectConfig.tokenBudget ?? globalConfig.tokenBudget,
     teamSource: "project",
     projectConfigPath: getProjectConfigPath(dir),
   };
