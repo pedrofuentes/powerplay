@@ -174,11 +174,17 @@ export function createRunCommand(): Command {
               info(`Would execute: [${task.status}] ${task.title}`);
               if (task.assignee) dim(`  Assignee: ${task.assignee}`);
               if (task.description) dim(`  Description: ${task.description}`);
+              if (task.dependencies?.length) {
+                dim(`  Depends on: ${task.dependencies.join(", ")}`);
+              }
             } else {
               info(`Approved tasks ready to execute: ${approved.length}`);
               for (const t of approved) {
                 info(`  • ${t.title} (${t.id})`);
                 if (t.assignee) dim(`    Assignee: ${t.assignee}`);
+                if (t.dependencies?.length) {
+                  dim(`    Depends on: ${t.dependencies.join(", ")}`);
+                }
               }
               if (pending.length > 0) {
                 console.log();
