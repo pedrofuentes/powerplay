@@ -133,7 +133,8 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 - **Always work on a feature branch** — never commit directly to `master`.
 - Create a descriptive branch before starting work: `git checkout -b feat/short-description` (or `fix/`, `chore/`, etc.).
 - Push the branch to GitHub: `git push origin <branch-name>`.
-- **Do NOT merge back to `master` until the user explicitly confirms.** After pushing, ask the user whether they want to merge the branch into `master`. Wait for their approval before proceeding with the merge.
+- **Before requesting merge approval**, review and update all relevant documentation (see the Documentation table below). This includes `README.md`, `ROADMAP.md`, `TESTING.md`, `CHANGELOG.md`, `SECURITY-REVIEW.md`, and any other affected files. Documentation updates must be committed to the feature branch before merging.
+- **Do NOT merge back to `master` until the user explicitly confirms.** After pushing (with docs updated), ask the user whether they want to merge the branch into `master`. Wait for their approval before proceeding with the merge.
 - To merge after approval: `git checkout master && git merge <branch-name> && git push origin master`.
 
 ### Commits
