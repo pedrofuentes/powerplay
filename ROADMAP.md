@@ -43,6 +43,8 @@
 - Upstream provider picker for Cloudflare with auth method choice
 - Model selection from provider's catalog
 - Domain-based team building with all presets shown upfront
+- Simplified init flow — removed duplicate "project type" and "tools" questions from team setup
+- Domain-aware directive examples — init prompts show relevant examples per team category (e.g., Marketing sees "product launch, ad campaign")
 - `powerplay models` command to list available models
 - `powerplay jobs` command for background job management
 - Streaming output renderer for real-time agent responses
@@ -84,12 +86,15 @@
 - Team export/import CLI commands (`powerplay team export`, `powerplay team import`) in JSON format
 - Project boundary detection — auto-detect project root via `package.json`, `.git`, `Cargo.toml`, etc.
 - Per-task cost estimation with token breakdown in execution summary
+- Dollar cost estimation with built-in model pricing (Anthropic, OpenAI) and user overrides via `modelPricing` config
 - Hard budget stop (`BudgetExceededError`) before each API call when over budget
 - Retry with exponential backoff on transient API errors during task execution
 - Session resume — agents remember prior context across CLI invocations
 - Agent output artifacts — files/commands tracked as structured artifacts
+- Task ID prefix matching — `TaskStore.findByPrefix()` resolves truncated IDs shown by `status`
+- Manager planning restricted to task tools only (`create_task`, `assign_task`, `set_dependency`) — prevents wasted iterations on status checks
 
-### Phase 10: Cost Safeguards
+### Phase 10: Cost Safeguards & Budget Tracking
 
 - Bounded manager loops — `decompose`, `streamDecompose`, `assignTasks`, `chat` capped at configurable `maxManagerIterations` (default: 20)
 - Budget re-check in all loops — `isOverBudget()` enforced after every API call in manager and orchestrator tool loops
@@ -101,11 +106,14 @@
 - Earlier context compression — default threshold lowered from 70% to 50% of context window
 - Project disk budget — `maxDiskUsageMB` (default: 500) per-project cumulative file write limit
 - All limits configurable via `OrchestratorOptions`, support `0` = unlimited with startup warning
+- Per-project token budget — `tokenBudget` and `tokenUsage` in `.powerplay.json` for cumulative cross-run budget tracking
+- AI-assisted pricing update — `powerplay config update-pricing` queries the AI for current model pricing
+- Budget and usage display in `powerplay status` — shows token usage, remaining budget, and estimated dollar cost
 - 9 new tests covering all safeguards
 
 ### Infrastructure
 
-- Test coverage expanded from 653 to 1898 tests
+- Test coverage expanded from 653 to 1966 tests
 - Background job system with worker process
 - `TESTING.md` documentation
 - CI pipeline with GitHub Actions (build, lint, test, coverage)
@@ -133,35 +141,47 @@
 - `CLAUDE.md` and `.github/copilot-instructions.md` for cross-tool agent support
 - Web error boundaries, Tailwind CSS migration, WCAG 2.1 AA accessibility
 - `eslint-plugin-jsx-a11y` for web accessibility linting
+- Dry-run output shows task dependencies (`Depends on: <taskIds>`)
+- Next-step hints after `approve` and `reject` commands (guides to `run`, `--dry-run`, `--budget`)
+- Model pricing system (`model-pricing.ts`) with built-in pricing for major models and user override support
 
 ### Phase 11: VP/Director UX & Multi-Team Experience
 
 _Goal: The human acts as VP/Director managing multiple teams across disciplines with proper oversight._
 
 #### Task Team-Scoping
+
 - [x] `teamId` field on Task schema (optional for backward compat)
 - [x] Team-scoped task queries: `TaskStore.listByTeam()`, `TaskStore.clearByTeam()`
 - [x] `TaskBoard.listTasks()` supports `teamId` filter
 - [x] `TaskBoard.clearByTeam()` for team-specific task clearing
 - [x] Orchestrator loads only team-scoped tasks from store
 - [x] Orchestrator stamps `teamId` on all created tasks
+- [x] `powerplay status` scoped to active team — uses `listByTeam()` instead of `list()`
+- [x] `powerplay status -t <name>` — explicit team override (same pattern as `chat --team`)
+- [x] `powerplay status` respects `.powerplay.json` project config for team resolution
+- [x] `powerplay run --dry-run` scoped to active team
 
 #### Plan Management
+
 - [x] `powerplay plan --fresh` — clear existing team tasks before planning
 - [x] `powerplay tasks clear` — manual team-scoped task wipe with confirmation
 - [x] `powerplay tasks list` — show tasks for active team only
 - [x] `powerplay tasks show <taskId>` — detailed task view (description, deps, assignee, timestamps)
 
 #### Execution Control
+
 - [x] `powerplay stop [taskId]` — stop specific or all in-progress tasks (sets back to approved)
 - [x] `powerplay reject --replan -r <reason>` — reject plan and auto-trigger replanning with feedback
 
 #### Cross-Team Experience
+
 - [x] `powerplay overview` — all teams at a glance with member counts and task stats
 - [x] `powerplay chat --team <name>` — chat with agents from any team
 - [x] `/team` hint in chat for cross-team switching
 
 #### Team Directives
+
 - [x] `DirectiveStore` persistence for team-wide standing instructions
 - [x] `powerplay directive add <text>` — set persistent team directive
 - [x] `powerplay directive list` — show active directives
@@ -169,11 +189,16 @@ _Goal: The human acts as VP/Director managing multiple teams across disciplines 
 - [x] Directives auto-injected into manager planning prompts
 
 #### Reporting & Visibility
+
 - [x] `powerplay history` — recent completed/rejected tasks with `--limit` option
 - [x] `powerplay agents stats` — per-agent task completion and failure counts
 - [x] `powerplay jobs watch <id>` — poll job until completion with live feedback
+- [x] Budget and token usage display in `powerplay status` — shows remaining budget, progress percentage
+- [x] Estimated dollar cost display in `powerplay status` — approximate cost based on model pricing
+- [x] `powerplay config update-pricing` — AI-assisted pricing update for model cost tracking
 
 #### Team Management
+
 - [x] `powerplay team edit <name> --add-role <roleId>` — add agent from role template
 - [x] `powerplay team edit <name> --remove-agent <agentId>` — remove agent by ID
 - [x] `powerplay reset` — wipe all data with double confirmation

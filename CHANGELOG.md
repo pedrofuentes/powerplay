@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `powerplay status` now respects `.powerplay.json` project config for team resolution (was only reading global config)
 - `powerplay run --dry-run` now correctly scopes tasks to the active team
 - Add `-t, --team <name>` flag to `powerplay status` for explicit team override
+- Simplified `powerplay init` flow — removed duplicate "project type" and "tools" questions
 
 ### Changed
 
@@ -120,6 +121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dollar cost estimation in execution summary — built-in pricing for major models (Anthropic, OpenAI), user overrides via `modelPricing` config
 - AI-assisted pricing update — `powerplay config update-pricing` queries the AI for current model pricing and saves to config
 - Per-project token budget — `tokenBudget` and `tokenUsage` fields in `.powerplay.json` for cumulative cross-run budget tracking; effective budget is `min(runBudget, projectRemaining)`
+- Budget and usage display in `powerplay status` — shows token usage, remaining budget, progress percentage, and estimated dollar cost
+- Token usage and estimated cost display in status (even without budget set) — shows cumulative tokens and approximate dollar value
 
 ### Fixed
 

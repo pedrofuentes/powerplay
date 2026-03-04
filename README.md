@@ -206,7 +206,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay status`                      | Show team and task dashboard (`-t <team>`, `-w`, `-i <sec>`)    |
 | `powerplay overview`                    | Cross-team overview with member counts and task stats           |
 | `powerplay history`                     | Show execution history (`--limit <n>`)                          |
-| `powerplay agents stats`               | Show per-agent performance stats                                |
+| `powerplay agents stats`                | Show per-agent performance stats                                |
 | `powerplay chat [agent]`                | Interactive chat with an agent (`--team <name>` for cross-team) |
 | `powerplay models`                      | List available AI models for the current provider               |
 | `powerplay directive add <text>`        | Add a persistent team directive                                 |

@@ -110,10 +110,7 @@ export async function setupTeam(
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-async function createTeamFromPreset(
-  teamName: string,
-  presetId: string,
-): Promise<void> {
+async function createTeamFromPreset(teamName: string, presetId: string): Promise<void> {
   const preset = loadTeamPreset(presetId);
 
   info(`Creating team "${teamName}" from preset "${preset.name}"...`);

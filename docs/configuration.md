@@ -214,14 +214,14 @@ When you run `powerplay plan` or `powerplay run`, the CLI automatically detects 
 
 ### Available Project Config Fields
 
-| Field          | Type              | Description                                             |
-| -------------- | ----------------- | ------------------------------------------------------- |
-| `team`         | string (required) | Team name to use for this project                       |
-| `provider`     | string            | Override global provider                                |
-| `defaultModel` | string            | Override global model                                   |
-| `sandboxPath`  | string            | Custom sandbox directory                                |
-| `devMode`      | boolean           | Enable dev mode for this project                        |
-| `tokenBudget`  | number            | Cumulative token limit for the project                  |
+| Field          | Type              | Description                                              |
+| -------------- | ----------------- | -------------------------------------------------------- |
+| `team`         | string (required) | Team name to use for this project                        |
+| `provider`     | string            | Override global provider                                 |
+| `defaultModel` | string            | Override global model                                    |
+| `sandboxPath`  | string            | Custom sandbox directory                                 |
+| `devMode`      | boolean           | Enable dev mode for this project                         |
+| `tokenBudget`  | number            | Cumulative token limit for the project                   |
 | `tokenUsage`   | number            | Cumulative tokens consumed (auto-updated after each run) |
 
 ---

@@ -229,9 +229,9 @@ describe("jobs command", () => {
 
       await vi.advanceTimersByTimeAsync(0);
 
-      expect(
-        captured.success.some((s) => s.includes("job-done") && s.includes("completed")),
-      ).toBe(true);
+      expect(captured.success.some((s) => s.includes("job-done") && s.includes("completed"))).toBe(
+        true,
+      );
     });
   });
 });
