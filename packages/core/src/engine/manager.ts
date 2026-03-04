@@ -228,16 +228,12 @@ export class ManagerAgent {
 
   /**
    * Returns a subset of tools suited for planning (decompose).
-   * Excludes messaging, approval, and completion tools that are
-   * irrelevant during planning and waste iterations.
+   * Excludes messaging, approval, status-checking, and completion tools
+   * that are irrelevant during planning and waste iterations.
+   * Task IDs are returned in create_task results, so check_status is not needed.
    */
   getPlanningTools(): ToolDefinition[] {
-    const planningToolNames = new Set([
-      "create_task",
-      "assign_task",
-      "set_dependency",
-      "check_status",
-    ]);
+    const planningToolNames = new Set(["create_task", "assign_task", "set_dependency"]);
     return this.getManagerTools().filter((t) => planningToolNames.has(t.name));
   }
 
@@ -532,8 +528,10 @@ Focus on creating tasks, assigning them, and setting dependencies. Do not ask th
       }
       iterations++;
 
+      const toolResultEntries: string[] = [];
       for (const call of currentToolCalls) {
         const toolResult = await this.handleToolCall(call.name, call.input);
+        toolResultEntries.push(`[${call.name}] Result: ${toolResult}`);
         const parsed = JSON.parse(toolResult);
         if (parsed.success && call.name === "create_task" && parsed.taskId) {
           const task = this.context.taskBoard.getTask(parsed.taskId);
@@ -545,7 +543,7 @@ Focus on creating tasks, assigning them, and setting dependencies. Do not ask th
       this.checkBudget();
 
       currentToolCalls = [];
-      const toolResultsSummary = `Tool calls processed. ${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
+      const toolResultsSummary = `Tool results:\n${toolResultEntries.join("\n")}\n\n${createdTasks.length} task(s) created so far. Continue if more tasks are needed, or confirm the breakdown is complete.`;
 
       for await (const event of this.executor.stream(sid, toolResultsSummary, tools)) {
         if (event.type === "tool_use") {
