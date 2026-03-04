@@ -6,6 +6,7 @@ const mockTaskStore = {
   list: vi.fn(() => []),
   listByTeam: vi.fn(() => []),
   get: vi.fn(() => null),
+  findByPrefix: vi.fn(() => null),
   save: vi.fn(),
   clearByTeam: vi.fn(),
   clear: vi.fn(),

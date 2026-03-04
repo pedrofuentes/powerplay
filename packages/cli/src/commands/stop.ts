@@ -19,7 +19,15 @@ export function createStopCommand(): Command {
         const taskStore = new TaskStore();
 
         if (taskId) {
-          const task = taskStore.get(taskId);
+          let task = taskStore.get(taskId);
+          if (!task) {
+            try {
+              task = taskStore.findByPrefix(taskId);
+            } catch (err) {
+              error(err instanceof Error ? err.message : String(err));
+              return;
+            }
+          }
           if (!task) {
             error(`Task "${taskId}" not found.`);
             return;

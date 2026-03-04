@@ -108,7 +108,17 @@ function createShowSubcommand(): Command {
     .action(async (taskId: string) => {
       try {
         const taskStore = new TaskStore();
-        const task = taskStore.get(taskId);
+        let task = taskStore.get(taskId);
+
+        // Fall back to prefix matching if exact match fails
+        if (!task) {
+          try {
+            task = taskStore.findByPrefix(taskId);
+          } catch (err) {
+            error(err instanceof Error ? err.message : String(err));
+            return;
+          }
+        }
 
         if (!task) {
           error(`Task "${taskId}" not found.`);

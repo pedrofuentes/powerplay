@@ -6,6 +6,7 @@ const mockTaskStore = {
   list: vi.fn(() => []),
   listByTeam: vi.fn(() => []),
   get: vi.fn(() => null),
+  findByPrefix: vi.fn(() => null),
   clearByTeam: vi.fn(),
   clear: vi.fn(),
 };
@@ -271,11 +272,46 @@ describe("powerplay tasks show", () => {
 
   it("shows error for invalid ID", async () => {
     mockTaskStore.get.mockReturnValue(null);
+    mockTaskStore.findByPrefix.mockReturnValue(null);
 
     const cmd = createTasksCommand();
     await cmd.parseAsync(["node", "test", "show", "nonexistent"]);
 
     expect(mockTaskStore.get).toHaveBeenCalledWith("nonexistent");
     expect(captured.error.some((m) => m.toLowerCase().includes("not found"))).toBe(true);
+  });
+
+  it("resolves truncated ID via prefix matching", async () => {
+    mockTaskStore.get.mockReturnValue(null); // exact match fails
+    mockTaskStore.findByPrefix.mockReturnValue({
+      id: "abc12345xyz",
+      title: "Build API",
+      description: "Build the REST API",
+      status: "pending",
+      priority: "medium",
+      assignee: "dev-1",
+      dependencies: [],
+      createdAt: new Date("2025-06-01T00:00:00.000Z"),
+      updatedAt: new Date("2025-06-02T00:00:00.000Z"),
+    });
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "abc12345"]);
+
+    expect(mockTaskStore.get).toHaveBeenCalledWith("abc12345");
+    expect(mockTaskStore.findByPrefix).toHaveBeenCalledWith("abc12345");
+    expect(captured.header.some((h) => h.includes("Build API"))).toBe(true);
+  });
+
+  it("shows error for ambiguous prefix", async () => {
+    mockTaskStore.get.mockReturnValue(null);
+    mockTaskStore.findByPrefix.mockImplementation(() => {
+      throw new Error('Ambiguous task ID prefix "abc" matches 2 tasks: abc123, abc456');
+    });
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "abc"]);
+
+    expect(captured.error.some((m) => m.toLowerCase().includes("ambiguous"))).toBe(true);
   });
 });
