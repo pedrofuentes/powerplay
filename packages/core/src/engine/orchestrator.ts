@@ -739,6 +739,29 @@ export class Orchestrator {
     return `\n${lines.join("\n")}\n`;
   }
 
+  /**
+   * Build collaboration context that tells the agent about their teammates and how to collaborate.
+   * Only injected when the team has more than one member (besides the executing agent).
+   */
+  private buildCollaborationContext(agentId: string): string {
+    const teammates = this.team.members.filter((m) => m.agent.id !== agentId).map((m) => m.agent);
+
+    if (teammates.length === 0) return "";
+
+    const memberLines = teammates.map((t) => `- ${t.name} (${t.role.title}, id: ${t.id})`);
+
+    return `
+🤝 Your teammates:
+${memberLines.join("\n")}
+
+You can collaborate using these tools:
+- send_message: message a teammate (use type "help_request" to ask for expert input and get an immediate response)
+- check_messages: see messages from teammates
+- list_team: see team members and their current status
+- scratchpad_write/read/append: share notes and decisions with the team
+`;
+  }
+
   // ── Agent Communication Tools ─────────────────────────────────────────
 
   /** Tool definitions available to worker agents for inter-agent communication. */
@@ -1665,12 +1688,15 @@ Please provide a concise, helpful answer.`;
     // Inject waiting awareness context
     const waitingContext = this.buildWaitingContext(agentDef.id, task);
 
+    // Inject collaboration context (teammate info + tool guidance)
+    const collaborationContext = this.buildCollaborationContext(agentDef.id);
+
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-${knowledgeContext}${messageContext}${waitingContext}
+${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}
 Provide a detailed result of your work.`;
 
     // Audit the agent interaction
