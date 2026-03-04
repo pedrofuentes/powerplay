@@ -20,6 +20,7 @@ import {
   createProvider,
   TokenTracker,
   type OrchestratorEvent,
+  type ModelPricing,
   SecurityManager,
   getDefaultSecurityPolicy,
   detectProjectRoot,
@@ -255,6 +256,7 @@ export function createRunCommand(): Command {
             securityManager,
             workingDirectory,
             tokenTracker,
+            modelPricing: parseModelPricing(config.modelPricing),
           });
 
           if (taskId && opts.stream) {
@@ -295,4 +297,23 @@ export function createRunCommand(): Command {
         }
       },
     );
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Parse config modelPricing strings ("3.00/15.00") into ModelPricing objects. */
+function parseModelPricing(raw?: Record<string, string>): Record<string, ModelPricing> | undefined {
+  if (!raw) return undefined;
+  const result: Record<string, ModelPricing> = {};
+  for (const [model, value] of Object.entries(raw)) {
+    const parts = value.split("/");
+    if (parts.length === 2) {
+      const inputPer1M = parseFloat(parts[0]);
+      const outputPer1M = parseFloat(parts[1]);
+      if (!isNaN(inputPer1M) && !isNaN(outputPer1M)) {
+        result[model] = { inputPer1M, outputPer1M };
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
 }

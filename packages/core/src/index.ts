@@ -76,6 +76,13 @@ export type { CircuitBreakerOptions } from "./engine/circuit-breaker.js";
 export { streamToSSE, formatSSEData, collectStream } from "./engine/streaming.js";
 export { MemoryManager, SUMMARY_MARKER } from "./engine/memory.js";
 export { TokenTracker, type TokenUsage, type UsageSummary } from "./engine/token-tracker.js";
+export {
+  DEFAULT_PRICING,
+  calculateCost,
+  resolveModelPricing,
+  type ModelPricing,
+  type CostEstimate,
+} from "./engine/model-pricing.js";
 
 export {
   PluginRegistry,

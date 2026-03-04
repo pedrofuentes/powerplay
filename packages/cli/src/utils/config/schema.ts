@@ -45,6 +45,8 @@ export const CliConfigSchema = z
     unprotectedFiles: z.array(z.string()).optional(),
     /** Protect git-tracked files more strictly */
     protectGitTracked: z.boolean().optional(),
+    /** User-configured model pricing overrides: model ID → "inputPer1M/outputPer1M" */
+    modelPricing: z.record(z.string(), z.string()).optional(),
   })
   .strict();
 
