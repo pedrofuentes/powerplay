@@ -33,6 +33,7 @@ import type { SecurityManager } from "../security/manager.js";
 import { logger } from "../logger.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
+import { resolveModelPricing, calculateCost, type ModelPricing } from "./model-pricing.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -96,6 +97,8 @@ export interface OrchestratorOptions {
   circuitBreakerThreshold?: number;
   /** Max disk usage in MB for all agent file writes in the project. 0 = unlimited. Default: 500 */
   maxDiskUsageMB?: number;
+  /** User-configured model pricing overrides (model ID → pricing). */
+  modelPricing?: Record<string, ModelPricing>;
 }
 
 // ── Orchestrator ────────────────────────────────────────────────────────────
@@ -125,6 +128,8 @@ export class Orchestrator {
   private taskCosts: Map<string, { inputTokens: number; outputTokens: number }> = new Map();
   private executingTasks: Set<string> = new Set();
   private tokenTracker?: TokenTracker;
+  private defaultModel?: string;
+  private modelPricing?: Record<string, ModelPricing>;
   private correlationId: string = nanoid();
 
   // Cost safeguard limits (0 = unlimited)
@@ -176,6 +181,8 @@ export class Orchestrator {
       memoryOptions = options.memoryOptions;
       this.securityManager = options.securityManager;
       resolvedTokenTracker = options.tokenTracker;
+      this.defaultModel = options.defaultModel;
+      this.modelPricing = options.modelPricing;
 
       // Store cost safeguard limits
       this.maxManagerIterations = options.maxManagerIterations ?? 20;
@@ -949,15 +956,29 @@ export class Orchestrator {
 
     // Append per-task cost breakdown if any costs were recorded
     if (this.taskCosts.size > 0) {
-      const costLines = Array.from(this.taskCosts.entries()).map(
-        ([id, cost]) => `  ${id}: ${cost.inputTokens} input / ${cost.outputTokens} output`,
-      );
+      const pricing = this.defaultModel
+        ? resolveModelPricing(this.defaultModel, this.modelPricing)
+        : null;
+
+      const costLines = Array.from(this.taskCosts.entries()).map(([id, cost]) => {
+        let line = `  ${id}: ${cost.inputTokens} input / ${cost.outputTokens} output`;
+        if (pricing) {
+          const estimate = calculateCost(cost.inputTokens, cost.outputTokens, pricing);
+          line += ` (~$${estimate.totalCost.toFixed(4)})`;
+        }
+        return line;
+      });
       const totalInput = Array.from(this.taskCosts.values()).reduce((s, c) => s + c.inputTokens, 0);
       const totalOutput = Array.from(this.taskCosts.values()).reduce(
         (s, c) => s + c.outputTokens,
         0,
       );
-      summary += `\n\nToken usage per task:\n${costLines.join("\n")}\n  Total: ${totalInput} input / ${totalOutput} output`;
+      let totalLine = `  Total: ${totalInput} input / ${totalOutput} output`;
+      if (pricing) {
+        const totalEstimate = calculateCost(totalInput, totalOutput, pricing);
+        totalLine += ` (~$${totalEstimate.totalCost.toFixed(4)})`;
+      }
+      summary += `\n\nToken usage per task:\n${costLines.join("\n")}\n${totalLine}`;
     }
 
     this.log("Execution completed", { completedTaskCount: completedTasks.length });
