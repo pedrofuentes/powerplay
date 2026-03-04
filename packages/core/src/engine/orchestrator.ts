@@ -1594,12 +1594,15 @@ Please provide a concise, helpful answer.`;
             const taskStartTime = Date.now();
             const result = await this.runTaskWithRetry(task.id);
 
-            // Accumulate per-task token costs
+            // Accumulate per-task token costs (safe: each task.id is unique in a batch)
+            const taskTokenUsage = this.taskCosts.get(task.id) ?? {
+              inputTokens: 0,
+              outputTokens: 0,
+            };
             if (result.usage) {
-              const existing = this.taskCosts.get(task.id) ?? { inputTokens: 0, outputTokens: 0 };
-              existing.inputTokens += result.usage.inputTokens;
-              existing.outputTokens += result.usage.outputTokens;
-              this.taskCosts.set(task.id, existing);
+              taskTokenUsage.inputTokens += result.usage.inputTokens;
+              taskTokenUsage.outputTokens += result.usage.outputTokens;
+              this.taskCosts.set(task.id, taskTokenUsage);
             }
 
             const taskDurationMs = Date.now() - taskStartTime;
@@ -1630,13 +1633,16 @@ Please provide a concise, helpful answer.`;
                 reviewer.agent,
               );
 
-              // Complete after review
+              // Complete after review (persist token usage from execution)
+              const finalUsage = this.taskCosts.get(task.id);
               this.taskBoard.complete(
                 task.id,
                 reviewResult.response || result.response || "Task completed",
+                finalUsage,
               );
             } else {
-              this.taskBoard.complete(task.id, result.response || "Task completed");
+              const finalUsage = this.taskCosts.get(task.id);
+              this.taskBoard.complete(task.id, result.response || "Task completed", finalUsage);
             }
             this.persistTask(task.id);
 

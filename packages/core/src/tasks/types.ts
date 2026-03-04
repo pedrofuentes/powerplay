@@ -43,6 +43,13 @@ export const TaskSchema = z.object({
   teamId: z.string().optional(),
   /** Unique execution ID to prevent duplicate execution on crash/retry */
   executionId: z.string().optional(),
+  /** Token usage from the last execution (persisted for cost estimation) */
+  tokenUsage: z
+    .object({
+      inputTokens: z.number().int().nonnegative(),
+      outputTokens: z.number().int().nonnegative(),
+    })
+    .optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

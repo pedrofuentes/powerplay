@@ -241,7 +241,11 @@ export class TaskBoard {
     return updated;
   }
 
-  complete(id: string, result: string): Task {
+  complete(
+    id: string,
+    result: string,
+    tokenUsage?: { inputTokens: number; outputTokens: number },
+  ): Task {
     const existing = this.getTaskOrThrow(id);
     this.validateTransition(existing.status, "completed");
 
@@ -249,6 +253,7 @@ export class TaskBoard {
       ...existing,
       status: "completed",
       result,
+      tokenUsage: tokenUsage ?? existing.tokenUsage,
       updatedAt: new Date(),
     });
 

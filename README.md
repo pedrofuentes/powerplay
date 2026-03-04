@@ -222,6 +222,10 @@ powerplay status                    # 5. Monitor progress
 | `powerplay approve [taskId]`            | Approve planned tasks                                                   |
 | `powerplay reject [taskId] -r <reason>` | Reject with feedback (`--replan` to auto-trigger replanning)            |
 | `powerplay run [taskId]`                | Execute approved tasks (background by default, `--foreground` for live) |
+| `powerplay run --estimate`              | Show pre-execution cost estimate and exit                               |
+| `powerplay run --dry-run`               | Preview tasks + cost estimate without making AI calls                   |
+| `powerplay run --cost-limit <$>`        | Abort if estimated cost exceeds dollar amount                           |
+| `powerplay run -y`                      | Skip pre-execution cost confirmation prompt                             |
 | `powerplay tasks list`                  | List tasks for the active team                                          |
 | `powerplay tasks show <taskId>`         | Show detailed task view (description, deps, assignee)                   |
 | `powerplay tasks clear`                 | Clear all tasks for the active team                                     |
@@ -599,6 +603,15 @@ POWERPLAY_LOG_LEVEL=DEBUG powerplay status
 
 # Dry-run mode — preview task execution without AI calls
 powerplay run --dry-run
+
+# Cost estimation — preview estimated cost and exit
+powerplay run --estimate
+
+# Auto-confirm — skip cost confirmation prompt
+powerplay run --foreground --yes
+
+# Cost limit — abort if estimate exceeds threshold
+powerplay run --foreground --cost-limit 5.00
 ```
 
 > **Windows (PowerShell):**
@@ -617,7 +630,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (2143 tests, fully offline)
+pnpm test              # Unit tests (2170 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -655,10 +668,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1296     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 758      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/core` | 1316     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/cli`  | 765      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2143** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2170** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

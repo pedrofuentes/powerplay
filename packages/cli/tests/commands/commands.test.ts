@@ -205,6 +205,14 @@ vi.mock("@powerplay/core", () => ({
   })),
   TokenTracker: vi.fn(() => ({})),
   detectProjectRoot: vi.fn(() => null),
+  resolveModelPricing: vi.fn(() => ({ inputPer1M: 3.0, outputPer1M: 15.0 })),
+  estimateExecutionCost: vi.fn(() => ({
+    tasks: [],
+    total: { inputCost: 0, outputCost: 0, totalCost: 0 },
+    totalTokens: 0,
+    confidence: "low",
+    historicalTaskCount: 0,
+  })),
 }));
 
 vi.mock("node:fs", () => ({
@@ -637,7 +645,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       expect(mockOrchestrator.execute).toHaveBeenCalled();
       expect(captured.success.some((s) => s.includes("complete"))).toBe(true);
@@ -679,7 +687,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       expect(mockOrchestrator.subscribe).toHaveBeenCalled();
     });
@@ -882,7 +890,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream", "--yes"]);
 
       expect(captured.dim.some((d) => d.includes("Project budget:"))).toBe(true);
       expect(captured.dim.some((d) => d.includes("100,000") && d.includes("500,000"))).toBe(true);
@@ -904,7 +912,15 @@ describe("CLI commands", () => {
 
       const cmd = createRunCommand();
       // Run budget is 100K but project only has 50K remaining
-      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream", "--budget", "100000"]);
+      await cmd.parseAsync([
+        "node",
+        "test",
+        "--foreground",
+        "--no-stream",
+        "--yes",
+        "--budget",
+        "100000",
+      ]);
 
       // Should show 50K budget (the tighter constraint)
       expect(captured.dim.some((d) => d.includes("50,000") && d.includes("tokens"))).toBe(true);
@@ -924,7 +940,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--no-stream", "--yes"]);
 
       expect(saveProjectConfig).toHaveBeenCalled();
     });
@@ -973,7 +989,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--trust", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--trust", "--foreground", "--yes"]);
 
       expect(mockOrchestrator.execute).toHaveBeenCalled();
       expect(captured.success.some((s) => s.includes("complete"))).toBe(true);
@@ -993,7 +1009,7 @@ describe("CLI commands", () => {
 
       const { TokenTracker } = await import("@powerplay/core");
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground", "--budget", "10000"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes", "--budget", "10000"]);
 
       expect(TokenTracker).toHaveBeenCalledWith(10000);
       expect(captured.dim.some((d) => d.includes("Token budget for this run:"))).toBe(true);
@@ -1014,7 +1030,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       expect(captured.dim.some((d) => d.includes("Dev mode: file operations sandboxed"))).toBe(
         true,
@@ -1034,7 +1050,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       expect(mkdirSync).toHaveBeenCalled();
     });
@@ -1050,7 +1066,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       // Should proceed despite directory not being trusted (dev mode skips trust check)
       expect(mockOrchestrator.execute).toHaveBeenCalled();
@@ -1069,7 +1085,7 @@ describe("CLI commands", () => {
       mockOrchestrator.execute.mockResolvedValue(undefined);
 
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       expect(captured.dim.some((d) => d.includes(".powerplay.json"))).toBe(true);
     });
@@ -1105,7 +1121,7 @@ describe("CLI commands", () => {
 
       const { delegateToWorker } = await import("../../src/utils/jobs.js");
       const cmd = createRunCommand();
-      await cmd.parseAsync(["node", "test", "--foreground"]);
+      await cmd.parseAsync(["node", "test", "--foreground", "--yes"]);
 
       expect(delegateToWorker).not.toHaveBeenCalled();
       expect(mockOrchestrator.execute).toHaveBeenCalled();

@@ -441,7 +441,7 @@ _What breaks at 20 agents, 500 tasks, or large projects — address before produ
 
 - [ ] **Session partitioning** — start fresh sessions per task batch instead of unbounded history growth; carry forward only core + consolidated memories
 - [ ] **Batch task creation** — manager outputs a structured JSON plan in one LLM call instead of calling `create_task` 50 times sequentially (quadratic cost reduction)
-- [ ] **Pre-execution cost estimation** — estimate total cost before `execute()` based on average tokens-per-task from history; prompt user "Estimated cost: $12.50 for 200 tasks. Proceed?"
+- [x] **Pre-execution cost estimation** — estimate total cost before `execute()` based on average tokens-per-task from history; prompt user "Estimated cost: $12.50 for 200 tasks. Proceed?"
 - [ ] **Decentralized task claiming** — agents claim tasks from a skill-matched queue instead of manager assigning each one; manager sets priorities and reviews, team self-organizes
 - [ ] **Worker process execution** — run agents in separate worker processes (`worker.ts`) for true parallel execution; current `execSync` blocks the event loop for all agents
 - [ ] **Single-file persistence** — intermediate step before SQLite: store all tasks in one `tasks.json` instead of 1000 individual files; eliminates `readdir` + `readFile` × N on every `list()` call
@@ -452,7 +452,7 @@ _What breaks at 20 agents, 500 tasks, or large projects — address before produ
 
 _Race conditions and data integrity issues in the parallel execution engine — fix before production use._
 
-- [ ] **Token/cost tracking race condition** — non-atomic read-modify-write on `taskCosts` Map during `Promise.all()` batch execution; concurrent tasks can lose cost updates. Fix: accumulate costs locally per task, merge after batch completes
+- [x] **Token/cost tracking race condition** — non-atomic read-modify-write on `taskCosts` Map during `Promise.all()` batch execution; concurrent tasks can lose cost updates. Fix: accumulate costs locally per task, merge after batch completes
 - [x] **Session history corruption during help requests** — ~~help requests mutate the same `session.history` array concurrently with the main task; memory compression also mutates in-place. Fix: clone history for help request sessions~~ Fixed: help requests now use ephemeral isolated sessions, cleaned up after response
 - [ ] **Circuit breaker failure count not reset** — when circuit reopens after cooldown, failure counter isn't cleared; a single new failure immediately re-opens. Sub-threshold failures never decay. Fix: reset count on open→half-open→closed transition; add time-based decay
 - [ ] **Per-task token isolation** — global `TokenTracker` doesn't tag tokens by taskId; no per-task `TokenTracker` exists. `maxTokensPerTask` cannot be reliably enforced during parallel execution. Fix: create per-task trackers that roll up to global
