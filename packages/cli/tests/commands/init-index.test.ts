@@ -104,7 +104,7 @@ vi.mock("../../src/commands/init/model.js", () => ({
 }));
 
 vi.mock("../../src/commands/init/team.js", () => ({
-  setupTeam: vi.fn(async () => "test-team"),
+  setupTeam: vi.fn(async () => ({ teamName: "test-team", category: "engineering" })),
 }));
 
 // ── Imports after mocks ─────────────────────────────────────────────────────
@@ -165,15 +165,17 @@ describe("init command (index.ts)", () => {
       type: "anthropic",
       apiKey: "test-key",
     } as never);
-    vi.mocked(setupTeam).mockResolvedValue("test-team");
+    vi.mocked(setupTeam).mockResolvedValue({ teamName: "test-team", category: "engineering" });
     vi.mocked(hasProjectConfig).mockReturnValue(false);
     mockTeamStore.list.mockReturnValue([
-      { id: "id-a", name: "team-a" },
-      { id: "id-b", name: "team-b" },
+      { id: "id-a", name: "team-a", manager: { role: { category: "engineering" } } },
+      { id: "id-b", name: "team-b", manager: { role: { category: "marketing" } } },
     ]);
     mockTeamStore.findByName.mockImplementation((name: string) => {
-      if (name === "team-a") return { id: "id-a", name: "team-a" };
-      if (name === "team-b") return { id: "id-b", name: "team-b" };
+      if (name === "team-a")
+        return { id: "id-a", name: "team-a", manager: { role: { category: "engineering" } } };
+      if (name === "team-b")
+        return { id: "id-b", name: "team-b", manager: { role: { category: "marketing" } } };
       if (name === "test-team") return { id: "id-test", name: "test-team" };
       return null;
     });
@@ -232,7 +234,7 @@ describe("init command (index.ts)", () => {
 
     it("shows Setup Complete when setupTeam returns team name", async () => {
       mockTeamStore.list.mockReturnValueOnce([]);
-      vi.mocked(setupTeam).mockResolvedValueOnce("my-team");
+      vi.mocked(setupTeam).mockResolvedValueOnce({ teamName: "my-team", category: "engineering" });
       mockTeamStore.findByName.mockReturnValue({ id: "id-my", name: "my-team" });
       // answers: decline reconfig, project type, tech stack
       setRlAnswers(["n", "", ""]);
@@ -309,8 +311,8 @@ describe("init command (index.ts)", () => {
 
     // ── Directive tests ──────────────────────────────────────────────────
 
-    it("saves project type and tech stack as directives", async () => {
-      // answers: decline reconfig, pick team 1, project type, tech stack
+    it("saves project type and tools as directives", async () => {
+      // answers: decline reconfig, pick team 1, project type, tools
       setRlAnswers(["n", "1", "web app", "React, TypeScript"]);
 
       const cmd = createInitCommand();
@@ -321,7 +323,10 @@ describe("init command (index.ts)", () => {
         expect.objectContaining({ teamId: "id-a", content: "Project type: web app" }),
       );
       expect(mockDirectiveStore.save).toHaveBeenCalledWith(
-        expect.objectContaining({ teamId: "id-a", content: "Tech stack: React, TypeScript" }),
+        expect.objectContaining({
+          teamId: "id-a",
+          content: "Tools or tech stack: React, TypeScript",
+        }),
       );
       expect(captured.success.some((m) => m.includes("directives"))).toBe(true);
     });
@@ -336,8 +341,8 @@ describe("init command (index.ts)", () => {
       expect(mockDirectiveStore.save).not.toHaveBeenCalled();
     });
 
-    it("saves only project type directive when tech stack is empty", async () => {
-      // answers: decline reconfig, pick team 1, project type, empty tech stack
+    it("saves only project type directive when tools are empty", async () => {
+      // answers: decline reconfig, pick team 1, project type, empty tools
       setRlAnswers(["n", "1", "API", ""]);
 
       const cmd = createInitCommand();
@@ -351,8 +356,7 @@ describe("init command (index.ts)", () => {
 
     it("runs setupTeam directly when no teams exist", async () => {
       mockTeamStore.list.mockReturnValueOnce([]);
-      vi.mocked(setupTeam).mockResolvedValueOnce("new-team");
-      mockTeamStore.findByName.mockReturnValue({ id: "id-new", name: "new-team" });
+      vi.mocked(setupTeam).mockResolvedValueOnce({ teamName: "new-team", category: "engineering" });
       // answers: decline reconfig, project type, tech stack
       setRlAnswers(["n", "", ""]);
 
@@ -468,7 +472,7 @@ describe("init command (index.ts)", () => {
     });
 
     it("shows next steps on successful team setup", async () => {
-      vi.mocked(setupTeam).mockResolvedValueOnce("new-team");
+      vi.mocked(setupTeam).mockResolvedValueOnce({ teamName: "new-team", category: "engineering" });
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["team"], { from: "user" });
@@ -592,8 +596,8 @@ describe("init command (index.ts)", () => {
       );
     });
 
-    it("creates directives from project type and tech stack", async () => {
-      // answers: team "1", provider override "n", model override "n", project type, tech stack
+    it("creates directives from project type and tools", async () => {
+      // answers: team "1", provider override "n", model override "n", project type, tools
       setRlAnswers(["1", "n", "n", "web app", "React, TypeScript"]);
 
       const cmd = createInitCommand();
@@ -604,7 +608,10 @@ describe("init command (index.ts)", () => {
         expect.objectContaining({ teamId: "id-a", content: "Project type: web app" }),
       );
       expect(mockDirectiveStore.save).toHaveBeenCalledWith(
-        expect.objectContaining({ teamId: "id-a", content: "Tech stack: React, TypeScript" }),
+        expect.objectContaining({
+          teamId: "id-a",
+          content: "Tools or tech stack: React, TypeScript",
+        }),
       );
       expect(captured.success.some((m) => m.includes("directives"))).toBe(true);
     });

@@ -31,12 +31,12 @@ const DOMAIN_CHOICES: Array<{
 // ── Team setup helper ───────────────────────────────────────────────────────
 
 /**
- * Interactive team setup: domain selection, project info, and team creation.
- * Returns the team name if successful, undefined otherwise.
+ * Interactive team setup: domain selection and team creation.
+ * Returns the team name and selected category if successful, undefined otherwise.
  */
 export async function setupTeam(
   rl: ReturnType<typeof createInterface>,
-): Promise<string | undefined> {
+): Promise<{ teamName: string; category: RoleCategory | "custom" } | undefined> {
   try {
     // Step 1: Ask domain
     info("What kind of team are you building?");
@@ -101,7 +101,7 @@ export async function setupTeam(
       await createCustomTeam(rl, teamName);
     }
 
-    return teamName;
+    return { teamName, category: selectedCategory };
   } catch (err) {
     error(`Team setup failed: ${err instanceof Error ? err.message : String(err)}`);
     return undefined;

@@ -13,22 +13,55 @@ import {
   type ProjectConfig,
 } from "../../utils/config.js";
 import { header, success, error, info, warn, dim } from "../../utils/output.js";
-import { CopilotProvider, DirectiveStore } from "@powerplay/core";
+import { CopilotProvider, DirectiveStore, type RoleCategory } from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
 import { setupProvider } from "./provider.js";
 import { setupModel } from "./model.js";
 import { setupTeam } from "./team.js";
 import { nanoid } from "nanoid";
 
+// ── Domain-specific prompt examples ─────────────────────────────────────────
+
+const DOMAIN_EXAMPLES: Record<
+  string,
+  { projectTypes: string; toolsLabel: string; toolsExamples: string }
+> = {
+  engineering: {
+    projectTypes: "web app, API, mobile app",
+    toolsLabel: "Tools or tech stack",
+    toolsExamples: "React, TypeScript, Node.js",
+  },
+  research: {
+    projectTypes: "market analysis, user research, competitive audit",
+    toolsLabel: "Tools or methodologies",
+    toolsExamples: "surveys, data analytics, Python",
+  },
+  content: {
+    projectTypes: "blog series, documentation, social media content",
+    toolsLabel: "Tools or platforms",
+    toolsExamples: "WordPress, Medium, Notion",
+  },
+  design: {
+    projectTypes: "brand identity, UI redesign, marketing materials",
+    toolsLabel: "Tools or platforms",
+    toolsExamples: "Figma, Adobe Creative Suite, Sketch",
+  },
+  marketing: {
+    projectTypes: "product launch, ad campaign, SEO strategy",
+    toolsLabel: "Tools or platforms",
+    toolsExamples: "HubSpot, Google Ads, Mailchimp",
+  },
+};
+
 // ── Shared helpers ──────────────────────────────────────────────────────────
 
 /**
  * Show team picker: existing teams + "Create new team" option.
- * Returns the selected team name, or undefined if creation failed.
+ * Returns the selected team name and optional category, or undefined if creation failed.
  */
 async function selectOrCreateTeam(
   rl: ReturnType<typeof createInterface>,
-): Promise<string | undefined> {
+): Promise<{ teamName: string; category?: RoleCategory | "custom" } | undefined> {
   const teamStore = getTeamStore();
   const existingTeams = teamStore.list();
 
@@ -48,7 +81,11 @@ async function selectOrCreateTeam(
       config.activeTeamId = existingTeams[idx].id;
       saveConfig(config);
       success(`Using team "${teamName}".`);
-      return teamName;
+
+      // Infer category from the team's manager role
+      const team = existingTeams[idx];
+      const category = (team.manager?.role?.category as RoleCategory) ?? undefined;
+      return { teamName, category };
     }
     // Fall through to create new team
   }
@@ -130,21 +167,29 @@ async function setupProjectConfig(
 }
 
 /**
- * Ask project type & tech stack, save as team directives.
+ * Ask project type & tools, save as team directives.
+ * Uses domain-specific examples when category is provided.
  */
 async function setupProjectDirectives(
   rl: ReturnType<typeof createInterface>,
   teamName: string,
+  category?: string,
 ): Promise<void> {
-  const projectType = (
-    await rl.question("What type of project? (e.g., web app, API, mobile app): ")
-  ).trim();
-  const techStack = (
-    await rl.question("Tools or tech stack? (e.g., React, TypeScript, Node.js): ")
-  ).trim();
+  const examples = category ? DOMAIN_EXAMPLES[category] : undefined;
+
+  const projectTypePrompt = examples
+    ? `What type of project? (e.g., ${examples.projectTypes}): `
+    : "What type of project? ";
+  const projectType = (await rl.question(projectTypePrompt)).trim();
+
+  const toolsLabel = examples?.toolsLabel ?? "Tools or platforms";
+  const toolsPrompt = examples
+    ? `${toolsLabel}? (e.g., ${examples.toolsExamples}): `
+    : `${toolsLabel}? `;
+  const tools = (await rl.question(toolsPrompt)).trim();
 
   const team = getTeamStore().findByName(teamName);
-  if (team && (projectType || techStack)) {
+  if (team && (projectType || tools)) {
     const directiveStore = new DirectiveStore();
     if (projectType) {
       directiveStore.save({
@@ -154,11 +199,11 @@ async function setupProjectDirectives(
         createdAt: new Date().toISOString(),
       });
     }
-    if (techStack) {
+    if (tools) {
       directiveStore.save({
         id: nanoid(),
         teamId: team.id,
-        content: `Tech stack: ${techStack}`,
+        content: `${examples?.toolsLabel ?? "Tools"}: ${tools}`,
         createdAt: new Date().toISOString(),
       });
     }
@@ -246,11 +291,11 @@ export function createInitCommand(): Command {
           console.log();
         }
 
-        const teamName = await setupTeam(rl);
+        const result = await setupTeam(rl);
 
-        if (teamName) {
+        if (result) {
           console.log();
-          success(`Team "${teamName}" is ready.`);
+          success(`Team "${result.teamName}" is ready.`);
           console.log();
           info("Next steps:");
           dim("  powerplay status          — View your team");
@@ -341,18 +386,18 @@ export function createInitCommand(): Command {
         console.log();
 
         // Select or create team
-        const teamName = await selectOrCreateTeam(rl);
-        if (!teamName) return;
+        const result = await selectOrCreateTeam(rl);
+        if (!result) return;
 
         console.log();
 
         // Create .powerplay.json with provider/model override options
-        await setupProjectConfig(rl, teamName, { offerOverrides: true });
+        await setupProjectConfig(rl, result.teamName, { offerOverrides: true });
 
         console.log();
 
         // Project directives
-        await setupProjectDirectives(rl, teamName);
+        await setupProjectDirectives(rl, result.teamName, result.category);
 
         console.log();
         dim('Run: powerplay plan "<your objective>"');
@@ -402,22 +447,22 @@ export function createInitCommand(): Command {
       console.log();
 
       // Step 2: Team setup — pick existing or create new
-      const teamName = await selectOrCreateTeam(rl);
+      const result = await selectOrCreateTeam(rl);
 
-      if (teamName) {
+      if (result) {
         console.log();
 
         // Step 3: Project config — create .powerplay.json
-        await setupProjectConfig(rl, teamName);
+        await setupProjectConfig(rl, result.teamName);
 
-        // Step 4: Directives — project type & tech stack
+        // Step 4: Directives — project type & tools
         console.log();
-        await setupProjectDirectives(rl, teamName);
+        await setupProjectDirectives(rl, result.teamName, result.category);
 
         // Step 5: Done
         console.log();
         header("Setup Complete");
-        success(`Team "${teamName}" is ready.`);
+        success(`Team "${result.teamName}" is ready.`);
         console.log();
         info("Next steps:");
         dim("  powerplay status          — View your team");
