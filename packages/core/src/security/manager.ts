@@ -501,12 +501,22 @@ export class SecurityManager {
    */
   private isBuiltInTool(name: string): boolean {
     const builtIns = [
+      // Manager tools
       "create_task",
       "assign_task",
       "check_status",
       "set_dependencies",
       "mark_complete",
       "list_agents",
+      // Agent communication tools
+      "send_message",
+      "check_messages",
+      "list_team",
+      // Agent scratchpad tools
+      "scratchpad_write",
+      "scratchpad_read",
+      "scratchpad_append",
+      "scratchpad_list",
     ];
     return builtIns.includes(name);
   }
