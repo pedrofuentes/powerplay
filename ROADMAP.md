@@ -372,6 +372,10 @@ _Goal: Powerplay becomes extensible and integratable._
 - [ ] Trust inheritance visualization in `security status`
 - [ ] Integrate protected file checks into file system validator
 - [ ] Integrate git-tracked protection into file operations
+- [ ] **CLI Zod input validation** — add Zod schemas for all CLI command options (budget, taskId, team name, etc.); validate before passing to core
+- [ ] **Command denylist hardening** — normalize whitespace before pattern matching; use word-boundary regex; block shell metacharacters (`|`, `;`, `&`, `$()`, backticks) in strict mode
+- [ ] **Sandbox path validation** — validate that resolved `sandboxPath` is within or below the project root; reject `"/"`, `"../.."`, `"~"` etc.
+- [ ] **Plaintext API key fallback warning** — warn user when keychain is unavailable and keys fall back to plaintext `config.json`; consider encryption or explicit opt-in
 
 ### Technical Debt & Hardening (ongoing)
 
@@ -388,6 +392,7 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 - [x] Concurrent plan detection — warn if another plan/run job is active for same team
 - [x] Cross-process cache refresh — `forceRefresh` option on `JsonStore.get()` for critical reads
 - [x] Auto-recovery with live worker check — only reset orphaned tasks if no live worker found
+- [ ] **Cross-process file locking** — add advisory file locks (`proper-lockfile` or equivalent) before persistence writes to prevent silent data loss when two CLI processes race on `save()`
 
 #### Performance & Scale
 
@@ -397,6 +402,7 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 - [x] Manager team description caching — don't rebuild member list on every decompose call
 - [x] Persistence layer caching — in-memory cache in JsonStore eliminates N+1 read pattern
 - [x] Async I/O — `saveAsync`, `getAsync`, `listAsync` methods on JsonStore for non-blocking operations
+- [ ] **Conversation history hard cap** — add maximum history length with proactive compression; current threshold-only approach allows unbounded growth for large context windows
 
 #### Error Handling
 
@@ -405,6 +411,8 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 - [x] Provider-specific error wrapping — catch and contextualize per-provider errors
 - [x] Shared provider error utilities — extracted `handleProviderApiError()` used by all providers
 - [x] Typed errors — replaced generic `Error` throws with typed errors (ValidationError, WorkerError)
+- [ ] **Remaining generic `Error` throws** — replace `throw new Error()` in `executor.ts` (lines ~59, 98, 120, 305) and `scratchpad.ts` (lines ~26–35, 66–67) with typed errors from `errors.ts`
+- [ ] **Unsafe type assertions** — fix `as unknown as` cast in `cloudflare.ts` (use DI/factory pattern) and `as any` in `security.ts` (add missing `expired` field to `AuditEntry` type)
 
 #### Model Compatibility
 
@@ -435,3 +443,28 @@ _What breaks at 20 agents, 500 tasks, or large projects — address before produ
 - [ ] **Single-file persistence** — intermediate step before SQLite: store all tasks in one `tasks.json` instead of 1000 individual files; eliminates `readdir` + `readFile` × N on every `list()` call
 - [ ] **Context window budgeting** — track total tokens per agent across system prompt + history + knowledge + tools; warn/compress proactively before hitting model limits
 - [ ] **Web dashboard as control center** — web API layer that can trigger actions (approve, reject, run, chat), not just read data; becomes primary interface at scale
+
+#### Concurrency & Correctness
+
+_Race conditions and data integrity issues in the parallel execution engine — fix before production use._
+
+- [ ] **Token/cost tracking race condition** — non-atomic read-modify-write on `taskCosts` Map during `Promise.all()` batch execution; concurrent tasks can lose cost updates. Fix: accumulate costs locally per task, merge after batch completes
+- [ ] **Session history corruption during help requests** — help requests mutate the same `session.history` array concurrently with the main task; memory compression also mutates in-place. Fix: clone history for help request sessions
+- [ ] **Circuit breaker failure count not reset** — when circuit reopens after cooldown, failure counter isn't cleared; a single new failure immediately re-opens. Sub-threshold failures never decay. Fix: reset count on open→half-open→closed transition; add time-based decay
+- [ ] **Per-task token isolation** — global `TokenTracker` doesn't tag tokens by taskId; no per-task `TokenTracker` exists. `maxTokensPerTask` cannot be reliably enforced during parallel execution. Fix: create per-task trackers that roll up to global
+
+#### Test Coverage
+
+_Gaps identified during codebase analysis — address before v1.0._
+
+- [ ] **Untested provider implementations** — `OllamaProvider`, `OpenAIDirectProvider`, and `CopilotProvider` have zero dedicated unit tests; add tests for chat completion, streaming, and error handling (auth, rate limits, timeouts)
+- [ ] **Untested security modules** — `project-boundary.ts` and `audit-logger.ts` have no corresponding test files; add tests for boundary detection edge cases, audit log formatting, concurrent writes
+- [ ] **Expand test factories** — `makeAgent()`, `makeTask()` in `packages/core/tests/helpers/factories.ts` lack optional fields (`systemPrompt`, `retryPolicy`, `priority`, `plan`, `result`); many test files duplicate local helpers instead of using shared ones
+- [ ] **Error scenario provider mocks** — `makeMockProvider()` returns only hardcoded success; add support for streaming failures, partial responses, connection timeouts, rate limit errors, and tool call errors
+
+#### Documentation & Observability
+
+- [ ] **Plugin development guide** — `plugins.ts` has a clean `PluginRegistry` API but no documentation; create `docs/extending-powerplay.md` with a complete example (custom provider, tool, and role)
+- [ ] **Troubleshooting guide** — common errors (auth failures, budget exhaustion, provider timeouts, circuit breaker trips) not addressed; create `docs/troubleshooting.md`
+- [ ] **Web dashboard documentation** — no guide for web UI usage, setup, or limitations; create `docs/web-dashboard.md`
+- [ ] **Orchestrator observability** — wire structured `Logger` into orchestrator for every AI call (`model`, `tokens`, `latency`); add agent execution tracing (tool calls, reasoning steps, context window usage)
