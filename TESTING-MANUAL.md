@@ -502,6 +502,56 @@
 
 ---
 
+## Phase 13: Agent Collaboration & Awareness
+
+> **Prerequisite:** Team with 3+ agents already set up (e.g., fullstack preset from Phase 1).
+
+### Test 13.1 — Live collaboration tests (automated)
+
+- [ ] Run:
+  ```bash
+  POWERPLAY_LIVE_TESTS=true POWERPLAY_LIVE_VERBOSE=true pnpm --filter @powerplay/core vitest run tests/live/collaboration-live.test.ts
+  ```
+
+**Expected:**
+
+- [ ] `facilitateDiscussion` test: Two agents respond to the same question with substantive answers
+- [ ] Scratchpad test: Write/read/append works across agents (deterministic, no AI)
+- [ ] Unblock notification test: Completing a blocking task sends notification to dependent agent
+- [ ] Message injection test: Pre-seeded message is consumed and marked as read after task execution
+- [ ] Communication tools test: Agent task completes with communication tools available
+
+### Test 13.2 — Foreground execution with collaboration
+
+- [ ] Run:
+  ```bash
+  powerplay plan "Build a REST API. The architect should design the schema first, then the developer implements the endpoints based on the design."
+  powerplay approve
+  powerplay run --foreground --verbose
+  ```
+
+**Expected:**
+
+- [ ] Task prompts show `📨 Pending messages from your team:` when unread messages exist
+- [ ] Task prompts show `⚠️ Team members waiting on YOUR current task:` when dependencies exist
+- [ ] After a blocking task completes, dependent agents receive unblock notifications
+- [ ] Agents have access to `send_message`, `check_messages`, `list_team`, and `scratchpad_*` tools
+
+### Test 13.3 — Inter-agent communication via chat
+
+- [ ] Run:
+  ```bash
+  powerplay chat
+  ```
+- [ ] Type: `Ask the architect and developer what testing strategy we should use for the API`
+
+**Expected:**
+
+- [ ] Manager queries both agents (uses `facilitate_discussion` pattern internally)
+- [ ] Response includes perspectives from multiple agents
+
+---
+
 ## Test Results Checklist
 
 | #    | Test                    | Result | Notes |
