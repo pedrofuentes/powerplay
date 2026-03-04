@@ -27,13 +27,20 @@ const VALID_KEYS: Record<string, string> = {
   "dev-mode": "devMode",
   "sandbox-path": "sandboxPath",
   "max-concurrent-tasks": "maxConcurrentTasks",
+  "max-questions-per-task": "maxQuestionsPerAgentPerTask",
+  "question-timeout": "questionTimeout",
 };
 
 const SENSITIVE_KEYS = new Set(["anthropic-key", "cloudflare-api-token", "github-token"]);
 
 const BOOLEAN_KEYS = new Set(["dev-mode"]);
 
-const NUMERIC_KEYS = new Set(["token-budget", "max-concurrent-tasks"]);
+const NUMERIC_KEYS = new Set([
+  "token-budget",
+  "max-concurrent-tasks",
+  "max-questions-per-task",
+  "question-timeout",
+]);
 
 function resolveKey(key: string): string | undefined {
   return VALID_KEYS[key];

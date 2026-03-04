@@ -71,9 +71,15 @@ const mockOrchestrator = {
   getAgentStatuses: vi.fn(() => new Map()),
 };
 
+const mockQuestionStoreInstance = {
+  listPending: vi.fn(() => []),
+  list: vi.fn(() => []),
+};
+
 vi.mock("@powerplay/core", () => ({
   Orchestrator: vi.fn(() => mockOrchestrator),
   TaskStore: vi.fn(() => mockTaskStoreInstance),
+  QuestionStore: vi.fn(() => mockQuestionStoreInstance),
   resolveModelPricing: vi.fn(() => null),
   calculateCost: vi.fn(() => ({ totalCost: 0 })),
 }));

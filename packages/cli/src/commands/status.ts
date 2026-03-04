@@ -14,6 +14,7 @@ import {
 import chalk from "chalk";
 import {
   TaskStore,
+  QuestionStore,
   Orchestrator,
   resolveModelPricing,
   calculateCost,
@@ -342,8 +343,37 @@ function displayStatus(team: TeamConfig): void {
   // Task status from persistent store (team-scoped)
   displayTaskStatus(team.id);
 
+  // Pending questions from agents
+  displayPendingQuestions(team.id);
+
   // Show usage & budget (always, independent of tasks)
   displayBudget();
+}
+
+function displayPendingQuestions(teamId: string): void {
+  const questionStore = new QuestionStore();
+  const pending = questionStore.listPending(teamId);
+
+  if (pending.length === 0) return;
+
+  header(`Pending Questions (${pending.length})`);
+  for (const q of pending) {
+    const ago = formatQuestionTimeAgo(q.askedAt);
+    console.log(chalk.magenta(`  🤔 ${chalk.bold(q.agentName)}: ${q.question}`));
+    dim(`     ID: ${q.id.slice(0, 8)}  |  Task: ${q.taskId.slice(0, 8)}  |  ${ago}`);
+  }
+  dim('\n  Run "powerplay answer" to respond.\n');
+}
+
+function formatQuestionTimeAgo(date: Date): string {
+  const diff = Date.now() - new Date(date).getTime();
+  const seconds = Math.floor(diff / 1000);
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
 }
 
 function displayBudget(): void {
