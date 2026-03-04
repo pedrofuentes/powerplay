@@ -475,7 +475,7 @@ powerplay run --dry-run
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (1908 tests, fully offline)
+pnpm test              # Unit tests (1909 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -513,10 +513,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1113     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/core` | 1114     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
 | `@powerplay/cli`  | 706      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **1908** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **1909** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

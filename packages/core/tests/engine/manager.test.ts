@@ -178,9 +178,9 @@ describe("ManagerAgent", () => {
   // ── getPlanningTools ─────────────────────────────────────────────────
 
   describe("getPlanningTools", () => {
-    it("returns only 4 planning-relevant tools", () => {
+    it("returns only 3 planning-relevant tools", () => {
       const tools = mgr.getPlanningTools();
-      expect(tools).toHaveLength(4);
+      expect(tools).toHaveLength(3);
     });
 
     it("includes create_task tool", () => {
@@ -198,9 +198,9 @@ describe("ManagerAgent", () => {
       expect(tools.find((t) => t.name === "set_dependency")).toBeDefined();
     });
 
-    it("includes check_status tool", () => {
+    it("does NOT include check_status tool", () => {
       const tools = mgr.getPlanningTools();
-      expect(tools.find((t) => t.name === "check_status")).toBeDefined();
+      expect(tools.find((t) => t.name === "check_status")).toBeUndefined();
     });
 
     it("does NOT include send_message tool", () => {
@@ -515,7 +515,7 @@ describe("ManagerAgent", () => {
       const callArgs = mockRun.mock.calls[0];
       expect(callArgs[0]).toBe("session-1"); // sessionId
       expect(callArgs[1]).toContain("Build something"); // prompt includes objective
-      expect(callArgs[2]).toHaveLength(4); // planning tools only
+      expect(callArgs[2]).toHaveLength(3); // planning tools only
     });
 
     it("includes team member context in the prompt", async () => {
@@ -841,6 +841,46 @@ describe("ManagerAgent", () => {
       expect(prompt).toContain("dev-2");
       expect(prompt).toContain("Backend Dev");
       expect(prompt).toContain("typescript");
+    });
+
+    it("includes actual tool results in feedback message", async () => {
+      const events1: StreamEvent[] = [
+        {
+          type: "tool_use",
+          id: "tc-1",
+          name: "create_task",
+          input: {
+            title: "Setup project",
+            description: "Initialize the project structure",
+            priority: "high",
+          },
+        },
+        { type: "message_stop" },
+      ];
+      const events2: StreamEvent[] = [
+        { type: "text_delta", text: "Done." },
+        { type: "message_stop" },
+      ];
+
+      let callCount = 0;
+      const mockStream = vi.fn(async function* () {
+        const evts = callCount === 0 ? events1 : events2;
+        callCount++;
+        for (const event of evts) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      const collected: StreamEvent[] = [];
+      for await (const event of mgr.streamDecompose("Build app")) {
+        collected.push(event);
+      }
+
+      // The feedback message (2nd call) should include the actual tool result
+      expect(mockStream).toHaveBeenCalledTimes(2);
+      const feedbackMsg = mockStream.mock.calls[1][1] as string;
+      expect(feedbackMsg).toContain("create_task");
+      expect(feedbackMsg).toContain("success");
+      expect(feedbackMsg).toContain("Setup project");
     });
   });
 });
