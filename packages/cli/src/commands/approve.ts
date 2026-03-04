@@ -41,9 +41,15 @@ export function createApproveCommand(): Command {
         if (taskId) {
           orchestrator.approveTask(taskId);
           success(`Task ${taskId} approved.`);
+          info(
+            'Run "powerplay run" to start execution when ready. Use --budget <tokens> to set a spending limit.',
+          );
         } else {
           await orchestrator.approvePlan();
           success("All planned tasks approved.");
+          info(
+            'Run "powerplay run" to start execution, or "powerplay run --dry-run" to preview. Use --budget <tokens> to set a spending limit.',
+          );
         }
       } catch (err) {
         error(err instanceof Error ? err.message : String(err));
@@ -92,9 +98,13 @@ export function createRejectCommand(): Command {
         if (taskId) {
           orchestrator.rejectTask(taskId, reason);
           success(`Task ${taskId} rejected.`);
+          info('Run "powerplay plan" to create a new plan.');
         } else {
           await orchestrator.rejectPlan(reason);
           success("All planned tasks rejected.");
+          info(
+            'Run "powerplay reject --replan -r \'<feedback>\'" to create a revised plan, or "powerplay plan" to start fresh.',
+          );
         }
 
         if (opts?.replan) {
