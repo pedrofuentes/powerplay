@@ -19,6 +19,14 @@ vi.mock("node:fs", () => ({
   writeFileSync: vi.fn((path: string, data: string) => {
     mockFs[path.replace(/\\/g, "/")] = data;
   }),
+  renameSync: vi.fn((oldPath: string, newPath: string) => {
+    const oldNorm = oldPath.replace(/\\/g, "/");
+    const newNorm = newPath.replace(/\\/g, "/");
+    if (mockFs[oldNorm] !== undefined) {
+      mockFs[newNorm] = mockFs[oldNorm];
+      delete mockFs[oldNorm];
+    }
+  }),
   mkdirSync: vi.fn(),
   existsSync: vi.fn((path: string) => mockFs[path.replace(/\\/g, "/")] !== undefined),
   readdirSync: vi.fn((dirPath: string) => {

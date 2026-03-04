@@ -12,8 +12,8 @@ export class TaskStore {
     this.store.save(task);
   }
 
-  get(id: string): Task | null {
-    return this.store.get(id);
+  get(id: string, options?: { forceRefresh?: boolean }): Task | null {
+    return this.store.get(id, options);
   }
 
   /**

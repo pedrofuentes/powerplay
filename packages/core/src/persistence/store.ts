@@ -48,9 +48,9 @@ export class JsonStore<T extends { id: string }> {
     }
   }
 
-  get(id: string): T | null {
-    // Check cache first
-    if (this.cache) {
+  get(id: string, options?: { forceRefresh?: boolean }): T | null {
+    // Check cache first (unless force refresh requested)
+    if (this.cache && !options?.forceRefresh) {
       return this.cache.get(id) ?? null;
     }
 
@@ -58,7 +58,12 @@ export class JsonStore<T extends { id: string }> {
     if (!existsSync(filePath)) return null;
     try {
       const content = readFileSync(filePath, "utf-8");
-      return JSON.parse(content, dateReviver) as T;
+      const entity = JSON.parse(content, dateReviver) as T;
+      // Update cache with fresh data
+      if (this.cache) {
+        this.cache.set(id, entity);
+      }
+      return entity;
     } catch (err) {
       logger.warn("Failed to read store entry", { id, error: String(err) });
       return null;
@@ -123,15 +128,19 @@ export class JsonStore<T extends { id: string }> {
   }
 
   /** Async version of get() — uses non-blocking I/O. */
-  async getAsync(id: string): Promise<T | null> {
-    if (this.cache) {
+  async getAsync(id: string, options?: { forceRefresh?: boolean }): Promise<T | null> {
+    if (this.cache && !options?.forceRefresh) {
       return this.cache.get(id) ?? null;
     }
 
     const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
     try {
       const content = await readFile(filePath, "utf-8");
-      return JSON.parse(content, dateReviver) as T;
+      const entity = JSON.parse(content, dateReviver) as T;
+      if (this.cache) {
+        this.cache.set(id, entity);
+      }
+      return entity;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
       logger.warn("Failed to read store entry", { id, error: String(err) });
