@@ -552,6 +552,143 @@
 
 ---
 
+## Phase 14: Agent-to-Human Clarification
+
+> **Prerequisite:** Team with 2+ agents already set up, plan approved.
+
+### Test 14.1 — Configure question limits
+
+- [ ] Run:
+  ```bash
+  powerplay config set max-questions-per-task 5
+  powerplay config set question-timeout 120
+  ```
+
+- [ ] **Verify:** `powerplay config get max-questions-per-task` returns `5`.
+- [ ] **Verify:** `powerplay config get question-timeout` returns `120`.
+
+### Test 14.2 — Foreground execution with agent questions
+
+- [ ] Run:
+  ```bash
+  powerplay directive add "When requirements are unclear, use the ask_user tool to ask the VP for clarification instead of guessing."
+  powerplay plan "Build a user authentication system — keep it simple but ask me about any ambiguous requirements"
+  powerplay approve
+  powerplay run --foreground
+  ```
+
+**Expected:**
+
+- [ ] During execution, agents may call `ask_user` — the CLI shows a prompt like:
+  ```
+  🤔 Developer (Developer) asks:
+     Should I use JWT tokens or session-based auth?
+     Context: The requirements don't specify an authentication strategy.
+     Options:
+       [1] JWT tokens
+       [2] Session-based
+       [3] Custom answer
+       [s] Skip (agent proceeds with best judgment)
+     > Your answer:
+  ```
+- [ ] Type an answer (or a number to pick an option, or `s` to skip)
+- [ ] Agent continues with your answer incorporated
+- [ ] If skipped, agent proceeds and notes the assumption it made
+
+### Test 14.3 — Verify questions in status
+
+- [ ] While execution is running (or after), run in a second terminal:
+  ```bash
+  powerplay status
+  ```
+
+**Expected:**
+
+- [ ] If there are pending questions, a "Pending Questions" section appears:
+  ```
+  Pending Questions (1)
+    🤔 Developer: Should I use JWT tokens or session-based auth?
+       ID: abc123  |  Task: def456  |  2m ago
+    Run "powerplay answer" to respond.
+  ```
+
+### Test 14.4 — Background question answering
+
+- [ ] Start execution in background mode:
+  ```bash
+  powerplay run
+  ```
+
+- [ ] Wait a moment, then check for pending questions:
+  ```bash
+  powerplay answer
+  ```
+
+**Expected:**
+
+- [ ] Lists all pending questions from agents with agent name, question text, context, and options
+- [ ] Prompts you to answer each one interactively
+- [ ] After answering, shows `✓ Answered: "<your response>"`
+
+### Test 14.5 — Direct question answering by ID
+
+- [ ] Check for a pending question ID:
+  ```bash
+  powerplay status
+  ```
+
+- [ ] Answer directly:
+  ```bash
+  powerplay answer <questionId> "Use JWT tokens with refresh rotation"
+  ```
+
+- [ ] **Expected:** `✓ Answered question from Developer: "Use JWT tokens with refresh rotation"`
+
+### Test 14.6 — Filter questions by team
+
+- [ ] Run:
+  ```bash
+  powerplay answer --team todo-team
+  ```
+
+- [ ] **Expected:** Shows only pending questions from the `todo-team` (or "No pending questions" if none).
+
+### Test 14.7 — Question rate limiting
+
+- [ ] Set a low limit:
+  ```bash
+  powerplay config set max-questions-per-task 1
+  ```
+
+- [ ] Run a task that triggers multiple questions.
+
+**Expected:**
+
+- [ ] Agent gets one question answered
+- [ ] Second `ask_user` call returns a rate-limit message ("Question limit (1) reached")
+- [ ] Agent proceeds with best judgment after the limit
+
+### Test 14.8 — Question timeout (foreground)
+
+- [ ] Set a short timeout:
+  ```bash
+  powerplay config set question-timeout 10
+  ```
+
+- [ ] Run:
+  ```bash
+  powerplay run --foreground
+  ```
+
+- [ ] When an agent question appears, **wait without answering** for 10+ seconds.
+
+**Expected:**
+
+- [ ] CLI shows timeout warning: `Question ... timed out — agent proceeding with best judgment`
+- [ ] Agent continues execution with an assumption noted
+
+---
+
 ## Test Results Checklist
 
 | #    | Test                    | Result | Notes |
@@ -589,3 +726,14 @@
 | 12.1 | Team edit               | ☐      |       |
 | 12.2 | Team export             | ☐      |       |
 | 12.3 | Full reset              | ☐      |       |
+| 13.1 | Live collaboration      | ☐      |       |
+| 13.2 | Foreground collab       | ☐      |       |
+| 13.3 | Inter-agent chat        | ☐      |       |
+| 14.1 | Config question limits  | ☐      |       |
+| 14.2 | Foreground questions    | ☐      |       |
+| 14.3 | Questions in status     | ☐      |       |
+| 14.4 | Background answering    | ☐      |       |
+| 14.5 | Direct answer by ID     | ☐      |       |
+| 14.6 | Filter by team          | ☐      |       |
+| 14.7 | Rate limiting           | ☐      |       |
+| 14.8 | Question timeout        | ☐      |       |
