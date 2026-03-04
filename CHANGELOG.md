@@ -52,9 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Testing
 
 - Web package: 18 → 89 tests (component tests, auth tests, integration tests)
-- Core package: 1010 → 1149 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing, recovery transitions)
-- CLI package: 621 → 742 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped commands, background-first run)
-- Total: 1649 → 1980 tests
+- Core package: 1010 → 1316 tests (circuit breaker, error utils, store integration, planning tools, prefix matching, model pricing, recovery transitions, cost estimation)
+- CLI package: 621 → 765 tests (worker error messages, approve/reject hints, dry-run dependencies, update-pricing, project budget, team-scoped commands, background-first run, cost estimation)
+- Total: 1649 → 2170 tests
 - Add cross-package integration tests with real store behavior
 - Add integration-style web tests with in-memory backed stores
 
@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `powerplay agents stats`, `history`, `approve`, `reject`, `stop`, `directive` now respect `.powerplay.json` project config (was only reading global config)
 - Add `-t, --team <name>` flag to `agents stats`, `history`, `approve`, `reject`, `stop`, `directive` for explicit team override
 - Simplified `powerplay init` flow — removed duplicate "project type" and "tools" questions
+- Fix: `taskCosts` Map race condition — each task now gets its own cost object before concurrent execution
 
 ### Changed
 
@@ -81,6 +82,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Pre-execution cost estimation** — estimates total cost before `execute()` based on historical tokens-per-task averages
+- `--estimate` flag for `powerplay run` — show cost preview and exit
+- `--cost-limit <dollars>` flag — abort if estimated cost exceeds threshold
+- `-y, --yes` flag — skip pre-execution cost confirmation prompt
+- `--dry-run` now includes cost estimation alongside task preview
+- Per-task `tokenUsage` field persisted on completed tasks (enables historical cost analysis)
+- `estimateExecutionCost()` and `computeHistoricalAverages()` exported from `@powerplay/core`
+- Confidence levels (low/medium/high) based on historical task count
 - Team name normalization: case-insensitive lookup, unique name enforcement, and auto-trim whitespace
 - `DuplicateTeamNameError` for clear error messages when team name conflicts are detected
 - Task dependencies in planning via `set_dependency` manager tool

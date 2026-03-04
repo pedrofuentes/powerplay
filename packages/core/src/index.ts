@@ -106,6 +106,16 @@ export {
   type ModelPricing,
   type CostEstimate,
 } from "./engine/model-pricing.js";
+export {
+  estimateExecutionCost,
+  computeHistoricalAverages,
+  DEFAULT_TOKENS_PER_TASK,
+  DEFAULT_INPUT_OUTPUT_RATIO,
+  type CostEstimationOptions,
+  type ExecutionCostEstimate,
+  type TaskCostEstimate,
+  type HistoricalAverages,
+} from "./engine/cost-estimator.js";
 
 export {
   PluginRegistry,

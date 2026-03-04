@@ -29,6 +29,8 @@ import {
   SecurityManager,
   getDefaultSecurityPolicy,
   detectProjectRoot,
+  estimateExecutionCost,
+  resolveModelPricing,
 } from "@powerplay/core";
 
 // Session-level trust (cleared when CLI exits)
@@ -106,7 +108,14 @@ export function createRunCommand(): Command {
     .option("--no-stream", "Disable streaming (wait for full response)")
     .option("--foreground", "Run in foreground with live output (default: background)")
     .option("--dry-run", "Preview what would execute without making AI calls")
+    .option("--estimate", "Show cost estimate for pending tasks and exit")
     .option("--budget <tokens>", "Maximum token budget for this run", parseInt)
+    .option(
+      "--cost-limit <dollars>",
+      "Abort if estimated cost exceeds this dollar amount",
+      parseFloat,
+    )
+    .option("-y, --yes", "Skip cost confirmation prompt")
     .option("--concurrent <n>", "Maximum parallel tasks/conversations (0 = unlimited)", parseInt)
     .option("--trust", "Trust current directory for this session")
     .option("--trust-always", "Permanently trust current directory")
@@ -117,7 +126,10 @@ export function createRunCommand(): Command {
           stream: boolean;
           foreground?: boolean;
           dryRun?: boolean;
+          estimate?: boolean;
           budget?: number;
+          costLimit?: number;
+          yes?: boolean;
           concurrent?: number;
           trust?: boolean;
           trustAlways?: boolean;
@@ -151,41 +163,82 @@ export function createRunCommand(): Command {
           const providerConfig = resolveProviderOrWarn(config);
           if (!providerConfig) return;
 
-          // Dry-run stays foreground (no AI calls)
-          if (opts.dryRun) {
-            info("DRY RUN — no AI calls will be made\n");
+          // Dry-run and estimate both show cost estimation and exit
+          if (opts.dryRun || opts.estimate) {
+            const isDryRun = opts.dryRun;
+            info(isDryRun ? "DRY RUN — no AI calls will be made\n" : "COST ESTIMATE\n");
             const taskStore = new TaskStore();
             const allTasks = taskStore.listByTeam(team.id);
             const approved = allTasks.filter((t) => t.status === "approved");
             const pending = allTasks.filter(
               (t) => t.status === "pending" || t.status === "planned",
             );
+            const completed = allTasks.filter((t) => t.status === "completed");
 
-            if (taskId) {
-              const task = allTasks.find((t) => t.id === taskId);
-              if (!task) {
-                error(`Task "${taskId}" not found.`);
-                return;
-              }
-              info(`Would execute: [${task.status}] ${task.title}`);
-              if (task.assignee) dim(`  Assignee: ${task.assignee}`);
-              if (task.description) dim(`  Description: ${task.description}`);
-              if (task.dependencies?.length) {
-                dim(`  Depends on: ${task.dependencies.join(", ")}`);
-              }
-            } else {
-              info(`Approved tasks ready to execute: ${approved.length}`);
-              for (const t of approved) {
-                info(`  • ${t.title} (${t.id})`);
-                if (t.assignee) dim(`    Assignee: ${t.assignee}`);
-                if (t.dependencies?.length) {
-                  dim(`    Depends on: ${t.dependencies.join(", ")}`);
+            // Show task list in dry-run mode
+            if (isDryRun) {
+              if (taskId) {
+                const task = allTasks.find((t) => t.id === taskId);
+                if (!task) {
+                  error(`Task "${taskId}" not found.`);
+                  return;
+                }
+                info(`Would execute: [${task.status}] ${task.title}`);
+                if (task.assignee) dim(`  Assignee: ${task.assignee}`);
+                if (task.description) dim(`  Description: ${task.description}`);
+                if (task.dependencies?.length) {
+                  dim(`  Depends on: ${task.dependencies.join(", ")}`);
+                }
+              } else {
+                info(`Approved tasks ready to execute: ${approved.length}`);
+                for (const t of approved) {
+                  info(`  • ${t.title} (${t.id})`);
+                  if (t.assignee) dim(`    Assignee: ${t.assignee}`);
+                  if (t.dependencies?.length) {
+                    dim(`    Depends on: ${t.dependencies.join(", ")}`);
+                  }
+                }
+                if (pending.length > 0) {
+                  console.log();
+                  warn(`${pending.length} tasks still pending approval.`);
                 }
               }
-              if (pending.length > 0) {
-                console.log();
-                warn(`${pending.length} tasks still pending approval.`);
+            }
+
+            // Cost estimation
+            const tasksToEstimate = taskId ? approved.filter((t) => t.id === taskId) : approved;
+            const modelId = config.defaultModel ?? "claude-sonnet";
+            const pricingOverrides = parseModelPricing(config.modelPricing);
+            const pricing = resolveModelPricing(modelId, pricingOverrides ?? undefined);
+
+            if (pricing && tasksToEstimate.length > 0) {
+              const estimate = estimateExecutionCost(tasksToEstimate, {
+                modelId,
+                pricing,
+                historicalTasks: completed,
+              });
+
+              console.log();
+              info("Cost Estimate:");
+              for (const t of estimate.tasks) {
+                dim(
+                  `  ${t.title}: ~${(t.estimatedInputTokens + t.estimatedOutputTokens).toLocaleString()} tokens (~$${t.estimatedCost.totalCost.toFixed(4)}) [${t.basis}]`,
+                );
               }
+              console.log();
+              info(
+                `Total: ~${estimate.totalTokens.toLocaleString()} tokens (~$${estimate.total.totalCost.toFixed(4)})`,
+              );
+              dim(
+                `Confidence: ${estimate.confidence} (based on ${estimate.historicalTaskCount} past task${estimate.historicalTaskCount !== 1 ? "s" : ""})`,
+              );
+              dim(
+                "Dollar estimates are approximate — verify on your provider's billing dashboard.",
+              );
+            } else if (tasksToEstimate.length === 0) {
+              info("No approved tasks to estimate.");
+            } else {
+              warn(`No pricing data available for model "${modelId}".`);
             }
 
             if (opts.budget) {
@@ -193,7 +246,7 @@ export function createRunCommand(): Command {
             }
 
             console.log();
-            success("Dry run complete — no changes made.");
+            success(isDryRun ? "Dry run complete — no changes made." : "Cost estimate complete.");
             return;
           }
 
@@ -357,6 +410,55 @@ export function createRunCommand(): Command {
           };
           process.on("SIGINT", shutdownHandler);
           process.on("SIGTERM", shutdownHandler);
+
+          // Pre-execution cost estimate and confirmation prompt
+          if (!taskId && !opts.yes) {
+            const preEstimateStore = new TaskStore();
+            const allTasks = preEstimateStore.listByTeam(team.id);
+            const approvedForEstimate = allTasks.filter((t) => t.status === "approved");
+            const completedForEstimate = allTasks.filter((t) => t.status === "completed");
+            const modelId = config.defaultModel ?? "claude-sonnet";
+            const pricingOverrides = parseModelPricing(config.modelPricing);
+            const pricing = resolveModelPricing(modelId, pricingOverrides ?? undefined);
+
+            if (pricing && approvedForEstimate.length > 0) {
+              const estimate = estimateExecutionCost(approvedForEstimate, {
+                modelId,
+                pricing,
+                historicalTasks: completedForEstimate,
+              });
+
+              if (estimate.total.totalCost > 0) {
+                info(
+                  `Estimated cost: ~$${estimate.total.totalCost.toFixed(4)} for ${approvedForEstimate.length} task${approvedForEstimate.length !== 1 ? "s" : ""} (~${estimate.totalTokens.toLocaleString()} tokens)`,
+                );
+                dim(
+                  `Confidence: ${estimate.confidence} (based on ${estimate.historicalTaskCount} past task${estimate.historicalTaskCount !== 1 ? "s" : ""})`,
+                );
+
+                // Check cost limit
+                if (opts.costLimit !== undefined && estimate.total.totalCost > opts.costLimit) {
+                  error(
+                    `Estimated cost $${estimate.total.totalCost.toFixed(4)} exceeds --cost-limit $${opts.costLimit.toFixed(2)}. Aborting.`,
+                  );
+                  return;
+                }
+
+                // Interactive confirmation
+                const rl = createInterface({ input: process.stdin, output: process.stdout });
+                try {
+                  const answer = await rl.question("Proceed? [Y/n]: ");
+                  const choice = answer.toLowerCase().trim();
+                  if (choice === "n" || choice === "no") {
+                    info("Aborted by user.");
+                    return;
+                  }
+                } finally {
+                  rl.close();
+                }
+              }
+            }
+          }
 
           if (taskId && opts.stream) {
             // Stream a single task in real-time
