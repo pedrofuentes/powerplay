@@ -338,6 +338,8 @@ Token budget for this run: 50,000 tokens
 powerplay config set token-budget 100000
 ```
 
+> **Omit for unlimited:** If no budget is set at any level, token usage is unlimited. To remove a budget, delete the `tokenBudget` field from `.powerplay.json` or unset the global config.
+
 ### Cost Estimation
 
 The execution summary shows estimated dollar costs based on model pricing:
