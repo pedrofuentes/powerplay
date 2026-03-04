@@ -140,6 +140,10 @@ async function setupProjectConfig(
     }
   }
 
+  // Check trust BEFORE saving .powerplay.json (which auto-trusts the directory)
+  const cwd = process.cwd();
+  const wasTrusted = isDirectoryTrusted(cwd);
+
   const projectConfig: ProjectConfig = {
     team: teamName,
     ...(projectProvider && { provider: projectProvider }),
@@ -153,8 +157,7 @@ async function setupProjectConfig(
   if (projectModel) dim(`Model: ${projectModel}`);
 
   // Offer to trust the current directory for agent file operations
-  const cwd = process.cwd();
-  if (!isDirectoryTrusted(cwd)) {
+  if (!wasTrusted) {
     console.log();
     const trust = (await rl.question("Trust this directory for agent file operations? (Y/n): "))
       .trim()
