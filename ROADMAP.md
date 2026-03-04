@@ -149,6 +149,10 @@
 - Auto-recovery on startup — detects orphaned in_progress tasks from crashes and resets them
 - Stale job detection — `powerplay jobs list` checks worker PIDs and marks dead jobs as failed
 - `in_progress → approved` state transition for task recovery
+- Atomic config writes — `saveConfig()` and `saveProjectConfig()` use temp-file + rename pattern
+- Duplicate worker prevention — `powerplay run` warns and aborts if worker already running for same team
+- Concurrent plan warning — `powerplay plan` warns if another job is active for same team
+- Cross-process task refresh — `JsonStore.get({ forceRefresh })` bypasses cache; Orchestrator re-reads from disk before task execution
 
 ### Phase 11: VP/Director UX & Multi-Team Experience
 
@@ -375,9 +379,14 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 #### Data Integrity
 
 - [x] Atomic JSON writes (temp file + rename pattern) — prevents data corruption
+- [x] Atomic config writes — `saveConfig()` and `saveProjectConfig()` use temp-file + rename
 - [x] Dependency cycle detection — prevents silent infinite hangs
 - [x] Idempotency tracking — prevent duplicate task execution on crash/retry
 - [x] Transactional task transitions — validate dependencies before state changes
+- [x] Duplicate worker prevention — warn and abort if background worker already running for same team
+- [x] Concurrent plan detection — warn if another plan/run job is active for same team
+- [x] Cross-process cache refresh — `forceRefresh` option on `JsonStore.get()` for critical reads
+- [x] Auto-recovery with live worker check — only reset orphaned tasks if no live worker found
 
 #### Performance & Scale
 
