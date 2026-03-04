@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Team name normalization: case-insensitive lookup, unique name enforcement, and auto-trim whitespace
+- `DuplicateTeamNameError` for clear error messages when team name conflicts are detected
 - Task dependencies in planning via `set_dependency` manager tool
 - Agent-to-agent communication via `check_messages` tool
 - Per-task cost estimation with token breakdown in execution summary

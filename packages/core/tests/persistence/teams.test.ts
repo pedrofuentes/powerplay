@@ -98,6 +98,16 @@ describe("TeamStore", () => {
     expect(found!.id).toBe("t2");
   });
 
+  it("should find a team by name case-insensitively", () => {
+    const store = new TeamStore(tmpDir);
+    store.save(makeTeam({ id: "t1", name: "Alpha Team" }));
+
+    expect(store.findByName("alpha team")).not.toBeNull();
+    expect(store.findByName("ALPHA TEAM")).not.toBeNull();
+    expect(store.findByName("Alpha Team")).not.toBeNull();
+    expect(store.findByName("aLpHa TeAm")).not.toBeNull();
+  });
+
   it("should return null when name is not found", () => {
     const store = new TeamStore(tmpDir);
     store.save(makeTeam({ id: "t1", name: "Alpha" }));

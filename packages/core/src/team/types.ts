@@ -30,8 +30,8 @@ export const TeamConfigSchema = z.object({
   id: z.string().min(1),
   name: z
     .string()
-    .min(1)
-    .refine((s) => s.trim().length > 0, { message: "Team name must not be whitespace-only" }),
+    .transform((s) => s.trim())
+    .pipe(z.string().min(1, { message: "Team name must not be empty or whitespace-only" })),
   description: z.string(),
   manager: AgentDefinitionSchema,
   members: z.array(TeamMemberSchema),

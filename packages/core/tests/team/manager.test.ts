@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { TeamManager } from "../../src/team/manager.js";
+import { DuplicateTeamNameError } from "../../src/errors.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
 import type { CreateTeamInput, MemberStatus } from "../../src/team/types.js";
 
@@ -228,6 +229,15 @@ describe("TeamManager", () => {
       manager.createTeam(makeTeamInput({ name: "Alpha" }));
       expect(manager.findTeamByName("Gamma")).toBeUndefined();
     });
+
+    it("finds a team by name case-insensitively", () => {
+      manager.createTeam(makeTeamInput({ name: "My Team" }));
+
+      expect(manager.findTeamByName("my team")).toBeDefined();
+      expect(manager.findTeamByName("MY TEAM")).toBeDefined();
+      expect(manager.findTeamByName("My Team")).toBeDefined();
+      expect(manager.findTeamByName("mY tEaM")).toBeDefined();
+    });
   });
 
   // ── Disband team ──────────────────────────────────────────────────
@@ -327,6 +337,70 @@ describe("TeamManager", () => {
 
       expect(updated.id).toBe(team.id);
       expect(updated.createdAt).toEqual(team.createdAt);
+    });
+  });
+
+  // ── Name uniqueness ──────────────────────────────────────────────
+
+  describe("name uniqueness", () => {
+    it("throws DuplicateTeamNameError when creating team with existing name", () => {
+      manager.createTeam(makeTeamInput({ name: "Alpha" }));
+
+      expect(() => manager.createTeam(makeTeamInput({ name: "Alpha" }))).toThrow(
+        DuplicateTeamNameError,
+      );
+    });
+
+    it("throws DuplicateTeamNameError when creating team with same name different case", () => {
+      manager.createTeam(makeTeamInput({ name: "My Team" }));
+
+      expect(() => manager.createTeam(makeTeamInput({ name: "my team" }))).toThrow(
+        DuplicateTeamNameError,
+      );
+      expect(() => manager.createTeam(makeTeamInput({ name: "MY TEAM" }))).toThrow(
+        DuplicateTeamNameError,
+      );
+    });
+
+    it("throws DuplicateTeamNameError when renaming to an existing name (case-insensitive)", () => {
+      manager.createTeam(makeTeamInput({ name: "Alpha" }));
+      const beta = manager.createTeam(makeTeamInput({ name: "Beta" }));
+
+      expect(() => manager.updateTeam(beta.id, { name: "alpha" })).toThrow(DuplicateTeamNameError);
+    });
+
+    it("allows renaming a team to a different casing of its own name", () => {
+      const team = manager.createTeam(makeTeamInput({ name: "My Team" }));
+
+      const updated = manager.updateTeam(team.id, { name: "MY TEAM" });
+      expect(updated.name).toBe("MY TEAM");
+    });
+
+    it("includes attempted name in DuplicateTeamNameError", () => {
+      manager.createTeam(makeTeamInput({ name: "Alpha" }));
+
+      try {
+        manager.createTeam(makeTeamInput({ name: "alpha" }));
+        expect.fail("should have thrown");
+      } catch (e) {
+        expect(e).toBeInstanceOf(DuplicateTeamNameError);
+        expect((e as DuplicateTeamNameError).attemptedName).toBe("alpha");
+      }
+    });
+  });
+
+  // ── Name trimming ──────────────────────────────────────────────
+
+  describe("name trimming", () => {
+    it("trims whitespace from team name on create", () => {
+      const team = manager.createTeam(makeTeamInput({ name: "  Hello World  " }));
+      expect(team.name).toBe("Hello World");
+    });
+
+    it("trims whitespace from team name on update", () => {
+      const team = manager.createTeam(makeTeamInput({ name: "Alpha" }));
+      const updated = manager.updateTeam(team.id, { name: "  Renamed  " });
+      expect(updated.name).toBe("Renamed");
     });
   });
 });

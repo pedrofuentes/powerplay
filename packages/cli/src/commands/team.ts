@@ -62,7 +62,7 @@ export function createTeamCommand(): Command {
           t.name,
           String(t.members.length + 1), // +1 for manager
           t.createdAt.toLocaleDateString(),
-          config.defaultTeam === t.name ? "  *" : "",
+          config.defaultTeam?.toLowerCase() === t.name.toLowerCase() ? "  *" : "",
         ]);
         table(headers, rows);
       } catch (err) {
@@ -183,7 +183,7 @@ export function createTeamCommand(): Command {
 
         // Clear active team if it was the deleted one
         const config = loadConfig();
-        if (config.defaultTeam === name) {
+        if (config.defaultTeam?.toLowerCase() === name.toLowerCase()) {
           config.defaultTeam = undefined;
           config.activeTeamId = undefined;
           saveConfig(config);

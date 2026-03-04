@@ -232,4 +232,26 @@ describe("TeamBuilder", () => {
       expect(() => TeamBuilder.fromAgents("   ", "desc", leader, [])).toThrow();
     });
   });
+
+  // ── Name auto-trimming ──────────────────────────────────────────────
+
+  describe("name auto-trimming", () => {
+    it("trims leading and trailing whitespace from team name", () => {
+      const leader = makeAgent({ id: "leader-1" });
+      const team = new TeamBuilder()
+        .setName("  Alpha Team  ")
+        .setDescription("desc")
+        .setManager(leader)
+        .build();
+
+      expect(team.name).toBe("Alpha Team");
+    });
+
+    it("trims name when using fromAgents", () => {
+      const leader = makeAgent({ id: "leader-1" });
+      const team = TeamBuilder.fromAgents("  Quick Team  ", "desc", leader, []);
+
+      expect(team.name).toBe("Quick Team");
+    });
+  });
 });

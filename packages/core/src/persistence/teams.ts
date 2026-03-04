@@ -22,7 +22,7 @@ export class TeamStore {
 
   findByName(name: string): TeamConfig | null {
     const teams = this.store.list();
-    return teams.find((t) => t.name === name) ?? null;
+    return teams.find((t) => t.name.toLowerCase() === name.toLowerCase()) ?? null;
   }
 
   delete(id: string): boolean {
