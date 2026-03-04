@@ -81,6 +81,7 @@ vi.mock("@powerplay/core", () => ({
 // ── Import after mocks ─────────────────────────────────────────────────────
 
 import { createStatusCommand } from "../../src/commands/status.js";
+import { loadProjectConfig } from "../../src/utils/config.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -295,5 +296,49 @@ describe("status command", () => {
     await cmd.parseAsync(["node", "test", "--team", "nonexistent"]);
 
     expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+  });
+
+  // ── Budget display ────────────────────────────────────────────────────
+
+  it("shows 'Budget: unlimited' when project config has no tokenBudget", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+    vi.mocked(loadProjectConfig).mockReturnValueOnce({ team: "alpha" });
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.info.some((i) => i.includes("unlimited"))).toBe(true);
+  });
+
+  it("shows budget with usage when tokenBudget is set", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+    vi.mocked(loadProjectConfig).mockReturnValueOnce({
+      team: "alpha",
+      tokenBudget: 5_000_000,
+      tokenUsage: 100_000,
+    });
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.info.some((i) => i.includes("5,000,000") && i.includes("100,000"))).toBe(true);
+    expect(captured.dim.some((d) => d.includes("Remaining"))).toBe(true);
+  });
+
+  it("hides budget section when no project config", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.list.mockReturnValue([]);
+    vi.mocked(loadProjectConfig).mockReturnValueOnce(null);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    expect(captured.header.every((h) => !h.includes("Usage"))).toBe(true);
+    expect(captured.info.every((i) => !i.includes("unlimited"))).toBe(true);
   });
 });

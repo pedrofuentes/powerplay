@@ -164,7 +164,7 @@ async function runDashboard(
     // Usage section
     const projectConfig = loadProjectConfig();
     const usage = projectConfig?.tokenUsage ?? 0;
-    if (usage > 0 || projectConfig?.tokenBudget) {
+    if (projectConfig) {
       const config = loadEffectiveConfig();
       const modelId = config.defaultModel ?? projectConfig?.defaultModel;
       const userPricing = parseModelPricingConfig(config.modelPricing);
@@ -176,7 +176,7 @@ async function runDashboard(
       }
 
       console.log();
-      if (projectConfig?.tokenBudget) {
+      if (projectConfig.tokenBudget) {
         const remaining = Math.max(0, projectConfig.tokenBudget - usage);
         const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
         console.log(
@@ -189,9 +189,12 @@ async function runDashboard(
         );
       } else {
         console.log(
-          chalk.dim("  Usage: ") +
-            chalk.white(`${usage.toLocaleString()} tokens`) +
-            (costStr ? chalk.dim(costStr) : ""),
+          chalk.dim("  Budget: ") +
+            chalk.white("unlimited") +
+            (usage > 0
+              ? chalk.dim(` — ${usage.toLocaleString()} tokens used`) +
+                (costStr ? chalk.dim(costStr) : "")
+              : ""),
         );
       }
     }
@@ -338,6 +341,47 @@ function displayStatus(team: TeamConfig): void {
 
   // Task status from persistent store (team-scoped)
   displayTaskStatus(team.id);
+
+  // Show usage & budget (always, independent of tasks)
+  displayBudget();
+}
+
+function displayBudget(): void {
+  const projectConfig = loadProjectConfig();
+  const config = loadEffectiveConfig();
+  const usage = projectConfig?.tokenUsage ?? 0;
+
+  if (projectConfig) {
+    header("Usage");
+
+    // Estimated cost
+    const modelId = config.defaultModel ?? projectConfig?.defaultModel;
+    const userPricing = parseModelPricingConfig(config.modelPricing);
+    const pricing = modelId ? resolveModelPricing(modelId, userPricing) : null;
+    let costStr = "";
+    if (pricing && usage > 0) {
+      // Rough split: assume 60% input / 40% output (typical for agent workloads)
+      const estimate = calculateCost(Math.round(usage * 0.6), Math.round(usage * 0.4), pricing);
+      costStr = ` (~$${estimate.totalCost.toFixed(2)})`;
+    }
+
+    if (projectConfig.tokenBudget) {
+      const remaining = Math.max(0, projectConfig.tokenBudget - usage);
+      const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
+      info(
+        `Project: ${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens used (${pct}%)${costStr}`,
+      );
+      dim(`Remaining: ${remaining.toLocaleString()} tokens`);
+    } else {
+      info(
+        `Budget: unlimited${usage > 0 ? ` — ${usage.toLocaleString()} tokens used${costStr}` : ""}`,
+      );
+    }
+    if (costStr) {
+      dim("Dollar estimate is approximate — verify on your provider's billing dashboard.");
+    }
+    console.log();
+  }
 }
 
 function displayTaskStatus(teamId: string): void {
@@ -377,41 +421,6 @@ function displayTaskStatus(teamId: string): void {
 
   table(taskHeaders, taskRows);
   console.log();
-
-  // Show usage & budget
-  const projectConfig = loadProjectConfig();
-  const config = loadEffectiveConfig();
-  const usage = projectConfig?.tokenUsage ?? 0;
-
-  if (usage > 0 || projectConfig?.tokenBudget) {
-    header("Usage");
-
-    // Estimated cost
-    const modelId = config.defaultModel ?? projectConfig?.defaultModel;
-    const userPricing = parseModelPricingConfig(config.modelPricing);
-    const pricing = modelId ? resolveModelPricing(modelId, userPricing) : null;
-    let costStr = "";
-    if (pricing && usage > 0) {
-      // Rough split: assume 60% input / 40% output (typical for agent workloads)
-      const estimate = calculateCost(Math.round(usage * 0.6), Math.round(usage * 0.4), pricing);
-      costStr = ` (~$${estimate.totalCost.toFixed(2)})`;
-    }
-
-    if (projectConfig?.tokenBudget) {
-      const remaining = Math.max(0, projectConfig.tokenBudget - usage);
-      const pct = Math.round((usage / projectConfig.tokenBudget) * 100);
-      info(
-        `Project: ${usage.toLocaleString()} / ${projectConfig.tokenBudget.toLocaleString()} tokens used (${pct}%)${costStr}`,
-      );
-      dim(`Remaining: ${remaining.toLocaleString()} tokens`);
-    } else {
-      info(`Total tokens used: ${usage.toLocaleString()}${costStr}`);
-    }
-    if (costStr) {
-      dim("Dollar estimate is approximate — verify on your provider's billing dashboard.");
-    }
-    console.log();
-  }
 }
 
 /** Parse config modelPricing strings into ModelPricing objects for resolveModelPricing. */
