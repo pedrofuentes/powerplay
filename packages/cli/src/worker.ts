@@ -4,7 +4,7 @@ import { createWriteStream } from "node:fs";
 import { Orchestrator, TaskStore, createProvider } from "@powerplay/core";
 import { loadConfig, getTeamStore, resolveProviderConfig } from "./utils/config.js";
 import { renderStream } from "./utils/stream-renderer.js";
-import { JobStore } from "./utils/jobs.js";
+import { JobStore, isProcessAlive } from "./utils/jobs.js";
 
 // ── Worker errors ────────────────────────────────────────────────────────────
 
@@ -92,17 +92,32 @@ async function main(): Promise<void> {
 
       case "run": {
         // Auto-recover orphaned in_progress tasks from previous interrupted runs
+        // Skip if another worker is actively running tasks for this team
         const orphaned = taskStore.listByTeam(team.id).filter((t) => t.status === "in_progress");
         if (orphaned.length > 0) {
-          log(`Recovering ${orphaned.length} orphaned task(s) from previous run...`);
-          for (const task of orphaned) {
-            task.status = "approved";
-            task.executionId = undefined;
-            task.updatedAt = new Date();
-            taskStore.save(task);
-            log(`  Reset: ${task.title} (${task.id.slice(0, 8)})`);
+          const hasLiveWorker = store.list().some(
+            (j) =>
+              j.status === "running" &&
+              j.command === "run" &&
+              j.id !== jobId &&
+              (j.args as Record<string, unknown>).teamName === teamName &&
+              j.pid != null &&
+              isProcessAlive(j.pid),
+          );
+
+          if (hasLiveWorker) {
+            log(`Found ${orphaned.length} in-progress task(s) but another worker is running — skipping recovery.`);
+          } else {
+            log(`Recovering ${orphaned.length} orphaned task(s) from previous run...`);
+            for (const task of orphaned) {
+              task.status = "approved";
+              task.executionId = undefined;
+              task.updatedAt = new Date();
+              taskStore.save(task);
+              log(`  Reset: ${task.title} (${task.id.slice(0, 8)})`);
+            }
+            log("");
           }
-          log("");
         }
 
         const taskId = args.taskId as string | undefined;
