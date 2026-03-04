@@ -275,20 +275,21 @@ When starting a task, don't load all memories — load what's relevant (like a h
 - [ ] Demotion: core memories that no longer apply can be demoted or archived
 - [ ] Memory pruning: when a tier exceeds its size limit, lowest-relevance entries are archived or forgotten
 
-### Phase 13: Agent Collaboration & Awareness
+### Phase 13: Agent Collaboration & Awareness ✅
 
 _Goal: Agents work together like real teammates — consulting, waiting, unblocking each other._
 
-- [ ] **Inject pending messages into task context** — before `runTask()`, check MessageBus for unread messages and prepend them to the agent's prompt
-- [ ] **Mid-task help requests** — agent sends `send_message` to another agent, orchestrator routes the question, runs the recipient agent, returns the answer, and lets the original agent continue
-- [ ] **Waiting awareness** — agents know who is waiting on them:
+- [x] **Inject pending messages into task context** — before `runTask()`, check MessageBus for unread messages and prepend them to the agent's prompt
+- [x] **Worker agent communication tools** — agents get `send_message`, `check_messages`, `list_team` tools during task execution (rate-limited)
+- [x] **Mid-task help requests** — agent sends `help_request` to another agent, orchestrator routes the question, runs the recipient agent, returns the answer, and lets the original agent continue
+- [x] **Waiting awareness** — agents know who is waiting on them:
   - Agent statuses already support `waiting-on-agent` and `waiting-on-user`
   - When agent A requests input from agent B, set A to `waiting-on-agent` (waitingOn: B's id) and notify B: "Agent A is blocked waiting for your input on: ..."
   - When a task needs VP approval, the agent sees: "Waiting on VP approval for task #X"
-- [ ] **Multi-agent waiting** — multiple agents can wait on the same agent (e.g., developer and tester both waiting on architect's design decision)
-- [ ] **Unblock notifications** — when a waited-on agent responds or VP approves, waiting agents are automatically resumed with the response in their context
-- [ ] **Manager as meeting facilitator** — manager can query multiple agents on the same question, synthesize answers, and make a decision ("Architect, how should we structure the API? Developer, what framework works best?")
-- [ ] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting
+- [x] **Multi-agent waiting** — multiple agents can wait on the same agent (e.g., developer and tester both waiting on architect's design decision)
+- [x] **Unblock notifications** — when a waited-on agent responds or VP approves, waiting agents are automatically resumed with the response in their context
+- [x] **Manager as meeting facilitator** — manager can query multiple agents on the same question, synthesize answers, and make a decision via `facilitateDiscussion()`
+- [x] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting via `scratchpad_write`, `scratchpad_read`, `scratchpad_append`, `scratchpad_list` tools
 
 ### Phase 14: VP Directives & Quality Gates
 
