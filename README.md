@@ -304,6 +304,62 @@ powerplay run --trust-always
 
 **Warning:** Never trust your home directory — agents would have access to all your personal files.
 
+## Budget & Cost Tracking
+
+### Token Budgets
+
+Budgets control how many tokens agents can consume, preventing runaway costs.
+
+**Per-run budget** — limits a single execution:
+
+```bash
+powerplay run --budget 200000          # Max 200K tokens for this run
+```
+
+**Per-project budget** — cumulative limit across all runs. Add to `.powerplay.json`:
+
+```json
+{
+  "team": "my-team",
+  "tokenBudget": 500000
+}
+```
+
+Token usage is tracked across runs. When both are set, the tighter limit wins:
+
+```
+Project budget: 125,000 / 500,000 tokens used
+Token budget for this run: 50,000 tokens
+```
+
+**Global default** — set a default budget for all runs:
+
+```bash
+powerplay config set token-budget 100000
+```
+
+### Cost Estimation
+
+The execution summary shows estimated dollar costs based on model pricing:
+
+```
+Token usage per task:
+  task-001: 1,250 input / 450 output (~$0.0105)
+  Total: 2,230 input / 970 output (~$0.0212)
+```
+
+Built-in pricing is included for major models (Claude, GPT-4o). To update pricing using AI:
+
+```bash
+powerplay config update-pricing       # Queries AI for current model pricing
+```
+
+You can also set custom pricing manually:
+
+```bash
+powerplay config set model-pricing.claude-sonnet "3.00/15.00"   # $3/$15 per 1M tokens
+```
+
 ## Web Dashboard
 
 The web dashboard is an **optional** Next.js interface — the CLI works fully standalone without it. It reads from the same on-disk stores, so changes from either interface stay in sync.

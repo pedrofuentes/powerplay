@@ -25,6 +25,7 @@ powerplay config set <key> <value>
 powerplay config get <key>
 powerplay config list
 powerplay config path
+powerplay config update-pricing         # AI-assisted model pricing update
 ```
 
 ---
@@ -187,7 +188,8 @@ Each project can have its own `.powerplay.json` file that specifies which team t
 {
   "team": "frontend-team",
   "provider": "github-models",
-  "defaultModel": "claude-sonnet-4-20250514"
+  "defaultModel": "claude-sonnet-4-20250514",
+  "tokenBudget": 500000
 }
 ```
 
@@ -212,13 +214,52 @@ When you run `powerplay plan` or `powerplay run`, the CLI automatically detects 
 
 ### Available Project Config Fields
 
-| Field          | Type              | Description                       |
-| -------------- | ----------------- | --------------------------------- |
-| `team`         | string (required) | Team name to use for this project |
-| `provider`     | string            | Override global provider          |
-| `defaultModel` | string            | Override global model             |
-| `sandboxPath`  | string            | Custom sandbox directory          |
-| `devMode`      | boolean           | Enable dev mode for this project  |
+| Field          | Type              | Description                                             |
+| -------------- | ----------------- | ------------------------------------------------------- |
+| `team`         | string (required) | Team name to use for this project                       |
+| `provider`     | string            | Override global provider                                |
+| `defaultModel` | string            | Override global model                                   |
+| `sandboxPath`  | string            | Custom sandbox directory                                |
+| `devMode`      | boolean           | Enable dev mode for this project                        |
+| `tokenBudget`  | number            | Cumulative token limit for the project                  |
+| `tokenUsage`   | number            | Cumulative tokens consumed (auto-updated after each run) |
+
+---
+
+## Cost Management
+
+### Token Budgets
+
+**Per-run:** Limit a single execution with `--budget <tokens>` or set a global default:
+
+```bash
+powerplay run --budget 200000
+powerplay config set token-budget 100000    # Global default
+```
+
+**Per-project:** Set `tokenBudget` in `.powerplay.json` for cumulative limits across runs. Usage is tracked automatically:
+
+```json
+{ "team": "my-team", "tokenBudget": 500000, "tokenUsage": 125000 }
+```
+
+When both are set, the effective budget is `min(runBudget, projectRemaining)`.
+
+### Model Pricing
+
+Cost estimation in the execution summary uses built-in pricing for major models (Anthropic, OpenAI). To keep pricing up to date:
+
+```bash
+powerplay config update-pricing             # AI queries current prices
+```
+
+Or set pricing manually via `modelPricing` in `~/.powerplay/config.json`:
+
+```json
+{ "modelPricing": { "claude-sonnet": "3.00/15.00" } }
+```
+
+Format: `"inputPer1M/outputPer1M"` in USD per 1 million tokens. User overrides take precedence over built-in defaults.
 
 ---
 
