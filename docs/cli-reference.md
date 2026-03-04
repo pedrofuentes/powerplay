@@ -317,23 +317,41 @@ After rejection, shows next steps:
 
 ## `powerplay run`
 
-Execute approved tasks. The orchestrator coordinates agents, respects task dependencies, and handles the full lifecycle.
+Execute approved tasks. **Runs in the background by default** — the terminal is freed immediately while agents work. Use `powerplay status --watch` to monitor progress.
 
 ```bash
-powerplay run              # Execute all approved tasks
-powerplay run <taskId>     # Execute a specific task
+powerplay run              # Execute in background (default)
+powerplay run <taskId>     # Execute a specific task in background
+powerplay run --foreground # Live output in terminal
+powerplay run --dry-run    # Preview without making AI calls
 ```
 
 ### Options
 
 ```
---no-stream              Disable streaming output
---delegate               Run in background (returns immediately)
+--foreground             Run in foreground with live output (default: background)
+--no-stream              Disable streaming output (foreground only)
 --dry-run                Preview what would execute without making AI calls
 --budget <tokens>        Maximum token budget for this run
 --trust                  Trust current directory for this session
 --trust-always           Permanently trust current directory
 ```
+
+### Background Execution (default)
+
+When you run `powerplay run`, a background worker is spawned and the terminal is freed immediately. Monitor progress with:
+
+```bash
+powerplay status --watch      # Live dashboard
+powerplay jobs list           # Check job status
+powerplay jobs watch <id>     # Follow specific job output
+```
+
+### Resilience
+
+- **Graceful shutdown (foreground):** Ctrl+C resets in-progress tasks back to `approved` so they can be re-run
+- **Auto-recovery:** On startup, detects orphaned `in_progress` tasks from previous interrupted runs and resets them automatically
+- **Stale detection:** `powerplay jobs list` detects dead background workers and marks them as failed
 
 ### Dry Run
 
@@ -475,13 +493,16 @@ powerplay models
 
 ## `powerplay jobs`
 
-Manage background jobs (tasks delegated with `--delegate`).
+Manage background jobs. Jobs are created automatically when `powerplay run` delegates to a background worker.
 
 ```bash
-powerplay jobs               # List background jobs
-powerplay jobs <jobId>       # Show job details/output
+powerplay jobs               # List background jobs (auto-detects stale workers)
+powerplay jobs show <jobId>  # Show job details/output
 powerplay jobs watch <jobId> # Watch a job until it completes or fails
+powerplay jobs clean         # Remove completed/failed jobs
 ```
+
+The `list` command automatically detects stale jobs (dead worker processes) and marks them as failed.
 
 ---
 

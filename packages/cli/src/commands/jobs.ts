@@ -50,6 +50,13 @@ export function createJobsCommand(): Command {
 
 function listJobs(): void {
   const store = new JobStore();
+
+  // Auto-detect stale jobs (dead worker PIDs)
+  const staleCount = store.detectStaleJobs();
+  if (staleCount > 0) {
+    warn(`Detected ${staleCount} stale job(s) with dead worker processes — marked as failed.`);
+  }
+
   const jobs = store.list();
 
   if (jobs.length === 0) {

@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 1978+ tests)
+pnpm test             # Run all tests (must pass — 1980+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -128,12 +128,20 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 - **Exports:** all public APIs through barrel `index.ts` files.
 - **Zod schemas:** `const FooSchema = z.object({...}); type Foo = z.infer<typeof FooSchema>;`
 
+### Branching
+
+- **Always work on a feature branch** — never commit directly to `master`.
+- Create a descriptive branch before starting work: `git checkout -b feat/short-description` (or `fix/`, `chore/`, etc.).
+- Push the branch to GitHub: `git push origin <branch-name>`.
+- **Do NOT merge back to `master` until the user explicitly confirms.** After pushing, ask the user whether they want to merge the branch into `master`. Wait for their approval before proceeding with the merge.
+- To merge after approval: `git checkout master && git merge <branch-name> && git push origin master`.
+
 ### Commits
 
 - Conventional commits: `feat(core):`, `fix(cli):`, `test(web):`, `docs:`, `chore:`.
 - Subjects must be **lowercase** (commitlint enforced). Scopes: `core`, `cli`, `web`, `ci`, `docs`, `deps`.
 - Commit atomically — one logical change per commit. Run `pnpm test` before every commit.
-- **Push to GitHub** after committing: `git push origin master`.
+- **Push to GitHub** after committing: `git push origin <branch-name>`.
 
 ### Documentation
 
@@ -160,8 +168,8 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 6. No `any` types introduced
 7. Exports added to `index.ts` for new public APIs
 8. Documentation updated in all relevant files
-9. Changes committed (`git add -A && git commit`)
-10. Pushed to GitHub (`git push origin master`)
+9. Changes committed on a feature branch (`git add -A && git commit`)
+10. Pushed branch to GitHub (`git push origin <branch-name>`) — do NOT merge to `master` without user approval
 
 ## Common Pitfalls
 

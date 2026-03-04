@@ -24,6 +24,7 @@ import {
   TokenTracker,
   type OrchestratorEvent,
   type ModelPricing,
+  type TaskStatus,
   SecurityManager,
   getDefaultSecurityPolicy,
   detectProjectRoot,
@@ -102,7 +103,7 @@ export function createRunCommand(): Command {
     .argument("[taskId]", "Specific task to run")
     .description("Execute approved tasks")
     .option("--no-stream", "Disable streaming (wait for full response)")
-    .option("--delegate", "Run in background and exit immediately")
+    .option("--foreground", "Run in foreground with live output (default: background)")
     .option("--dry-run", "Preview what would execute without making AI calls")
     .option("--budget <tokens>", "Maximum token budget for this run", parseInt)
     .option("--trust", "Trust current directory for this session")
@@ -112,7 +113,7 @@ export function createRunCommand(): Command {
         taskId: string | undefined,
         opts: {
           stream: boolean;
-          delegate?: boolean;
+          foreground?: boolean;
           dryRun?: boolean;
           budget?: number;
           trust?: boolean;
@@ -147,19 +148,7 @@ export function createRunCommand(): Command {
           const providerConfig = resolveProviderOrWarn(config);
           if (!providerConfig) return;
 
-          // Background delegation
-          if (opts.delegate) {
-            await delegateToWorker("run", { taskId, teamName: config.defaultTeam! });
-            return;
-          }
-
-          header("Executing Tasks");
-          if (config.teamSource === "project") {
-            dim(`Using team "${team.name}" from .powerplay.json`);
-          }
-          info(`Team: ${team.name}`);
-
-          // Dry-run mode: show what would execute without calling AI
+          // Dry-run stays foreground (no AI calls)
           if (opts.dryRun) {
             info("DRY RUN — no AI calls will be made\n");
             const taskStore = new TaskStore();
@@ -203,6 +192,40 @@ export function createRunCommand(): Command {
             console.log();
             success("Dry run complete — no changes made.");
             return;
+          }
+
+          // Background by default — delegate unless --foreground
+          if (!opts.foreground) {
+            await delegateToWorker("run", { taskId, teamName: config.defaultTeam! });
+            dim("Monitor progress: powerplay status --watch");
+            return;
+          }
+
+          // ── Foreground execution path ─────────────────────────────
+
+          header("Executing Tasks");
+          if (config.teamSource === "project") {
+            dim(`Using team "${team.name}" from .powerplay.json`);
+          }
+          info(`Team: ${team.name}`);
+
+          // Auto-recover orphaned in_progress tasks from previous interrupted runs
+          const recoveryStore = new TaskStore();
+          const orphaned = recoveryStore
+            .listByTeam(team.id)
+            .filter((t) => t.status === "in_progress");
+          if (orphaned.length > 0) {
+            warn(
+              `Found ${orphaned.length} task(s) from a previous interrupted run — resetting to approved.`,
+            );
+            for (const task of orphaned) {
+              task.status = "approved" as TaskStatus;
+              task.executionId = undefined;
+              task.updatedAt = new Date();
+              recoveryStore.save(task);
+              dim(`  Reset: ${task.title} (${task.id.slice(0, 8)})`);
+            }
+            console.log();
           }
 
           // Budget: min(per-run budget, project remaining budget)
@@ -278,6 +301,18 @@ export function createRunCommand(): Command {
             modelPricing: parseModelPricing(config.modelPricing),
           });
 
+          // Graceful shutdown: reset in-progress tasks on interrupt
+          const shutdownHandler = () => {
+            warn("\nInterrupted — resetting in-progress tasks to approved...");
+            const resetIds = orchestrator.resetExecutingTasks();
+            if (resetIds.length > 0) {
+              dim(`Reset ${resetIds.length} task(s). Run "powerplay run" to retry.`);
+            }
+            process.exit(0);
+          };
+          process.on("SIGINT", shutdownHandler);
+          process.on("SIGTERM", shutdownHandler);
+
           if (taskId && opts.stream) {
             // Stream a single task in real-time
             info(`Streaming task: ${taskId}`);
@@ -311,6 +346,10 @@ export function createRunCommand(): Command {
 
           console.log();
           success("Execution complete.");
+
+          // Clean up shutdown handlers
+          process.removeListener("SIGINT", shutdownHandler);
+          process.removeListener("SIGTERM", shutdownHandler);
 
           // Save cumulative token usage to project config
           if (tokenTracker && hasProjectConfig()) {

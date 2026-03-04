@@ -105,6 +105,40 @@ export class JobStore {
     }
     return removed;
   }
+
+  /**
+   * Detect stale "running" jobs whose worker process has died.
+   * Marks them as failed and returns the count of stale jobs found.
+   */
+  detectStaleJobs(): number {
+    const jobs = this.list();
+    let staleCount = 0;
+    for (const job of jobs) {
+      if (job.status === "running" && job.pid && !isProcessAlive(job.pid)) {
+        job.status = "failed";
+        job.error = "Worker process died unexpectedly";
+        job.completedAt = new Date().toISOString();
+        this.save(job);
+        staleCount++;
+      }
+    }
+    return staleCount;
+  }
+}
+
+// ── Process utilities ───────────────────────────────────────────────────────
+
+/**
+ * Check if a process with the given PID is still alive.
+ * Cross-platform: uses kill(0) signal probe on all platforms.
+ */
+export function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // ── Delegate to Worker ──────────────────────────────────────────────────────

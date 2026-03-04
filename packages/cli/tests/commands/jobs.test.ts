@@ -11,6 +11,7 @@ const mockJobStore = {
     const count = mockJobs.filter((j) => j.status === "completed" || j.status === "failed").length;
     return count;
   }),
+  detectStaleJobs: vi.fn(() => 0),
   logPath: vi.fn((id: string) => `/tmp/powerplay-jobs/${id}.log`),
 };
 

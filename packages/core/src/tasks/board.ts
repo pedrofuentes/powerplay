@@ -15,7 +15,7 @@ const VALID_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   pending: ["planned", "rejected"],
   planned: ["approved", "rejected"],
   approved: ["in_progress", "rejected"],
-  in_progress: ["review", "completed", "rejected"],
+  in_progress: ["review", "completed", "rejected", "approved"],
   review: ["completed", "in_progress", "rejected"],
   rejected: ["pending"],
   completed: [],
