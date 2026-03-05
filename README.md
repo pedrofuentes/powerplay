@@ -671,9 +671,9 @@ powerplay config set dev-mode false
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
 | `@powerplay/core` | 1411     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 811      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/cli`  | 813      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2311** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2313** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

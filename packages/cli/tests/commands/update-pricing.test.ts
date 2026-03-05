@@ -192,10 +192,40 @@ describe("config update-pricing", () => {
     const cmd = createConfigCommand();
     await cmd.parseAsync(["node", "test", "update-pricing"]);
 
-    // Should show the old → new transition
-    expect(captured.info.some((i) => i.includes("2.00/10.00") && i.includes("3.00/15.00"))).toBe(
-      true,
-    );
+    // Should show the old → new transition with $ signs
+    expect(
+      captured.info.some((i) => i.includes("$2.00/$10.00") && i.includes("$3.00/$15.00")),
+    ).toBe(true);
+  });
+
+  it("shows pricing header with format description", async () => {
+    mockProvider.chat.mockResolvedValueOnce({
+      id: "msg-1",
+      text: "claude-sonnet: 3.00/15.00",
+      toolCalls: [],
+      stopReason: "end_turn",
+      usage: { inputTokens: 100, outputTokens: 50 },
+    });
+
+    const cmd = createConfigCommand();
+    await cmd.parseAsync(["node", "test", "update-pricing"]);
+
+    expect(captured.header.some((h) => h.includes("input") && h.includes("output"))).toBe(true);
+  });
+
+  it("displays $ signs on new pricing entries", async () => {
+    mockProvider.chat.mockResolvedValueOnce({
+      id: "msg-1",
+      text: "claude-sonnet: 3.00/15.00",
+      toolCalls: [],
+      stopReason: "end_turn",
+      usage: { inputTokens: 100, outputTokens: 50 },
+    });
+
+    const cmd = createConfigCommand();
+    await cmd.parseAsync(["node", "test", "update-pricing"]);
+
+    expect(captured.info.some((i) => i.includes("$3.00/$15.00") && i.includes("(new)"))).toBe(true);
   });
 
   it("handles provider errors gracefully", async () => {
