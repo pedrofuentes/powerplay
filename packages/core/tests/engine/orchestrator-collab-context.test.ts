@@ -166,7 +166,10 @@ describe("Collaboration context injection", () => {
     expect(collabSection).not.toContain("Frontend Dev");
   });
 
-  it("skips collaboration context for single-member teams", async () => {
+  // Updated: single-member teams still get collaboration context because the
+  // manager is now included in the teammate list. The agent should know about
+  // their manager even in a 1-member team.
+  it("includes manager as teammate even for single-member teams", async () => {
     const orchestrator = new Orchestrator(makeTeamConfig(1), "test-key");
     const task = prepareTask(orchestrator, "dev-1");
 
@@ -178,9 +181,9 @@ describe("Collaboration context injection", () => {
 
     await orchestrator.runTask(task.id);
 
-    // No collaboration context for solo agent
-    expect(capturedPrompt).not.toContain("teammates");
-    expect(capturedPrompt).not.toContain("help_request");
+    // Single-member team still has the manager as a teammate
+    expect(capturedPrompt).toContain("Team Leader");
+    expect(capturedPrompt).toContain("Test Team");
   });
 
   it("mentions scratchpad for shared notes", async () => {
@@ -196,5 +199,96 @@ describe("Collaboration context injection", () => {
     await orchestrator.runTask(task.id);
 
     expect(capturedPrompt).toContain("scratchpad");
+  });
+
+  it("includes team name in collaboration context", async () => {
+    const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedPrompt = "";
+    mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
+      capturedPrompt = params.messages[params.messages.length - 1].content;
+      return makeTextResponse("Done");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    expect(capturedPrompt).toContain("Test Team");
+  });
+
+  it("includes the agent's own identity in collaboration context", async () => {
+    const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedPrompt = "";
+    mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
+      capturedPrompt = params.messages[params.messages.length - 1].content;
+      return makeTextResponse("Done");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    // Should tell the agent who they are on the team
+    expect(capturedPrompt).toContain("Frontend Dev");
+    // Should appear in an identity statement, not just teammate list
+    const beforeTeammates = capturedPrompt.split("teammates")[0] ?? "";
+    expect(beforeTeammates).toContain("Frontend Dev");
+  });
+
+  it("includes manager in teammate list", async () => {
+    const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedPrompt = "";
+    mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
+      capturedPrompt = params.messages[params.messages.length - 1].content;
+      return makeTextResponse("Done");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    expect(capturedPrompt).toContain("Team Leader");
+  });
+});
+
+describe("Chat with agent team context", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("injects team context when chatting with an agent", async () => {
+    const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
+
+    let capturedMessages: Array<{ role: string; content: string }> = [];
+    mockCreate.mockImplementation(
+      async (params: { messages: Array<{ role: string; content: string }> }) => {
+        capturedMessages = params.messages;
+        return makeTextResponse("Hello!");
+      },
+    );
+
+    await orchestrator.chatWithAgent("dev-1", "What do you think about TypeScript?");
+
+    const allContent = capturedMessages.map((m) => m.content).join("\n");
+    // Should include team context
+    expect(allContent).toContain("Test Team");
+    expect(allContent).toContain("Backend Dev");
+  });
+
+  it("includes ask_user guidance in chat context", async () => {
+    const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
+
+    let capturedMessages: Array<{ role: string; content: string }> = [];
+    mockCreate.mockImplementation(
+      async (params: { messages: Array<{ role: string; content: string }> }) => {
+        capturedMessages = params.messages;
+        return makeTextResponse("Hello!");
+      },
+    );
+
+    await orchestrator.chatWithAgent("dev-1", "How should we proceed?");
+
+    const allContent = capturedMessages.map((m) => m.content).join("\n");
+    expect(allContent).toContain("VP/Director");
   });
 });
