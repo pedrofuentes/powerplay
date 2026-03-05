@@ -4,6 +4,56 @@
 
 ---
 
+## Unreleased — March 5, 2026
+
+**Reviewer**: Manual audit  
+**Scope**: Directory trust enforcement and security guardrails across CLI commands
+
+### Summary
+
+| Status            | Count |
+| ----------------- | ----- |
+| 🔴 Critical Fixed | 1     |
+| 🟠 High Fixed     | 3     |
+
+### Critical Vulnerabilities Fixed
+
+#### 1. `.powerplay.json` Implicit Trust Bypass (CRITICAL)
+
+**Location**: `packages/cli/src/utils/config/security.ts` line 262
+
+**Issue**: `getDirectoryTrustInfo()` granted full trust to any directory containing `.powerplay.json`, making the `powerplay init` trust prompt a no-op. A user answering "no" to the trust prompt still had their directory fully trusted.
+
+**Fix**: Removed `.powerplay.json` as an implicit trust source. Directories must now be explicitly trusted via `trustDirectory()`.
+
+### High Vulnerabilities Fixed
+
+#### 2. `chat` Command Missing Trust Check (HIGH)
+
+**Location**: `packages/cli/src/commands/chat.ts`
+
+**Issue**: The `chat` command created an Orchestrator with full file/terminal tool access without verifying directory trust. Agents in chat mode could read/write/delete files and run commands in untrusted directories.
+
+**Fix**: Added `checkDirectoryTrust()` call before starting the chat loop.
+
+#### 3. `plan` Command No Security (HIGH)
+
+**Location**: `packages/cli/src/commands/plan.ts`
+
+**Issue**: The `plan` command created an Orchestrator without SecurityManager or workingDirectory. No security guardrails existed for the planning phase.
+
+**Fix**: Added SecurityManager, workingDirectory, and trust check to the plan command.
+
+#### 4. Silent Security Bypass in BuiltinToolExecutor (HIGH)
+
+**Location**: `packages/core/src/engine/tools/builtin.ts`
+
+**Issue**: SecurityManager was optional. When undefined, all tool security checks (file ops, command execution) were silently skipped via `if (this.security)` guards, allowing unrestricted file system and command access.
+
+**Fix**: Made `securityManager` a required field. Removed all conditional guards — security checks now always execute. The Orchestrator creates a default restrictive SecurityManager as fallback when one isn't explicitly provided.
+
+---
+
 ## Version 0.1.0 — February 25, 2026
 
 **Reviewer**: Automated Security Analysis  

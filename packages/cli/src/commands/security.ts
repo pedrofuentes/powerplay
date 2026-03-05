@@ -123,9 +123,6 @@ export function createSecurityCommand(): Command {
           case "temp-dir":
             reasonLabel = "system temp directory";
             break;
-          case "project-config":
-            reasonLabel = "has .powerplay.json";
-            break;
           case "sandbox":
             reasonLabel = "sandbox (dev mode)";
             break;

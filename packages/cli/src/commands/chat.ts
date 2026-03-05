@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
+import { checkDirectoryTrust } from "../utils/trust.js";
 import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import { createInterface } from "node:readline/promises";
@@ -62,6 +63,15 @@ export function createChatCommand(): Command {
           if (opts.delegate) {
             warn("Chat mode does not support --delegate (interactive input required).");
             return;
+          }
+
+          // Check directory trust before allowing agent file access
+          if (!config.devMode) {
+            const trusted = await checkDirectoryTrust(process.cwd());
+            if (!trusted) {
+              error("Directory not trusted. Use 'powerplay security trust <path>' to trust it.");
+              return;
+            }
           }
 
           // Create orchestrator for chat with full tool access

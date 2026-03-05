@@ -22,6 +22,14 @@ vi.mock("../../src/utils/config.js", () => ({
   hasProjectConfig: vi.fn(() => false),
 }));
 
+// ── Mock trust utilities ────────────────────────────────────────────────────
+
+vi.mock("../../src/utils/trust.js", () => ({
+  checkDirectoryTrust: vi.fn().mockResolvedValue(true),
+  addSessionTrust: vi.fn(),
+  clearSessionTrust: vi.fn(),
+}));
+
 // ── Mock resolve utilities ──────────────────────────────────────────────────
 
 vi.mock("../../src/utils/resolve.js", () => ({

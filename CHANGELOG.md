@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Remove `.powerplay.json` implicit trust** — directories containing `.powerplay.json` no longer receive automatic full trust. Trust must now be granted explicitly via `powerplay security trust <path>` or by answering "yes" during `powerplay init`. This is a **breaking change** for users who relied on implicit trust.
+- **Add trust check to `chat` command** — `powerplay chat` now verifies directory trust before starting, matching the same behavior as `powerplay run`. Previously, chat sessions granted agents full file access without a trust prompt.
+- **Add security to `plan` command** — `powerplay plan` now creates a SecurityManager with workingDirectory and checks directory trust. Previously, planning had no security guardrails.
+- **Make SecurityManager required in BuiltinToolExecutor** — `securityManager` is now a mandatory field. All security checks run unconditionally instead of being silently skipped when SecurityManager was undefined. The Orchestrator auto-creates a default restrictive SecurityManager as a fallback.
+- **Extract shared trust utility** — `checkDirectoryTrust()` is now a shared utility (`cli/src/utils/trust.ts`) reused by `run`, `chat`, and `plan` commands for consistent trust enforcement.
+
 ### Features
 
 - **Chat task context injection** — `chatWithAgent()` and `streamChatWithAgent()` now inject the agent's currently assigned tasks (in-progress, approved, planned, pending, review) into the first chat message. Previously, agents had no awareness of their work during chat sessions, making it impossible to discuss in-progress tasks. Unread teammate messages are also injected alongside task context.

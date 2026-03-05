@@ -152,10 +152,10 @@ describe("Directory Trust", () => {
       expect(config.isDirectoryTrusted(makeProjectDir("deep"))).toBe(false);
     });
 
-    it("returns true for directory with .powerplay.json (auto-trust)", () => {
+    it("returns false for directory with .powerplay.json (no implicit trust)", () => {
       const dir = makeProjectDir("has-config");
       writeFileSync(join(dir, ".powerplay.json"), '{"team":"test"}');
-      expect(config.isDirectoryTrusted(dir)).toBe(true);
+      expect(config.isDirectoryTrusted(dir)).toBe(false);
     });
 
     it("handles legacy string format in trustedDirectories", () => {
@@ -250,12 +250,12 @@ describe("Directory Trust", () => {
       }
     });
 
-    it("returns project-config reason for directory with .powerplay.json", () => {
+    it("returns untrusted for directory with .powerplay.json (no implicit trust)", () => {
       const dir = makeProjectDir("project-config-info");
       writeFileSync(join(dir, ".powerplay.json"), '{"team":"test"}');
       const info = config.getDirectoryTrustInfo(dir);
-      expect(info.trusted).toBe(true);
-      expect(info.reason).toBe("project-config");
+      expect(info.trusted).toBe(false);
+      expect(info.reason).toBeNull();
     });
   });
 

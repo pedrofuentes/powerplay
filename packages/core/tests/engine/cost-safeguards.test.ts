@@ -4,6 +4,7 @@ import { MessageBus } from "../../src/messages/bus.js";
 import { ManagerAgent } from "../../src/engine/manager.js";
 import { TokenTracker } from "../../src/engine/token-tracker.js";
 import { BuiltinToolExecutor } from "../../src/engine/tools/builtin.js";
+import { SecurityManager, getDefaultSecurityPolicy } from "../../src/security/index.js";
 import { IterationLimitError, BudgetExceededError, CircuitOpenError } from "../../src/errors.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
 import type { ExecutionContext, AgentRunResult, StreamEvent } from "../../src/engine/types.js";
@@ -13,6 +14,19 @@ import { mkdtempSync, rmSync } from "fs";
 import { join } from "path";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
+
+function makeSecurityManager(workingDirectory: string): SecurityManager {
+  const policy = getDefaultSecurityPolicy();
+  return new SecurityManager({
+    policy: {
+      ...policy,
+      fileSystemPolicy: {
+        ...policy.fileSystemPolicy,
+        workingDirectory,
+      },
+    },
+  });
+}
 
 function makeLeaderDef(): AgentDefinition {
   return {
@@ -310,6 +324,7 @@ describe("Cost Safeguards", () => {
     it("refuses writes that would exceed maxDiskUsageMB", async () => {
       const executor = new BuiltinToolExecutor({
         workingDirectory: tmpDir,
+        securityManager: makeSecurityManager(tmpDir),
         maxDiskUsageMB: 0.001, // ~1KB
       });
 
@@ -808,6 +823,7 @@ describe("Cost Safeguards", () => {
       try {
         const executor = new BuiltinToolExecutor({
           workingDirectory: tmpDir,
+          securityManager: makeSecurityManager(tmpDir),
           maxDiskUsageMB: 0, // unlimited
         });
 
@@ -844,6 +860,7 @@ describe("Cost Safeguards", () => {
     it("tracks cumulative bytes across multiple writes", async () => {
       const executor = new BuiltinToolExecutor({
         workingDirectory: tmpDir,
+        securityManager: makeSecurityManager(tmpDir),
         maxDiskUsageMB: 0.001, // ~1KB
       });
 
