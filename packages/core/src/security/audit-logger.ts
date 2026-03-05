@@ -103,7 +103,7 @@ export class AuditLogger {
   logFileOp(
     agentId: string,
     path: string,
-    operation: "read" | "write" | "delete",
+    operation: "read" | "write" | "delete" | "list" | "create",
     allowed: boolean,
     approvedBy?: AuditEntry["approvedBy"],
     details?: Record<string, unknown>,

@@ -18,6 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Block shell operators in command validator** — Commands containing `&&`, `||`, `;`, `&`, `>`, `>>`, `$(`, backticks are now rejected. Previously, agents could chain malicious commands after legitimate ones.
 - **Lock down SecurityManager API** — `setUnsafeMode()` and `setPermissionHandler()` removed as public methods. Both are now constructor-only to prevent runtime security bypasses. `clearAuditLog()` now logs the clear operation before clearing.
 - **Null byte path filtering** — File paths containing null bytes (`\0`) are now rejected in both `BuiltinToolExecutor` and `FileSystemValidator` to prevent path traversal attacks.
+- **Log all file operations** — Read and list operations are now included in the audit log. Previously only writes/deletes were logged, allowing silent data exfiltration.
+- **Case-insensitive path checks on Windows** — Path boundary validation now uses case-insensitive comparison on Windows to prevent NTFS case sensitivity bypass.
+- **Block UNC paths** — `\\server\share` and `//server/share` paths are rejected in both `BuiltinToolExecutor` and `FileSystemValidator` to prevent network path escape.
+- **Protect config files from agents** — `.powerplay.json` added to `readOnlyPatterns`; SSH keys, GPG keys, service account files added to `blockedPaths` in the default security policy.
+- **Filter tools by agent role** — Agents now only receive the tools specified in their `tools` config array. Previously all agents got all tools regardless of role.
+- **Restrictive file permissions** — Stored data files are now `chmod 600` on Unix; audit log directory is `chmod 700`.
+- **Redact secrets in audit logs** — Bearer tokens, API keys (`sk-*`), and Authorization headers are redacted before logging.
+- **Default command policy changed to strict** — Only explicitly allowlisted commands are allowed by default. Expanded default allowlist with common dev tools.
 
 ### Features
 
