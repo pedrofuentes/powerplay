@@ -51,7 +51,10 @@ export class TaskStore {
   }
 
   listByTeam(teamId: string): Task[] {
-    return this.store.list().filter((t) => t.teamId === teamId);
+    return this.store
+      .list()
+      .filter((t) => t.teamId === teamId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
   }
 
   clearByTeam(teamId: string): void {

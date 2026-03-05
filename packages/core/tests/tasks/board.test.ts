@@ -211,6 +211,47 @@ describe("TaskBoard", () => {
       addTask(board, { assignee: "agent-b", status: "planned" });
       expect(board.listTasks({ status: "planned", assignee: "agent-a" })).toHaveLength(1);
     });
+
+    it("returns tasks sorted by createdAt ascending", () => {
+      // Import tasks with explicit createdAt to control order
+      board.importTask(
+        makeFullTask({ id: "late", title: "Late", createdAt: new Date("2025-06-20T10:00:00Z") }),
+      );
+      board.importTask(
+        makeFullTask({ id: "early", title: "Early", createdAt: new Date("2025-06-10T10:00:00Z") }),
+      );
+      board.importTask(
+        makeFullTask({ id: "mid", title: "Mid", createdAt: new Date("2025-06-15T10:00:00Z") }),
+      );
+
+      const result = board.listTasks();
+      expect(result.map((t) => t.id)).toEqual(["early", "mid", "late"]);
+    });
+
+    it("sorts tasks with identical createdAt deterministically by id", () => {
+      const sameTime = new Date("2025-06-15T10:00:00Z");
+      board.importTask(makeFullTask({ id: "z-task", createdAt: sameTime }));
+      board.importTask(makeFullTask({ id: "a-task", createdAt: sameTime }));
+      board.importTask(makeFullTask({ id: "m-task", createdAt: sameTime }));
+
+      const result = board.listTasks();
+      expect(result.map((t) => t.id)).toEqual(["a-task", "m-task", "z-task"]);
+    });
+
+    it("maintains sort order after filtering", () => {
+      board.importTask(
+        makeFullTask({ id: "c", assignee: "agent-a", createdAt: new Date("2025-06-20T10:00:00Z") }),
+      );
+      board.importTask(
+        makeFullTask({ id: "a", assignee: "agent-a", createdAt: new Date("2025-06-10T10:00:00Z") }),
+      );
+      board.importTask(
+        makeFullTask({ id: "b", assignee: "agent-b", createdAt: new Date("2025-06-15T10:00:00Z") }),
+      );
+
+      const result = board.listTasks({ assignee: "agent-a" });
+      expect(result.map((t) => t.id)).toEqual(["a", "c"]);
+    });
   });
 
   // ── Status transitions ────────────────────────────────────────────────

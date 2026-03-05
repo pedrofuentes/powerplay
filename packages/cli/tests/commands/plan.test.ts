@@ -120,6 +120,7 @@ vi.mock("@powerplay/core", () => ({
 import { createPlanCommand } from "../../src/commands/plan.js";
 import { loadEffectiveConfig, resolveProviderConfig } from "../../src/utils/config.js";
 import { spawnSync } from "node:child_process";
+import { table } from "../../src/utils/output.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -260,6 +261,35 @@ describe("plan command", () => {
     await cmd.parseAsync(["node", "test", "Build API"]);
 
     expect(captured.header.some((h) => h.includes("Planning: Build API"))).toBe(true);
+  });
+
+  it("includes truncated task ID column in plan table", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      {
+        id: "abcdefghijklmnopqrst",
+        title: "Task A",
+        status: "planned",
+        assignee: "dev-1",
+        priority: "medium",
+      },
+    ]);
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build API"]);
+
+    const tableFn = vi.mocked(table);
+    expect(tableFn).toHaveBeenCalled();
+    const [headers, rows] = tableFn.mock.calls[0];
+    expect(headers).toContain("ID");
+    // ID should be truncated to first 8 chars
+    const idIdx = (headers as string[]).indexOf("ID");
+    expect((rows as string[][])[0][idIdx]).toBe("abcdefgh");
   });
 
   it("catches and reports unexpected errors from non-streaming plan", async () => {

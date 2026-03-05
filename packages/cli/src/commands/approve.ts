@@ -155,9 +155,10 @@ function displayRevisedPlan(tasks: Task[]): void {
 
   header("Revised Plan");
 
-  const headers = ["#", "Task", "Assignee", "Status", "Priority"];
+  const headers = ["#", "ID", "Task", "Assignee", "Status", "Priority"];
   const rows = tasks.map((task, idx) => [
     String(idx + 1),
+    task.id.slice(0, 8),
     task.title,
     task.assignee ?? "unassigned",
     formatTaskStatus(task.status),

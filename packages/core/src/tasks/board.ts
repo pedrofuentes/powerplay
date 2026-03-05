@@ -91,7 +91,9 @@ export class TaskBoard {
       result = result.filter((t) => t.teamId === filter.teamId);
     }
 
-    return result;
+    return result.sort(
+      (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
+    );
   }
 
   updateTask(id: string, updates: Partial<Omit<Task, "id" | "createdAt">>): Task {

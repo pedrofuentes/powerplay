@@ -88,6 +88,7 @@ vi.mock("@powerplay/core", () => ({
 
 import { createStatusCommand } from "../../src/commands/status.js";
 import { loadProjectConfig } from "../../src/utils/config.js";
+import { table } from "../../src/utils/output.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -302,6 +303,29 @@ describe("status command", () => {
     await cmd.parseAsync(["node", "test", "--team", "nonexistent"]);
 
     expect(captured.error.some((e) => e.includes("not found"))).toBe(true);
+  });
+
+  it("includes truncated task ID column in the task table", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockTaskStoreInstance.listByTeam.mockReturnValue([
+      { id: "abcdefghijklmnopqrst", title: "Build API", status: "pending", priority: "high" },
+    ]);
+
+    const cmd = createStatusCommand();
+    await cmd.parseAsync(["node", "test"]);
+
+    const tableFn = vi.mocked(table);
+    // Find the table call for tasks (has "#" and "ID" columns)
+    const taskTableCall = tableFn.mock.calls.find(
+      ([headers]) => Array.isArray(headers) && headers.includes("ID") && headers.includes("Task"),
+    );
+    expect(taskTableCall).toBeDefined();
+    const [headers, rows] = taskTableCall!;
+    expect(headers).toContain("ID");
+    // ID should be truncated to first 8 chars
+    const idIdx = (headers as string[]).indexOf("ID");
+    expect((rows as string[][])[0][idIdx]).toBe("abcdefgh");
   });
 
   // ── Budget display ────────────────────────────────────────────────────

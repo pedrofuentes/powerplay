@@ -13,6 +13,7 @@ import {
 } from "../utils/output.js";
 import { TaskStore, type Task } from "@powerplay/core";
 import { resolveAgentDisplay } from "../utils/agent-resolver.js";
+import { buildTaskIndex, resolveTaskRef } from "../utils/numbered-refs.js";
 
 // ── Tasks command ───────────────────────────────────────────────────────────
 
@@ -83,9 +84,10 @@ function createListSubcommand(): Command {
 
       header("Tasks");
 
-      const headers = ["#", "Task", "Assignee", "Status", "Priority"];
+      const headers = ["#", "ID", "Task", "Assignee", "Status", "Priority"];
       const rows = tasks.map((task, idx) => [
         String(idx + 1),
+        task.id.slice(0, 8),
         task.title,
         task.assignee ? resolveAgentDisplay(task.assignee, team) : "unassigned",
         formatTaskStatus(task.status),
@@ -105,16 +107,32 @@ function createListSubcommand(): Command {
 function createShowSubcommand(): Command {
   return new Command("show")
     .description("Show detailed information about a task")
-    .argument("<taskId>", "Task ID to show")
+    .argument("<taskId>", "Task ID, prefix, or #N reference")
     .action(async (taskId: string) => {
       try {
         const taskStore = new TaskStore();
-        let task = taskStore.get(taskId);
+        let resolvedId = taskId;
+
+        // Resolve #N or bare number references
+        if (/^#?\d+$/.test(taskId)) {
+          const config = loadEffectiveConfig();
+          const team = resolveActiveTeam(config);
+          if (team) {
+            const tasks = taskStore.listByTeam(team.id);
+            const index = buildTaskIndex(tasks.map((t) => ({ id: t.id, title: t.title })));
+            const resolved = resolveTaskRef(taskId, index);
+            if (resolved) {
+              resolvedId = resolved;
+            }
+          }
+        }
+
+        let task = taskStore.get(resolvedId);
 
         // Fall back to prefix matching if exact match fails
         if (!task) {
           try {
-            task = taskStore.findByPrefix(taskId);
+            task = taskStore.findByPrefix(resolvedId);
           } catch (err) {
             error(err instanceof Error ? err.message : String(err));
             return;
