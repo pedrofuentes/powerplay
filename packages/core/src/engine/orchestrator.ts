@@ -2423,11 +2423,10 @@ Provide a detailed result of your work.`;
       }
     }
 
-    // Provide communication tools so the model uses proper tool calling
-    const commTools = this.getAgentCommunicationTools();
-    const tools = commTools.length > 0 ? commTools : undefined;
-
-    yield* this.executor.stream(sessionId, prompt, tools);
+    // Don't pass tools to streaming — streaming can't execute a tool loop.
+    // The agent has team context injected and will answer conversationally.
+    // For tool execution, use non-streaming chatWithAgent() instead.
+    yield* this.executor.stream(sessionId, prompt);
   }
 
   // ── Chat with Manager ──────────────────────────────────────────────────
