@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+- **Chat task context injection** — `chatWithAgent()` and `streamChatWithAgent()` now inject the agent's currently assigned tasks (in-progress, approved, planned, pending, review) into the first chat message. Previously, agents had no awareness of their work during chat sessions, making it impossible to discuss in-progress tasks. Unread teammate messages are also injected alongside task context.
 - **CLI agent identification UX** — agents are now displayed by human-readable names instead of raw IDs
   - Configurable naming strategies: `role-title` (default), `phonetic` (NATO alphabet), `celestial` (planets/stars), `numbered`, `custom`
   - Naming strategy chosen during `powerplay init` team setup
