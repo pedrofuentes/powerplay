@@ -305,15 +305,16 @@ export function createConfigCommand(): Command {
         const merged = { ...existing, ...parsed };
 
         // Show before/after
-        header("Pricing Update");
+        header("Pricing Update ($/1M tokens: input/output)");
         for (const [model, price] of Object.entries(parsed)) {
           const old = existing[model];
+          const fmt = (p: string) => p.replace(/(\d+(?:\.\d+)?)/g, "$$$1");
           if (old && old !== price) {
-            info(`  ${model}: ${old} → ${price}`);
+            info(`  ${model}: ${fmt(old)} → ${fmt(price)}`);
           } else if (!old) {
-            info(`  ${model}: ${price} (new)`);
+            info(`  ${model}: ${fmt(price)} (new)`);
           } else {
-            dim(`  ${model}: ${price} (unchanged)`);
+            dim(`  ${model}: ${fmt(price)} (unchanged)`);
           }
         }
 
