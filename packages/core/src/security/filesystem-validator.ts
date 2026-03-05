@@ -67,6 +67,16 @@ export class FileSystemValidator {
       };
     }
 
+    // Block UNC paths
+    if (path.startsWith("\\\\") || path.startsWith("//")) {
+      return {
+        allowed: false,
+        reason: "UNC paths are not allowed",
+        requiresApproval: false,
+        severity: "high",
+      };
+    }
+
     const resolvedPath = this.resolvePath(path);
     const relativePath = this.getRelativePath(resolvedPath);
 
@@ -151,7 +161,15 @@ export class FileSystemValidator {
 
     // Follow symlinks if the path exists to detect escape via symlinks
     const realPath = existsSync(resolvedPath) ? realpathSync(resolvedPath) : resolvedPath;
-    const relativePath = relative(this.resolvedWorkingDir, realPath);
+
+    // On Windows, normalize case for case-insensitive filesystem (NTFS)
+    const comparePath = process.platform === "win32" ? realPath.toLowerCase() : realPath;
+    const compareWorkDir =
+      process.platform === "win32"
+        ? this.resolvedWorkingDir.toLowerCase()
+        : this.resolvedWorkingDir;
+
+    const relativePath = relative(compareWorkDir, comparePath);
 
     // If relative path starts with "..", it's outside the sandbox
     // Also handle Windows drive letter changes
@@ -358,7 +376,7 @@ export class FileSystemValidator {
    */
   private getBlockSeverity(pattern: string): "low" | "medium" | "high" | "critical" {
     const criticalPatterns = [".ssh", ".gnupg", ".aws", ".azure", ".gcloud"];
-    const highPatterns = [".env", "*.key", "*.pem", "*secret*", "*password*"];
+    const highPatterns = [".env", "*.key", "*.pem", "*secret*", "*password*", "id_rsa*", "id_ed25519*", "id_ecdsa*"];
     const mediumPatterns = [".npmrc", ".pypirc", ".netrc"];
 
     const lower = pattern.toLowerCase();

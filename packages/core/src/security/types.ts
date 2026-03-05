@@ -110,6 +110,8 @@ export type AuditAction =
   | "file_read"
   | "file_write"
   | "file_delete"
+  | "file_list"
+  | "file_create"
   | "file_blocked"
   | "tool_call"
   | "tool_blocked"
@@ -299,6 +301,9 @@ export const DEFAULT_COMMAND_DENYLIST: string[] = [
 
 /**
  * Safe commands that are allowed by default.
+ *
+ * In strict mode (the default), only commands matching this list
+ * are allowed without explicit user approval.
  */
 export const DEFAULT_COMMAND_ALLOWLIST: string[] = [
   // Package managers (read operations)
@@ -312,6 +317,22 @@ export const DEFAULT_COMMAND_ALLOWLIST: string[] = [
   "yarn list",
   "yarn why",
 
+  // Package managers (build/dev scripts)
+  "npm run",
+  "npm test",
+  "npm start",
+  "npm exec",
+  "npx",
+  "pnpm run",
+  "pnpm test",
+  "pnpm start",
+  "pnpm exec",
+  "pnpm dlx",
+  "yarn run",
+  "yarn test",
+  "yarn start",
+  "yarn dlx",
+
   // Version checks
   "node --version",
   "npm --version",
@@ -319,6 +340,15 @@ export const DEFAULT_COMMAND_ALLOWLIST: string[] = [
   "yarn --version",
   "git --version",
   "python --version",
+
+  // Runtimes
+  "node",
+  "python",
+
+  // Compilers, linters, formatters
+  "tsc",
+  "eslint",
+  "prettier",
 
   // Git read operations
   "git status",
@@ -342,6 +372,17 @@ export const DEFAULT_COMMAND_ALLOWLIST: string[] = [
   "less",
   "more",
   "type",
+
+  // File operations (safe)
+  "echo",
+  "mkdir",
+  "touch",
+  "cp",
+  "mv",
+  "wc",
+  "diff",
+  "sort",
+  "uniq",
 
   // Search
   "grep",
@@ -384,6 +425,15 @@ export const DEFAULT_BLOCKED_PATHS: string[] = [
   "*.pfx",
   "*.p12",
 
+  // SSH key files (may exist outside .ssh/)
+  "id_rsa*",
+  "id_ed25519*",
+  "id_ecdsa*",
+
+  // GPG files
+  "*.gpg",
+  "*.asc",
+
   // Password/secret files
   "*password*",
   "*secret*",
@@ -391,6 +441,10 @@ export const DEFAULT_BLOCKED_PATHS: string[] = [
   ".netrc",
   ".npmrc",
   ".pypirc",
+  ".git-credentials",
+
+  // Cloud service account files
+  "**/service-account*.json",
 
   // Config directories (when outside sandbox)
   "~/.config/",
@@ -404,7 +458,7 @@ export const DEFAULT_BLOCKED_PATHS: string[] = [
 export function getDefaultSecurityPolicy(): SecurityPolicy {
   return {
     commandPolicy: {
-      mode: "interactive",
+      mode: "strict",
       allowlist: [...DEFAULT_COMMAND_ALLOWLIST],
       denylist: [...DEFAULT_COMMAND_DENYLIST],
       requireApproval: [
@@ -423,7 +477,7 @@ export function getDefaultSecurityPolicy(): SecurityPolicy {
       workingDirectory: process.cwd(),
       allowParentAccess: false,
       blockedPaths: [...DEFAULT_BLOCKED_PATHS],
-      readOnlyPatterns: ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"],
+      readOnlyPatterns: ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", ".powerplay.json"],
       maxFileSize: 10 * 1024 * 1024, // 10 MB
     },
     toolPolicy: {

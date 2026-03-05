@@ -68,7 +68,9 @@ describe("SecurityManager", () => {
         decision: "allow_permanent",
       });
 
-      const handlerManager = new SecurityManager({ permissionHandler: handler });
+      const policy = getDefaultSecurityPolicy();
+      policy.commandPolicy.mode = "interactive";
+      const handlerManager = new SecurityManager({ policy, permissionHandler: handler });
 
       await handlerManager.checkCommand("agent-1", "my-custom-tool");
 
@@ -82,7 +84,9 @@ describe("SecurityManager", () => {
         decision: "deny_permanent",
       });
 
-      const handlerManager = new SecurityManager({ permissionHandler: handler });
+      const policy = getDefaultSecurityPolicy();
+      policy.commandPolicy.mode = "interactive";
+      const handlerManager = new SecurityManager({ policy, permissionHandler: handler });
 
       await handlerManager.checkCommand("agent-1", "risky-command");
 
@@ -111,8 +115,8 @@ describe("SecurityManager", () => {
       expect(manager.checkCommandSync("agent-1", "temp-tool").allowed).toBe(true);
 
       manager.removeCommandRule("temp-tool");
-      // Back to requiring approval in interactive mode
-      expect(manager.checkCommandSync("agent-1", "temp-tool").requiresApproval).toBe(true);
+      // In strict mode (default), unknown commands are blocked (not requiring approval)
+      expect(manager.checkCommandSync("agent-1", "temp-tool").allowed).toBe(false);
     });
   });
 
@@ -182,6 +186,40 @@ describe("SecurityManager", () => {
 
       const entries = manager.getAuditLog(10);
       expect(entries.some((e) => e.action === "command_blocked")).toBe(true);
+    });
+
+    it("logs read operations in audit", async () => {
+      await manager.checkFileOp("agent-1", "./src/file.ts", "read");
+      manager.flushAuditLog();
+
+      const entries = manager.getAuditLog(100);
+      const readEntry = entries.find(
+        (e) => e.action === "file_read" && e.target === "./src/file.ts",
+      );
+      expect(readEntry).toBeDefined();
+      expect(readEntry!.allowed).toBe(true);
+      expect(readEntry!.agentId).toBe("agent-1");
+    });
+
+    it("logs list operations in audit", async () => {
+      await manager.checkFileOp("agent-1", "./src", "list");
+      manager.flushAuditLog();
+
+      const entries = manager.getAuditLog(100);
+      const listEntry = entries.find((e) => e.action === "file_list" && e.target === "./src");
+      expect(listEntry).toBeDefined();
+      expect(listEntry!.allowed).toBe(true);
+      expect(listEntry!.agentId).toBe("agent-1");
+    });
+
+    it("audit entry has correct operation type for each file operation", async () => {
+      await manager.checkFileOp("agent-1", "./src/a.ts", "read");
+      await manager.checkFileOp("agent-1", "./src", "list");
+      manager.flushAuditLog();
+
+      const entries = manager.getAuditLog(100);
+      expect(entries.some((e) => e.action === "file_read")).toBe(true);
+      expect(entries.some((e) => e.action === "file_list")).toBe(true);
     });
 
     it("can export audit log as JSON", () => {
