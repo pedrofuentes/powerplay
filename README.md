@@ -240,7 +240,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay directive list`              | List active team directives                                             |
 | `powerplay directive remove <id>`       | Remove a team directive                                                 |
 | `powerplay answer`                      | Answer pending questions from agents (interactive)                      |
-| `powerplay answer <id> "<response>"`    | Answer a specific agent question directly                               |
+| `powerplay answer <ref> "<response>"`   | Answer a specific question (Q1, Q2... or ID prefix)                     |
 | `powerplay jobs`                        | Manage background jobs                                                  |
 | `powerplay jobs watch <id>`             | Watch a job until it completes or fails                                 |
 | `powerplay security status`             | Show security configuration                                             |
@@ -670,10 +670,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1362     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 765      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/core` | 1405     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/cli`  | 802      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2216** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2296** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

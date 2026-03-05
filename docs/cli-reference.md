@@ -209,15 +209,17 @@ Edit team composition by adding or removing agents.
 
 ```bash
 powerplay team edit "My Team" --add-role developer
+powerplay team edit "My Team" --remove-agent "Frontend Lead"
+powerplay team edit "My Team" --remove-agent frontend-lead
 powerplay team edit "My Team" --remove-agent agent-123
 ```
 
 ### Options
 
-| Option                     | Description                       |
-| -------------------------- | --------------------------------- |
-| `--add-role <roleId>`      | Add an agent from a role template |
-| `--remove-agent <agentId>` | Remove an agent by ID             |
+| Option                   | Description                                               |
+| ------------------------ | --------------------------------------------------------- |
+| `--add-role <roleId>`    | Add an agent from a role template                         |
+| `--remove-agent <query>` | Remove an agent by name, role title, role ID, or agent ID |
 
 ---
 
@@ -631,21 +633,22 @@ powerplay security mode disabled     # No commands allowed
 
 ### `security audit`
 
-View audit log entries.
+View audit log entries. Agent IDs are automatically resolved to human-readable names when a team is active.
 
 ```bash
-powerplay security audit                 # Recent entries
-powerplay security audit -n 50           # Last 50 entries
-powerplay security audit --agent dev-1   # Filter by agent
-powerplay security audit --denied        # Only blocked actions
-powerplay security audit --format json   # JSON output
+powerplay security audit                          # Recent entries
+powerplay security audit -n 50                    # Last 50 entries
+powerplay security audit --agent "Frontend Lead"  # Filter by agent name
+powerplay security audit --agent frontend-lead    # Filter by role ID
+powerplay security audit --denied                 # Only blocked actions
+powerplay security audit --format json            # JSON output
 ```
 
 ### Options
 
 ```
 -n, --count <n>     Number of entries (default: 20)
--a, --agent <id>    Filter by agent ID
+-a, --agent <id>    Filter by agent name, role, or ID
 --action <action>   Filter by action type
 --denied            Show only denied actions
 --format <format>   Output: table, json, csv (default: table)
@@ -1018,6 +1021,50 @@ powerplay agents stats -t my-team   # Show stats for a specific team
 ```
 
 Displays a table of agents with completed tasks, failed tasks, and success rate.
+
+---
+
+## `powerplay answer`
+
+Answer pending questions from agents. Questions arise when agents need clarification during task execution.
+
+### Interactive mode
+
+```bash
+powerplay answer                        # List and answer all pending questions
+powerplay answer -t my-team             # Filter to a specific team's questions
+```
+
+Lists all pending questions and prompts you to answer each one. Type `s` to skip a question (the agent will proceed with best judgment).
+
+### Direct answer mode
+
+```bash
+powerplay answer Q1 "use redis"         # Answer question Q1 directly
+powerplay answer Q2 "yes"               # Answer question Q2 directly
+powerplay answer a1b2c3d4 "proceed"     # Answer by ID prefix (legacy)
+```
+
+Questions are referenced by `Q1`, `Q2`, etc. — these numbers correspond to the order shown in `powerplay status` and `powerplay answer`.
+
+### Single question mode
+
+```bash
+powerplay answer Q1                     # Show question Q1 and prompt for answer
+```
+
+### Options
+
+```
+-t, --team <name>   Filter to a specific team's questions
+```
+
+### Notes
+
+- Questions are queued when agents run in background mode (`powerplay run`)
+- In foreground mode (`powerplay run --foreground`), questions prompt immediately
+- Pending questions are shown in `powerplay status` output
+- Question references (Q1, Q2) are based on display order
 
 ---
 
