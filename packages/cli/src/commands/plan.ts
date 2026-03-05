@@ -1,8 +1,8 @@
 import { Command } from "commander";
 import { createInterface } from "node:readline/promises";
 import { spawnSync } from "node:child_process";
-import { writeFileSync, readFileSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { writeFileSync, readFileSync, unlinkSync, existsSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { loadEffectiveConfig } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
@@ -18,12 +18,15 @@ import {
 } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import { delegateToWorker, JobStore, isProcessAlive } from "../utils/jobs.js";
+import { checkDirectoryTrust } from "../utils/trust.js";
 import {
   Orchestrator,
   TaskStore,
   SessionStore,
   KnowledgeStore,
   createProvider,
+  SecurityManager,
+  getDefaultSecurityPolicy,
   type Task,
   type TeamConfig,
 } from "@powerplay/core";
@@ -162,6 +165,37 @@ export function createPlanCommand(): Command {
             dim("Cleared existing tasks for a fresh plan.");
           }
 
+          // Check directory trust
+          if (!config.devMode) {
+            const trusted = await checkDirectoryTrust(process.cwd());
+            if (!trusted) {
+              error("Directory not trusted. Use 'powerplay security trust <path>' to trust it.");
+              return;
+            }
+          }
+
+          // Security setup
+          const defaultPolicy = getDefaultSecurityPolicy();
+          const securityPolicy = config.security ?? defaultPolicy;
+          let workingDirectory = process.cwd();
+          if (config.devMode) {
+            const sandboxPath = config.sandboxPath
+              ? resolve(config.sandboxPath)
+              : resolve(process.cwd(), "sandbox");
+            if (!existsSync(sandboxPath)) {
+              mkdirSync(sandboxPath, { recursive: true });
+            }
+            workingDirectory = sandboxPath;
+          }
+          const policyWithCwd = {
+            ...securityPolicy,
+            fileSystemPolicy: {
+              ...securityPolicy.fileSystemPolicy,
+              workingDirectory,
+            },
+          };
+          const securityManager = new SecurityManager({ policy: policyWithCwd });
+
           const sessionStore = new SessionStore();
           const knowledgeStore = new KnowledgeStore();
           const provider = createProvider(providerConfig);
@@ -172,6 +206,8 @@ export function createPlanCommand(): Command {
             taskStore,
             sessionStore,
             knowledgeStore,
+            securityManager,
+            workingDirectory,
           });
 
           if (opts.stream) {

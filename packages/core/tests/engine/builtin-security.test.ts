@@ -1,0 +1,294 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { BuiltinToolExecutor } from "../../src/engine/tools/builtin.js";
+import { SecurityManager, getDefaultSecurityPolicy } from "../../src/security/index.js";
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function makeTmpDir(): string {
+  return mkdtempSync(join(tmpdir(), "pp-sec-test-"));
+}
+
+function makeBlockAllWritesSecurity(workingDirectory: string): SecurityManager {
+  return new SecurityManager({
+    policy: {
+      ...getDefaultSecurityPolicy(),
+      fileSystemPolicy: {
+        ...getDefaultSecurityPolicy().fileSystemPolicy,
+        workingDirectory,
+        readOnlyPatterns: ["*"],
+      },
+    },
+  });
+}
+
+function makeBlockAllReadsSecurity(workingDirectory: string): SecurityManager {
+  return new SecurityManager({
+    policy: {
+      ...getDefaultSecurityPolicy(),
+      fileSystemPolicy: {
+        ...getDefaultSecurityPolicy().fileSystemPolicy,
+        workingDirectory,
+        blockedPaths: ["*"],
+      },
+    },
+  });
+}
+
+function makeDefaultExecutor(
+  workingDirectory: string,
+  securityManager: SecurityManager,
+): BuiltinToolExecutor {
+  return new BuiltinToolExecutor({ workingDirectory, securityManager });
+}
+
+// ── Tests ───────────────────────────────────────────────────────────────────
+
+describe("BuiltinToolExecutor security enforcement", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = makeTmpDir();
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  // ── Write blocking ──────────────────────────────────────────────────────
+
+  describe("always enforces security on write operations", () => {
+    it("blocks write_file when SecurityManager marks all files read-only", async () => {
+      const security = makeBlockAllWritesSecurity(tmpDir);
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "write_file", {
+        path: "test.txt",
+        content: "should not be written",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Blocked");
+    });
+
+    it("blocks delete_file when SecurityManager marks all files read-only", async () => {
+      const existingFile = join(tmpDir, "existing.txt");
+      writeFileSync(existingFile, "content");
+
+      const security = makeBlockAllWritesSecurity(tmpDir);
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "delete_file", {
+        path: "existing.txt",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Blocked");
+    });
+
+    it("allows read_file even when writes are blocked", async () => {
+      const filePath = join(tmpDir, "readable.txt");
+      writeFileSync(filePath, "hello world");
+
+      const security = makeBlockAllWritesSecurity(tmpDir);
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "readable.txt",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.output).toBe("hello world");
+    });
+  });
+
+  // ── Path traversal ──────────────────────────────────────────────────────
+
+  describe("security blocks path traversal", () => {
+    it("rejects write_file with path outside working directory", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "write_file", {
+        path: "../../etc/passwd",
+        content: "malicious",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+
+    it("rejects read_file with path outside working directory", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "../../../etc/hosts",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+
+    it("rejects delete_file with path outside working directory", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "delete_file", {
+        path: "../../some-important-file",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+
+    it("rejects list_directory with path outside working directory", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "list_directory", {
+        path: "../../",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBeDefined();
+    });
+  });
+
+  // ── Read blocking ─────────────────────────────────────────────────────
+
+  describe("security blocks reads on restricted paths", () => {
+    it("blocks read_file when path matches blockedPaths pattern", async () => {
+      const filePath = join(tmpDir, "secret.txt");
+      writeFileSync(filePath, "top secret");
+
+      const security = makeBlockAllReadsSecurity(tmpDir);
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "secret.txt",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Blocked");
+    });
+
+    it("blocks list_directory when path matches blockedPaths pattern", async () => {
+      const security = makeBlockAllReadsSecurity(tmpDir);
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "list_directory", {
+        path: ".",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Blocked");
+    });
+  });
+
+  // ── Default SecurityManager in Orchestrator ───────────────────────────
+
+  describe("Orchestrator default SecurityManager", () => {
+    it("getDefaultSecurityPolicy returns policy with correct structure", () => {
+      const policy = getDefaultSecurityPolicy();
+
+      expect(policy.fileSystemPolicy).toBeDefined();
+      expect(policy.fileSystemPolicy.workingDirectory).toBeDefined();
+      expect(policy.commandPolicy).toBeDefined();
+      expect(policy.toolPolicy).toBeDefined();
+      expect(policy.auditLog).toBeDefined();
+    });
+
+    it("SecurityManager created with overridden workingDirectory uses that directory", () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+
+      expect(security.getWorkingDirectory()).toBe(tmpDir);
+    });
+
+    it("SecurityManager enforces sandbox boundary with overridden workingDirectory", () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+
+      const insidePath = join(tmpDir, "file.txt");
+      const outsidePath = join(tmpDir, "..", "outside.txt");
+
+      expect(security.isWithinSandbox(insidePath)).toBe(true);
+      expect(security.isWithinSandbox(outsidePath)).toBe(false);
+    });
+
+    it("BuiltinToolExecutor works with default-style SecurityManager", async () => {
+      const filePath = join(tmpDir, "hello.txt");
+      writeFileSync(filePath, "hello");
+
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = new BuiltinToolExecutor({
+        workingDirectory: tmpDir,
+        securityManager: security,
+      });
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "hello.txt",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.output).toBe("hello");
+    });
+  });
+});

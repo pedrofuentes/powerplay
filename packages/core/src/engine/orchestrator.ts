@@ -31,7 +31,8 @@ import {
   ValidationError,
 } from "../errors.js";
 import { CircuitBreaker } from "./circuit-breaker.js";
-import type { SecurityManager } from "../security/manager.js";
+import { SecurityManager } from "../security/manager.js";
+import { getDefaultSecurityPolicy } from "../security/types.js";
 import { logger } from "../logger.js";
 import { BuiltinToolExecutor } from "./tools/builtin.js";
 import type { TokenTracker } from "./token-tracker.js";
@@ -340,9 +341,20 @@ export class Orchestrator {
 
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
+        const security =
+          options.securityManager ??
+          new SecurityManager({
+            policy: {
+              ...getDefaultSecurityPolicy(),
+              fileSystemPolicy: {
+                ...getDefaultSecurityPolicy().fileSystemPolicy,
+                workingDirectory: options.workingDirectory,
+              },
+            },
+          });
         this.toolExecutor = new BuiltinToolExecutor({
           workingDirectory: options.workingDirectory,
-          securityManager: options.securityManager,
+          securityManager: security,
           maxDiskUsageMB: this.maxDiskUsageMB,
         });
       }
@@ -2725,7 +2737,11 @@ Provide a detailed result of your work.`;
 
   // ── Review ────────────────────────────────────────────────────────────
 
-  private static readonly REVIEW_TOOL_NAMES = new Set(["read_file", "list_directory", "run_command"]);
+  private static readonly REVIEW_TOOL_NAMES = new Set([
+    "read_file",
+    "list_directory",
+    "run_command",
+  ]);
 
   private async runReviewTask(
     taskId: string,

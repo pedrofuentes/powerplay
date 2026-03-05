@@ -351,22 +351,6 @@ describe("security command", () => {
       expect(output).toContain("system temp directory");
     });
 
-    it("shows project-config trust reason", async () => {
-      vi.mocked(getDirectoryTrustInfo).mockReturnValue({
-        trusted: true,
-        mode: "full",
-        reason: "project-config",
-      } as ReturnType<typeof getDirectoryTrustInfo>);
-
-      const cmd = createSecurityCommand();
-      await cmd.parseAsync(["node", "test", "status"]);
-
-      const output = (console.log as ReturnType<typeof vi.fn>).mock.calls
-        .map((c: unknown[]) => c[0])
-        .join("\n");
-      expect(output).toContain("has .powerplay.json");
-    });
-
     it("shows sandbox trust reason", async () => {
       vi.mocked(getDirectoryTrustInfo).mockReturnValue({
         trusted: true,

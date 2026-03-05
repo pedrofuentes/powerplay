@@ -120,7 +120,7 @@ const RunCommandInputSchema = z.object({
 
 export interface BuiltinToolExecutorOptions {
   workingDirectory: string;
-  securityManager?: SecurityManager;
+  securityManager: SecurityManager;
   maxOutputSize?: number;
   /** Max total disk usage in MB for all file writes (0 = unlimited). Default: 500 */
   maxDiskUsageMB?: number;
@@ -140,7 +140,7 @@ export interface Artifact {
 
 export class BuiltinToolExecutor {
   private readonly workingDir: string;
-  private readonly security?: SecurityManager;
+  private readonly security: SecurityManager;
   private readonly maxOutputSize: number;
   private readonly maxDiskUsageBytes: number;
   private totalBytesWritten = 0;
@@ -231,11 +231,9 @@ export class BuiltinToolExecutor {
     try {
       const fullPath = this.resolvePath(path);
 
-      if (this.security) {
-        const check = await this.security.checkFileOp(agentId, fullPath, "read");
-        if (!check.allowed) {
-          return { success: false, output: "", error: `Blocked: ${check.reason}` };
-        }
+      const check = await this.security.checkFileOp(agentId, fullPath, "read");
+      if (!check.allowed) {
+        return { success: false, output: "", error: `Blocked: ${check.reason}` };
       }
 
       if (!existsSync(fullPath)) {
@@ -262,11 +260,9 @@ export class BuiltinToolExecutor {
     try {
       const fullPath = this.resolvePath(path);
 
-      if (this.security) {
-        const check = await this.security.checkFileOp(agentId, fullPath, "write");
-        if (!check.allowed) {
-          return { success: false, output: "", error: `Blocked: ${check.reason}` };
-        }
+      const check = await this.security.checkFileOp(agentId, fullPath, "write");
+      if (!check.allowed) {
+        return { success: false, output: "", error: `Blocked: ${check.reason}` };
       }
 
       // Enforce project disk budget
@@ -307,11 +303,9 @@ export class BuiltinToolExecutor {
     try {
       const fullPath = this.resolvePath(path);
 
-      if (this.security) {
-        const check = await this.security.checkFileOp(agentId, fullPath, "delete");
-        if (!check.allowed) {
-          return { success: false, output: "", error: `Blocked: ${check.reason}` };
-        }
+      const check = await this.security.checkFileOp(agentId, fullPath, "delete");
+      if (!check.allowed) {
+        return { success: false, output: "", error: `Blocked: ${check.reason}` };
       }
 
       if (!existsSync(fullPath)) {
@@ -338,11 +332,9 @@ export class BuiltinToolExecutor {
     try {
       const fullPath = this.resolvePath(path);
 
-      if (this.security) {
-        const check = await this.security.checkFileOp(agentId, fullPath, "list");
-        if (!check.allowed) {
-          return { success: false, output: "", error: `Blocked: ${check.reason}` };
-        }
+      const check = await this.security.checkFileOp(agentId, fullPath, "list");
+      if (!check.allowed) {
+        return { success: false, output: "", error: `Blocked: ${check.reason}` };
       }
 
       if (!existsSync(fullPath)) {
@@ -369,11 +361,9 @@ export class BuiltinToolExecutor {
     const { command, timeout } = parsed.data;
 
     try {
-      if (this.security) {
-        const check = await this.security.checkCommand(agentId, command);
-        if (!check.allowed) {
-          return { success: false, output: "", error: `Blocked: ${check.reason}` };
-        }
+      const check = await this.security.checkCommand(agentId, command);
+      if (!check.allowed) {
+        return { success: false, output: "", error: `Blocked: ${check.reason}` };
       }
 
       const result = spawnSync(command, [], {

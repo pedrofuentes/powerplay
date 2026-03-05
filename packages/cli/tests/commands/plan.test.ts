@@ -48,6 +48,12 @@ vi.mock("../../src/utils/stream-renderer.js", () => ({
   renderStream: vi.fn(async () => ""),
 }));
 
+vi.mock("../../src/utils/trust.js", () => ({
+  checkDirectoryTrust: vi.fn().mockResolvedValue(true),
+  addSessionTrust: vi.fn(),
+  clearSessionTrust: vi.fn(),
+}));
+
 vi.mock("../../src/utils/jobs.js", () => ({
   delegateToWorker: vi.fn(),
   JobStore: vi.fn(() => ({
@@ -82,6 +88,7 @@ const mockFsExtra: Record<string, ReturnType<typeof vi.fn>> = {
   readFileSync: vi.fn(() => ""),
   unlinkSync: vi.fn(),
   existsSync: vi.fn(() => false),
+  mkdirSync: vi.fn(),
 };
 
 vi.mock("node:fs", () => ({
@@ -89,6 +96,7 @@ vi.mock("node:fs", () => ({
   readFileSync: (...args: unknown[]) => mockFsExtra.readFileSync(...args),
   unlinkSync: (...args: unknown[]) => mockFsExtra.unlinkSync(...args),
   existsSync: (...args: unknown[]) => mockFsExtra.existsSync(...args),
+  mkdirSync: (...args: unknown[]) => mockFsExtra.mkdirSync(...args),
 }));
 
 // ── Mock @powerplay/core ────────────────────────────────────────────────────
@@ -113,6 +121,12 @@ vi.mock("@powerplay/core", () => ({
     name: "anthropic",
     models: [],
   })),
+  SecurityManager: vi.fn().mockImplementation(() => ({})),
+  getDefaultSecurityPolicy: vi.fn().mockReturnValue({
+    fileSystemPolicy: { workingDirectory: process.cwd() },
+    commandPolicy: {},
+    toolPolicy: {},
+  }),
 }));
 
 // ── Import after mocks ─────────────────────────────────────────────────────

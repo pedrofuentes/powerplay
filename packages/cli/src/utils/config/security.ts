@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve, relative, normalize, sep, basename } from "node:path";
 import { homedir, tmpdir } from "node:os";
-import { loadConfig, saveConfig, hasProjectConfig } from "./loader.js";
+import { loadConfig, saveConfig } from "./loader.js";
 import type { TrustedDirectoryEntry } from "./schema.js";
 
 // ── Security checks ─────────────────────────────────────────────────────────
@@ -185,7 +185,7 @@ export function isWithinTempDir(dir: string): boolean {
 export interface TrustInfo {
   trusted: boolean;
   mode: "read-only" | "full" | null;
-  reason: "trusted-dir" | "temp-dir" | "project-config" | "sandbox" | null;
+  reason: "trusted-dir" | "temp-dir" | "sandbox" | null;
   expiresAt?: string;
 }
 
@@ -256,11 +256,6 @@ export function getDirectoryTrustInfo(dir: string = process.cwd()): TrustInfo {
   // Temp directories have implicit full trust
   if (isWithinTempDir(dir)) {
     return { trusted: true, mode: "full", reason: "temp-dir" };
-  }
-
-  // Directories with .powerplay.json have implicit full trust
-  if (hasProjectConfig(dir)) {
-    return { trusted: true, mode: "full", reason: "project-config" };
   }
 
   return { trusted: false, mode: null, reason: null };
