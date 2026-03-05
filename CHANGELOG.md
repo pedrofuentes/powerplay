@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Agent status changes: `◉ Developer is now busy` / `◑ Architect is now waiting-on-agent`
   - Task lifecycle events with task titles and agent names instead of raw IDs: `Starting: "Design Architecture" [Architect]`
 - **Agent team awareness** — agents now know their team name, their own identity within the team, their manager, and all teammates when executing tasks or chatting via `powerplay chat`
+- **Chat tool call handling** — `chatWithAgent()` now passes communication tools and executes a tool loop so agents can use `list_team`, `send_message`, etc. properly during chat; residual `<tool_call>` XML tags are stripped from responses
 - **Flexible agent lookup** — `team edit --remove-agent`, `security audit --agent`, and `chat` now accept agent name, role title, role ID, or raw ID
 - **Contextual action hints** — `powerplay status` pending questions section now shows copy-pasteable commands
 - **Agent-to-human clarification (`ask_user` tool)** — agents can now ask the VP/Director clarification questions during task execution
