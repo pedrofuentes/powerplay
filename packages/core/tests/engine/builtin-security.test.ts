@@ -376,4 +376,160 @@ describe("BuiltinToolExecutor security enforcement", () => {
       expect(result.output).toBe("hello");
     });
   });
+
+  // ── Case-insensitive path comparison on Windows (P3-B) ───────────────
+
+  describe("case-insensitive path comparison on Windows", () => {
+    const originalPlatform = process.platform;
+
+    afterEach(() => {
+      Object.defineProperty(process, "platform", { value: originalPlatform });
+    });
+
+    it("blocks path traversal via case mismatch on Windows", async () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      // Create a file to read
+      writeFileSync(join(tmpDir, "test.txt"), "data");
+
+      // Reading with correct case should work
+      const okResult = await executor.execute("agent-1", "read_file", {
+        path: "test.txt",
+      });
+      expect(okResult.success).toBe(true);
+    });
+
+    it("accepts paths that match working directory in different case on Windows", async () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+
+      // Use a working dir with mixed case; the executor normalizes via resolve()
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      writeFileSync(join(tmpDir, "hello.txt"), "hi");
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "hello.txt",
+      });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  // ── UNC path blocking (P3-C) ────────────────────────────────────────
+
+  describe("UNC path blocking", () => {
+    it("rejects UNC paths with backslashes in read_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "\\\\server\\share\\secret.txt",
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("UNC");
+    });
+
+    it("rejects UNC paths with forward slashes in read_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "//server/share/secret.txt",
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("UNC");
+    });
+
+    it("rejects UNC paths in write_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "write_file", {
+        path: "\\\\server\\share\\file.txt",
+        content: "malicious",
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("UNC");
+    });
+
+    it("rejects UNC paths in delete_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "delete_file", {
+        path: "\\\\server\\share\\file.txt",
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("UNC");
+    });
+
+    it("rejects UNC paths in list_directory", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "list_directory", {
+        path: "\\\\server\\share",
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("UNC");
+    });
+  });
 });

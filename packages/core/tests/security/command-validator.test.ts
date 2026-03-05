@@ -122,6 +122,7 @@ describe("CommandValidator", () => {
     });
 
     it("can revoke permanent approval", () => {
+      validator.updatePolicy({ mode: "interactive" });
       validator.addPermanentApproval("my-tool");
       expect(validator.validate("my-tool").allowed).toBe(true);
 
