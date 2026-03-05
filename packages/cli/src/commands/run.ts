@@ -510,20 +510,57 @@ export function createRunCommand(): Command {
             // Execute all tasks — use event subscription for lifecycle events
             orchestrator.subscribe((event: OrchestratorEvent) => {
               switch (event.type) {
-                case "task_started":
-                  info(`Starting: ${event.taskId}`);
+                case "task_started": {
+                  const t = taskStore.get(event.taskId);
+                  if (t) {
+                    const agent = t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned";
+                    info(`Starting: "${t.title}" [${agent}]`);
+                  } else {
+                    info(`Starting: ${event.taskId}`);
+                  }
                   break;
-                case "task_completed":
-                  success(`Completed: ${event.taskId}`);
+                }
+                case "task_completed": {
+                  const t = taskStore.get(event.taskId);
+                  if (t) {
+                    const agent = t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned";
+                    success(`Completed: "${t.title}" [${agent}]`);
+                  } else {
+                    success(`Completed: ${event.taskId}`);
+                  }
                   break;
-                case "task_failed":
-                  error(`Failed: ${event.taskId} — ${event.error}`);
+                }
+                case "task_failed": {
+                  const t = taskStore.get(event.taskId);
+                  if (t) {
+                    const agent = t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned";
+                    error(`Failed: "${t.title}" [${agent}] — ${event.error}`);
+                  } else {
+                    error(`Failed: ${event.taskId} — ${event.error}`);
+                  }
                   break;
+                }
                 case "execution_complete":
                   console.log();
                   dim("Summary:");
                   dim(event.summary);
                   break;
+                case "message": {
+                  const fromName = resolveAgentDisplay(event.from, team);
+                  const toName = resolveAgentDisplay(event.to, team);
+                  dim(`💬 ${fromName} → ${toName}: ${event.content}`);
+                  break;
+                }
+                case "agent_status_changed": {
+                  const agentName = resolveAgentDisplay(event.agentId, team);
+                  if (event.waitingOn) {
+                    const waitingOnName = resolveAgentDisplay(event.waitingOn, team);
+                    dim(`◑ ${agentName} is now ${event.status} (waiting on: ${waitingOnName})`);
+                  } else {
+                    dim(`◉ ${agentName} is now ${event.status}`);
+                  }
+                  break;
+                }
                 case "user_answer":
                   dim(`Answer received for question ${event.questionId.slice(0, 8)}`);
                   break;
