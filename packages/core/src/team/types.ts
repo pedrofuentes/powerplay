@@ -24,6 +24,11 @@ export const TeamMemberSchema = z.object({
 });
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 
+// ── Naming Strategy ─────────────────────────────────────────────────────────
+
+export const NamingStrategy = z.enum(["role-title", "phonetic", "celestial", "numbered", "custom"]);
+export type NamingStrategy = z.infer<typeof NamingStrategy>;
+
 // ── Team Config ─────────────────────────────────────────────────────────────
 
 export const TeamConfigSchema = z.object({
@@ -35,6 +40,7 @@ export const TeamConfigSchema = z.object({
   description: z.string(),
   manager: AgentDefinitionSchema,
   members: z.array(TeamMemberSchema),
+  namingStrategy: NamingStrategy.default("role-title"),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

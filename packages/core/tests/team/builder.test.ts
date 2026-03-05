@@ -57,6 +57,26 @@ describe("TeamBuilder", () => {
       expect(builder.setDescription("desc")).toBe(builder);
       expect(builder.setManager(leader)).toBe(builder);
       expect(builder.addMember(makeAgent({ id: "m-1" }))).toBe(builder);
+      expect(builder.setNamingStrategy("phonetic")).toBe(builder);
+    });
+
+    it("defaults namingStrategy to role-title", () => {
+      const leader = makeAgent({ id: "leader-1", name: "Leader" });
+      const team = new TeamBuilder().setName("Team").setDescription("").setManager(leader).build();
+
+      expect(team.namingStrategy).toBe("role-title");
+    });
+
+    it("sets custom namingStrategy", () => {
+      const leader = makeAgent({ id: "leader-1", name: "Leader" });
+      const team = new TeamBuilder()
+        .setName("Team")
+        .setDescription("")
+        .setManager(leader)
+        .setNamingStrategy("celestial")
+        .build();
+
+      expect(team.namingStrategy).toBe("celestial");
     });
 
     it("allows setting a custom member status", () => {

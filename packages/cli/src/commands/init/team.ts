@@ -8,7 +8,9 @@ import {
   createAgentFromRole,
   loadPresetsForCategory,
   loadRolesForCategory,
+  generateAgentName,
   type RoleCategory,
+  type NamingStrategy,
 } from "@powerplay/core";
 import type { createInterface } from "node:readline/promises";
 
@@ -106,12 +108,16 @@ export async function setupTeam(
 
     console.log();
 
+    // Step 4: Ask naming strategy
+    const namingStrategy = await promptNamingStrategy(rl);
+    console.log();
+
     if (recommendedPreset) {
-      await createTeamFromPreset(teamName, recommendedPreset);
+      await createTeamFromPreset(teamName, recommendedPreset, namingStrategy);
     } else if (selectedCategory !== "custom") {
-      await createCategoryTeam(rl, teamName, selectedCategory);
+      await createCategoryTeam(rl, teamName, selectedCategory, namingStrategy);
     } else {
-      await createCustomTeam(rl, teamName);
+      await createCustomTeam(rl, teamName, namingStrategy);
     }
 
     return { teamName, category: selectedCategory };
@@ -121,27 +127,63 @@ export async function setupTeam(
   }
 }
 
+// ── Naming Strategy ──────────────────────────────────────────────────────────
+
+const NAMING_CHOICES: Array<{
+  key: string;
+  strategy: NamingStrategy;
+  label: string;
+  example: string;
+}> = [
+  { key: "1", strategy: "role-title", label: "Role titles", example: "Frontend Lead, QA Engineer" },
+  { key: "2", strategy: "phonetic", label: "Phonetic alphabet", example: "Alpha, Bravo, Charlie" },
+  { key: "3", strategy: "celestial", label: "Celestial bodies", example: "Mercury, Venus, Mars" },
+  { key: "4", strategy: "numbered", label: "Numbered", example: "Agent 1, Agent 2, Agent 3" },
+  { key: "5", strategy: "custom", label: "Custom names", example: "You name each agent" },
+];
+
+async function promptNamingStrategy(
+  rl: ReturnType<typeof createInterface>,
+): Promise<NamingStrategy> {
+  info("How should agents be identified?");
+  for (const choice of NAMING_CHOICES) {
+    const marker = choice.key === "1" ? " (default)" : "";
+    dim(`  ${choice.key}. ${choice.label}${marker} — e.g. ${choice.example}`);
+  }
+
+  const input = (await rl.question("Choose naming style (1-5, default=1): ")).trim();
+  const choice = NAMING_CHOICES.find((c) => c.key === input);
+  return choice?.strategy ?? "role-title";
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-async function createTeamFromPreset(teamName: string, presetId: string): Promise<void> {
+async function createTeamFromPreset(
+  teamName: string,
+  presetId: string,
+  namingStrategy: NamingStrategy,
+): Promise<void> {
   const preset = loadTeamPreset(presetId);
 
   info(`Creating team "${teamName}" from preset "${preset.name}"...`);
 
   const builder = new TeamBuilder();
-  builder.setName(teamName).setDescription(preset.description);
+  builder.setName(teamName).setDescription(preset.description).setNamingStrategy(namingStrategy);
 
   let managerSet = false;
+  let agentIndex = 0;
   for (const entry of preset.roles) {
     const role = loadRoleTemplate(entry.role);
     for (let i = 0; i < entry.count; i++) {
-      const agent = createAgentFromRole(role);
+      const name = generateAgentName(namingStrategy, agentIndex, role.title);
+      const agent = createAgentFromRole(role, { name });
       if (!managerSet) {
         builder.setManager(agent);
         managerSet = true;
       } else {
         builder.addMember(agent);
       }
+      agentIndex++;
     }
   }
 
@@ -162,6 +204,7 @@ async function createCategoryTeam(
   rl: ReturnType<typeof createInterface>,
   teamName: string,
   category: RoleCategory,
+  namingStrategy: NamingStrategy,
 ): Promise<void> {
   let roles: Array<{ id: string; title: string; domain: string; category: string }> = [];
   try {
@@ -214,11 +257,12 @@ async function createCategoryTeam(
 
   const description = `${category} team`;
   const builder = new TeamBuilder();
-  builder.setName(teamName).setDescription(description);
+  builder.setName(teamName).setDescription(description).setNamingStrategy(namingStrategy);
 
   for (let i = 0; i < indices.length; i++) {
     const role = loadRoleTemplate(roles[indices[i]].id);
-    const agent = createAgentFromRole(role);
+    const name = generateAgentName(namingStrategy, i, role.title);
+    const agent = createAgentFromRole(role, { name });
     if (i === 0) {
       builder.setManager(agent);
     } else {
@@ -240,6 +284,7 @@ async function createCategoryTeam(
 async function createCustomTeam(
   rl: ReturnType<typeof createInterface>,
   teamName: string,
+  namingStrategy: NamingStrategy,
 ): Promise<void> {
   let roles: Array<{ id: string; title: string; domain: string; category: string }> = [];
   try {
@@ -301,11 +346,12 @@ async function createCustomTeam(
 
   const description = `Custom team`;
   const builder = new TeamBuilder();
-  builder.setName(teamName).setDescription(description);
+  builder.setName(teamName).setDescription(description).setNamingStrategy(namingStrategy);
 
   for (let i = 0; i < indices.length; i++) {
     const role = loadRoleTemplate(flatRoles[indices[i]].id);
-    const agent = createAgentFromRole(role);
+    const name = generateAgentName(namingStrategy, i, role.title);
+    const agent = createAgentFromRole(role, { name });
     if (i === 0) {
       builder.setManager(agent);
     } else {

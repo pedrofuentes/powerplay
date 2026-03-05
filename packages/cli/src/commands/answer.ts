@@ -4,6 +4,7 @@ import { createInterface } from "node:readline/promises";
 import { QuestionStore, type Question } from "@powerplay/core";
 import { getTeamStore } from "../utils/config.js";
 import { header, success, error, info, dim } from "../utils/output.js";
+import { buildQuestionIndex, resolveQuestionRef } from "../utils/numbered-refs.js";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -21,19 +22,17 @@ function formatTimeAgo(date: Date): string {
 }
 
 function displayQuestion(q: Question, index?: number): void {
-  const prefix = index !== undefined ? `  ${index + 1}. ` : "  ";
+  const label = index !== undefined ? `  Q${index + 1}. ` : "  ";
   console.log(
-    chalk.magenta(`${prefix}🤔 ${chalk.bold(q.agentName)} asks: ${chalk.white(q.question)}`),
+    chalk.magenta(`${label}🤔 ${chalk.bold(q.agentName)} asks: ${chalk.white(q.question)}`),
   );
   if (q.context) {
-    dim(`     Context: ${q.context}`);
+    dim(`      Context: ${q.context}`);
   }
   if (q.options && q.options.length > 0) {
-    dim(`     Options: ${q.options.join(", ")}`);
+    dim(`      Options: ${q.options.join(", ")}`);
   }
-  dim(
-    `     Task: ${q.taskId.slice(0, 8)}  |  Asked: ${formatTimeAgo(q.askedAt)}  |  ID: ${q.id.slice(0, 8)}`,
-  );
+  dim(`      Task: ${q.taskId.slice(0, 8)}  |  Asked: ${formatTimeAgo(q.askedAt)}`);
 }
 
 // ── Command ─────────────────────────────────────────────────────────────────
@@ -41,7 +40,7 @@ function displayQuestion(q: Question, index?: number): void {
 export function createAnswerCommand(): Command {
   return new Command("answer")
     .description("Answer pending questions from agents")
-    .argument("[questionId]", "Question ID (or prefix) to answer directly")
+    .argument("[questionId]", "Question reference (Q1, Q2...), ID, or ID prefix")
     .argument("[response]", "Your answer (quote if multi-word)")
     .option("-t, --team <name>", "Filter to a specific team's questions")
     .action(
@@ -134,12 +133,22 @@ export function createAnswerCommand(): Command {
 
 // ── Internal Helpers ─────────────────────────────────────────────────────────
 
-function findByPrefix(store: QuestionStore, prefix: string): Question | null {
+function findByPrefix(store: QuestionStore, ref: string): Question | null {
   const pending = store.listPending();
-  const exact = pending.find((q) => q.id === prefix);
+
+  // Try QN-style reference first
+  const index = buildQuestionIndex(pending.map((q) => ({ id: q.id, question: q.question })));
+  const resolvedId = resolveQuestionRef(ref, index);
+  if (resolvedId) {
+    return pending.find((q) => q.id === resolvedId) ?? null;
+  }
+
+  // Fall back to exact match
+  const exact = pending.find((q) => q.id === ref);
   if (exact) return exact;
 
-  const matches = pending.filter((q) => q.id.startsWith(prefix));
+  // Fall back to prefix match
+  const matches = pending.filter((q) => q.id.startsWith(ref));
   if (matches.length === 1) return matches[0];
   return null;
 }

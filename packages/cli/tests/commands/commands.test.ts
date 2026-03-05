@@ -758,7 +758,9 @@ describe("CLI commands", () => {
       await cmd.parseAsync(["node", "test", "--dry-run", "t-1"]);
 
       expect(captured.info.some((i) => i.includes("Would execute"))).toBe(true);
-      expect(captured.dim.some((d) => d.includes("Assignee: dev-1"))).toBe(true);
+      expect(captured.dim.some((d) => d.includes("Assignee: Staff Developer (Developer)"))).toBe(
+        true,
+      );
       expect(captured.dim.some((d) => d.includes("Description: Build the API"))).toBe(true);
     });
 

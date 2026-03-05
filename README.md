@@ -240,7 +240,7 @@ powerplay status                    # 5. Monitor progress
 | `powerplay directive list`              | List active team directives                                             |
 | `powerplay directive remove <id>`       | Remove a team directive                                                 |
 | `powerplay answer`                      | Answer pending questions from agents (interactive)                      |
-| `powerplay answer <id> "<response>"`   | Answer a specific agent question directly                               |
+| `powerplay answer <id> "<response>"`    | Answer a specific agent question directly                               |
 | `powerplay jobs`                        | Manage background jobs                                                  |
 | `powerplay jobs watch <id>`             | Watch a job until it completes or fails                                 |
 | `powerplay security status`             | Show security configuration                                             |

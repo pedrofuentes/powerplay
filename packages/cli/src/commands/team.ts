@@ -13,6 +13,7 @@ import {
   type TeamConfig,
 } from "@powerplay/core";
 import { createInterface } from "node:readline/promises";
+import { findAgent } from "../utils/agent-resolver.js";
 
 // ── Team command ────────────────────────────────────────────────────────────
 
@@ -212,7 +213,7 @@ export function createTeamCommand(): Command {
     .command("edit <name>")
     .description("Edit a team (add/remove agents)")
     .option("--add-role <roleId>", "Add agent from role template")
-    .option("--remove-agent <agentId>", "Remove agent by ID")
+    .option("--remove-agent <query>", "Remove agent by name, role, or ID")
     .action((name: string, opts: { addRole?: string; removeAgent?: string }) => {
       try {
         const team = getTeamStore().findByName(name);
@@ -237,7 +238,9 @@ export function createTeamCommand(): Command {
         }
 
         if (opts.removeAgent) {
-          const idx = team.members.findIndex((m) => m.agent.id === opts.removeAgent);
+          // Support name, role, or ID for flexible lookup
+          const resolved = findAgent(team, opts.removeAgent);
+          const idx = resolved ? team.members.findIndex((m) => m.agent.id === resolved.id) : -1;
           if (idx === -1) {
             error(`Agent "${opts.removeAgent}" not found in team "${name}".`);
             return;

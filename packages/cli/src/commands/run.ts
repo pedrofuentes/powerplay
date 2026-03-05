@@ -17,6 +17,7 @@ import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import { delegateToWorker } from "../utils/jobs.js";
 import { JobStore, isProcessAlive } from "../utils/jobs.js";
+import { resolveAgentDisplay } from "../utils/agent-resolver.js";
 import {
   Orchestrator,
   TaskStore,
@@ -238,7 +239,7 @@ export function createRunCommand(): Command {
                   return;
                 }
                 info(`Would execute: [${task.status}] ${task.title}`);
-                if (task.assignee) dim(`  Assignee: ${task.assignee}`);
+                if (task.assignee) dim(`  Assignee: ${resolveAgentDisplay(task.assignee, team)}`);
                 if (task.description) dim(`  Description: ${task.description}`);
                 if (task.dependencies?.length) {
                   dim(`  Depends on: ${task.dependencies.join(", ")}`);
@@ -247,7 +248,7 @@ export function createRunCommand(): Command {
                 info(`Approved tasks ready to execute: ${approved.length}`);
                 for (const t of approved) {
                   info(`  • ${t.title} (${t.id})`);
-                  if (t.assignee) dim(`    Assignee: ${t.assignee}`);
+                  if (t.assignee) dim(`    Assignee: ${resolveAgentDisplay(t.assignee, team)}`);
                   if (t.dependencies?.length) {
                     dim(`    Depends on: ${t.dependencies.join(", ")}`);
                   }

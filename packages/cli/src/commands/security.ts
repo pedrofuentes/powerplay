@@ -18,6 +18,8 @@ import chalk from "chalk";
 import {
   loadConfig,
   saveConfig,
+  loadEffectiveConfig,
+  getTeamStore,
   getTrustedDirectories,
   getAllTrustedDirectories,
   trustDirectory,
@@ -31,16 +33,19 @@ import {
   DEFAULT_PROTECTED_PATTERNS,
 } from "../utils/config.js";
 import { table } from "../utils/output.js";
+import { resolveAgentDisplay, findAgent } from "../utils/agent-resolver.js";
+import type { TeamConfig } from "@powerplay/core";
 
 /**
- * Format an audit entry for display.
+ * Format an audit entry for display, resolving agent IDs to names when team is available.
  */
-function formatAuditEntry(entry: AuditEntry): string[] {
+function formatAuditEntry(entry: AuditEntry, team?: TeamConfig | null): string[] {
   const timestamp = entry.timestamp.toISOString().replace("T", " ").slice(0, 19);
   const status = entry.allowed ? chalk.green("✓") : chalk.red("✗");
   const action = entry.action.replace(/_/g, " ");
   const target = entry.target.length > 50 ? entry.target.slice(0, 47) + "..." : entry.target;
-  return [timestamp, status, entry.agentId, action, target];
+  const agentDisplay = team ? resolveAgentDisplay(entry.agentId, team) : entry.agentId;
+  return [timestamp, status, agentDisplay, action, target];
 }
 
 /**
@@ -310,7 +315,7 @@ export function createSecurityCommand(): Command {
     .command("audit")
     .description("View audit log entries")
     .option("-n, --count <n>", "Number of entries to show", "20")
-    .option("-a, --agent <id>", "Filter by agent ID")
+    .option("-a, --agent <id>", "Filter by agent (name, role, or ID)")
     .option("--action <action>", "Filter by action type")
     .option("--denied", "Show only denied actions")
     .option("--format <format>", "Output format: table, json, csv", "table")
@@ -318,12 +323,26 @@ export function createSecurityCommand(): Command {
       const config = await loadConfig();
       const policy = config.security ?? getDefaultSecurityPolicy();
 
+      // Try to load team for agent name resolution (best-effort, no error output)
+      let team: TeamConfig | null = null;
+      try {
+        const effConfig = loadEffectiveConfig();
+        if (effConfig.defaultTeam) {
+          team = getTeamStore().findByName(effConfig.defaultTeam);
+        }
+      } catch {
+        // No team available — fall back to raw IDs
+      }
+
       const manager = new SecurityManager({ policy });
       let entries = manager.getAuditLog(parseInt(options.count, 10) || 20);
 
       // Apply filters
       if (options.agent) {
-        entries = entries.filter((e) => e.agentId === options.agent);
+        // Support name/role lookup in addition to raw ID
+        const resolvedAgent = team ? findAgent(team, options.agent) : undefined;
+        const filterAgentId = resolvedAgent?.id ?? options.agent;
+        entries = entries.filter((e) => e.agentId === filterAgentId);
       }
       if (options.action) {
         entries = entries.filter((e) => e.action === options.action);
@@ -350,7 +369,7 @@ export function createSecurityCommand(): Command {
       // Table format
       console.log(chalk.bold("\nAudit Log\n"));
       const headers = ["Timestamp", "", "Agent", "Action", "Target"];
-      const rows = entries.map(formatAuditEntry);
+      const rows = entries.map((e) => formatAuditEntry(e, team));
       table(headers, rows);
       console.log("");
     });

@@ -12,6 +12,7 @@ import {
   taskStatus as formatTaskStatus,
 } from "../utils/output.js";
 import { TaskStore, type Task } from "@powerplay/core";
+import { resolveAgentDisplay } from "../utils/agent-resolver.js";
 
 // ── Tasks command ───────────────────────────────────────────────────────────
 
@@ -86,7 +87,7 @@ function createListSubcommand(): Command {
       const rows = tasks.map((task, idx) => [
         String(idx + 1),
         task.title,
-        task.assignee ?? "unassigned",
+        task.assignee ? resolveAgentDisplay(task.assignee, team) : "unassigned",
         formatTaskStatus(task.status),
         task.priority ?? "medium",
       ]);
@@ -129,7 +130,15 @@ function createShowSubcommand(): Command {
         info(`ID: ${task.id}`);
         info(`Status: ${task.status}`);
         info(`Priority: ${task.priority ?? "medium"}`);
-        info(`Assignee: ${task.assignee ?? "unassigned"}`);
+
+        // Resolve assignee to readable name if team is available
+        const config2 = loadEffectiveConfig();
+        const showTeam = resolveActiveTeam(config2);
+        const assigneeDisplay =
+          task.assignee && showTeam
+            ? resolveAgentDisplay(task.assignee, showTeam)
+            : (task.assignee ?? "unassigned");
+        info(`Assignee: ${assigneeDisplay}`);
         info(`Description: ${task.description}`);
 
         if (task.dependencies.length > 0) {

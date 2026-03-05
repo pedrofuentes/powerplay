@@ -4,6 +4,7 @@ import {
   TeamConfigSchema,
   TeamMemberSchema,
   type MemberStatus,
+  type NamingStrategy,
   type TeamConfig,
   type TeamMember,
 } from "./types.js";
@@ -19,6 +20,7 @@ export class TeamBuilder {
   private description: string = "";
   private manager?: AgentDefinition;
   private members: TeamMember[] = [];
+  private namingStrategy: NamingStrategy = "role-title";
 
   setName(name: string): this {
     this.name = name;
@@ -32,6 +34,11 @@ export class TeamBuilder {
 
   setManager(agent: AgentDefinition): this {
     this.manager = agent;
+    return this;
+  }
+
+  setNamingStrategy(strategy: NamingStrategy): this {
+    this.namingStrategy = strategy;
     return this;
   }
 
@@ -75,6 +82,7 @@ export class TeamBuilder {
       description: this.description,
       manager: this.manager,
       members: this.members,
+      namingStrategy: this.namingStrategy,
       createdAt: now,
       updatedAt: now,
     });

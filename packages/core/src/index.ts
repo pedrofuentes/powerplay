@@ -17,6 +17,7 @@ export {
 
 export * from "./agents/types.js";
 export { AgentRegistry } from "./agents/registry.js";
+export { generateAgentName, PHONETIC_NAMES, CELESTIAL_NAMES } from "./agents/name-generators.js";
 
 export * from "./tasks/types.js";
 export { TaskBoard } from "./tasks/board.js";

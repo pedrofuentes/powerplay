@@ -21,6 +21,8 @@ import {
   type Task,
   type TeamConfig,
 } from "@powerplay/core";
+import { resolveAgentDisplay } from "../utils/agent-resolver.js";
+import { buildTaskIndex, buildQuestionIndex } from "../utils/numbered-refs.js";
 
 // ── Status command ──────────────────────────────────────────────────────────
 
@@ -160,7 +162,7 @@ async function runDashboard(
     console.log();
 
     // Tasks section
-    displayDashboardTasks(tasks);
+    displayDashboardTasks(tasks, team);
 
     // Usage section
     const projectConfig = loadProjectConfig();
@@ -269,7 +271,7 @@ function formatAgentStatusCell(status: string): string {
   return map[status] ?? status;
 }
 
-function displayDashboardTasks(tasks: Task[]): void {
+function displayDashboardTasks(tasks: Task[], team: TeamConfig): void {
   header("Tasks");
 
   if (tasks.length === 0) {
@@ -277,12 +279,13 @@ function displayDashboardTasks(tasks: Task[]): void {
     return;
   }
 
-  const taskHeaders = ["ID", "Task", "Status", "Assignee", "Priority"];
-  const taskRows = tasks.map((t: Task) => [
-    t.id.slice(0, 8),
+  const index = buildTaskIndex(tasks.map((t) => ({ id: t.id, title: t.title })));
+  const taskHeaders = ["#", "Task", "Status", "Assignee", "Priority"];
+  const taskRows = tasks.map((t: Task, i: number) => [
+    index.entries[i].ref,
     t.title.length > 40 ? t.title.slice(0, 37) + "..." : t.title,
     formatTaskStatus(t.status),
-    t.assignee ?? "unassigned",
+    t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned",
     t.priority ?? "medium",
   ]);
 
@@ -341,7 +344,7 @@ function displayStatus(team: TeamConfig): void {
   console.log();
 
   // Task status from persistent store (team-scoped)
-  displayTaskStatus(team.id);
+  displayTaskStatus(team);
 
   // Pending questions from agents
   displayPendingQuestions(team.id);
@@ -356,13 +359,24 @@ function displayPendingQuestions(teamId: string): void {
 
   if (pending.length === 0) return;
 
+  const index = buildQuestionIndex(pending.map((q) => ({ id: q.id, question: q.question })));
+
   header(`Pending Questions (${pending.length})`);
-  for (const q of pending) {
+  for (let i = 0; i < pending.length; i++) {
+    const q = pending[i];
+    const ref = index.entries[i].ref;
     const ago = formatQuestionTimeAgo(q.askedAt);
-    console.log(chalk.magenta(`  🤔 ${chalk.bold(q.agentName)}: ${q.question}`));
-    dim(`     ID: ${q.id.slice(0, 8)}  |  Task: ${q.taskId.slice(0, 8)}  |  ${ago}`);
+    console.log(chalk.magenta(`  ${ref}. 🤔 ${chalk.bold(q.agentName)}: ${q.question}`));
+    dim(`      Task: ${q.taskId.slice(0, 8)}  |  ${ago}`);
   }
-  dim('\n  Run "powerplay answer" to respond.\n');
+
+  // Action hints
+  if (pending.length > 0) {
+    console.log();
+    dim(`  → powerplay answer ${index.entries[0].ref} "your response"`);
+    dim("  → powerplay answer       (interactive mode)");
+  }
+  console.log();
 }
 
 function formatQuestionTimeAgo(date: Date): string {
@@ -414,11 +428,11 @@ function displayBudget(): void {
   }
 }
 
-function displayTaskStatus(teamId: string): void {
+function displayTaskStatus(team: TeamConfig): void {
   header("Tasks");
 
   const taskStore = new TaskStore();
-  const tasks = taskStore.listByTeam(teamId);
+  const tasks = taskStore.listByTeam(team.id);
 
   if (tasks.length === 0) {
     dim("No active tasks. Run: powerplay plan <objective>");
@@ -439,13 +453,14 @@ function displayTaskStatus(teamId: string): void {
   dim(`Progress: ${progressBar(completed, total)}`);
   console.log();
 
-  // Task table
-  const taskHeaders = ["ID", "Task", "Status", "Assignee", "Priority"];
-  const taskRows = tasks.map((t: Task) => [
-    t.id.slice(0, 8),
+  // Task table with numbered refs and resolved assignees
+  const index = buildTaskIndex(tasks.map((t) => ({ id: t.id, title: t.title })));
+  const taskHeaders = ["#", "Task", "Status", "Assignee", "Priority"];
+  const taskRows = tasks.map((t: Task, i: number) => [
+    index.entries[i].ref,
     t.title.length > 40 ? t.title.slice(0, 37) + "..." : t.title,
     formatTaskStatus(t.status),
-    t.assignee ?? "unassigned",
+    t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned",
     t.priority ?? "medium",
   ]);
 
