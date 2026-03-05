@@ -116,7 +116,8 @@ export type AuditAction =
   | "permission_request"
   | "permission_granted"
   | "permission_denied"
-  | "policy_violation";
+  | "policy_violation"
+  | "audit_log_cleared";
 
 /**
  * Audit log entry.
@@ -138,7 +139,7 @@ export interface AuditEntry {
   allowed: boolean;
 
   /** How it was approved */
-  approvedBy?: "policy" | "user" | "permanent" | "unsafe-mode";
+  approvedBy?: "policy" | "user" | "permanent" | "unsafe-mode" | "system";
 
   /** Additional context */
   details?: Record<string, unknown>;
