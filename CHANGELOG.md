@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Features
 
 - **Chat task context injection** — `chatWithAgent()` and `streamChatWithAgent()` now inject the agent's currently assigned tasks (in-progress, approved, planned, pending, review) into the first chat message. Previously, agents had no awareness of their work during chat sessions, making it impossible to discuss in-progress tasks. Unread teammate messages are also injected alongside task context.
+- **Agent tool access in chat mode** — `chatWithAgent()` and `streamChatWithAgent()` now provide full tool access (read_file, write_file, delete_file, list_directory, run_command) and communication tools (send_message, check_messages, ask_user, etc.) with a tool execution loop. Previously, chat agents had zero tool capability and could only respond with text.
+- **Background worker tool access** — `worker.ts` now configures the Orchestrator with workingDirectory, securityManager, sessionStore, knowledgeStore, questionStore, and all configuration limits. Previously, background workers created a bare Orchestrator without file/terminal tools, causing agents to produce no output.
+- **Streaming task execution tools** — `streamRunTask()` now injects all contexts (knowledge, messages, collaboration, waiting, user interaction), passes tools, and implements a full streaming tool execution loop. Previously, it was a minimal stub with no tool access.
+- **Review task tools** — `runReviewTask()` now provides reviewers with read_file, list_directory, and run_command tools so they can inspect actual files and run tests to verify work. Previously, reviewers could only see what the executing agent included in its text output.
 - **CLI agent identification UX** — agents are now displayed by human-readable names instead of raw IDs
   - Configurable naming strategies: `role-title` (default), `phonetic` (NATO alphabet), `celestial` (planets/stars), `numbered`, `custom`
   - Naming strategy chosen during `powerplay init` team setup

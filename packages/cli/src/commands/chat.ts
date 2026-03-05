@@ -1,4 +1,6 @@
 import { Command } from "commander";
+import { existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import { header, success, error, info, warn, dim } from "../utils/output.js";
@@ -9,6 +11,9 @@ import {
   TaskStore,
   SessionStore,
   KnowledgeStore,
+  QuestionStore,
+  SecurityManager,
+  getDefaultSecurityPolicy,
   createProvider,
   type TeamConfig,
 } from "@powerplay/core";
@@ -59,11 +64,36 @@ export function createChatCommand(): Command {
             return;
           }
 
-          // Create orchestrator for chat
+          // Create orchestrator for chat with full tool access
           const taskStore = new TaskStore();
           const sessionStore = new SessionStore();
           const knowledgeStore = new KnowledgeStore();
+          const questionStore = new QuestionStore();
           const provider = createProvider(providerConfig);
+
+          // Security setup: mirror run command
+          const defaultPolicy = getDefaultSecurityPolicy();
+          const securityPolicy = config.security ?? defaultPolicy;
+          let workingDirectory = process.cwd();
+          if (config.devMode) {
+            const sandboxPath = config.sandboxPath
+              ? resolve(config.sandboxPath)
+              : resolve(process.cwd(), "sandbox");
+            if (!existsSync(sandboxPath)) {
+              mkdirSync(sandboxPath, { recursive: true });
+            }
+            workingDirectory = sandboxPath;
+            dim(`Dev mode: file operations sandboxed to ${workingDirectory}`);
+          }
+          const policyWithCwd = {
+            ...securityPolicy,
+            fileSystemPolicy: {
+              ...securityPolicy.fileSystemPolicy,
+              workingDirectory,
+            },
+          };
+          const securityManager = new SecurityManager({ policy: policyWithCwd });
+
           const orchestrator = new Orchestrator({
             team,
             provider,
@@ -71,6 +101,10 @@ export function createChatCommand(): Command {
             taskStore,
             sessionStore,
             knowledgeStore,
+            securityManager,
+            workingDirectory,
+            questionStore,
+            maxQuestionsPerAgentPerTask: config.maxQuestionsPerAgentPerTask ?? 3,
           });
 
           await startChatLoop(team, resolvedAgent, orchestrator, opts.stream);

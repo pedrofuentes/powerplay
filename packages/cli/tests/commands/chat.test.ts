@@ -55,6 +55,13 @@ vi.mock("../../src/utils/stream-renderer.js", () => ({
   renderStream: vi.fn(async () => ""),
 }));
 
+// ── Mock node:fs (for security setup) ───────────────────────────────────────
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return { ...actual, existsSync: vi.fn(() => true), mkdirSync: vi.fn() };
+});
+
 // ── Mock readline ───────────────────────────────────────────────────────────
 
 const mockRl = {
@@ -89,6 +96,11 @@ vi.mock("@powerplay/core", () => ({
   TaskStore: vi.fn(() => ({ list: vi.fn(() => []) })),
   SessionStore: vi.fn(() => ({})),
   KnowledgeStore: vi.fn(() => ({})),
+  QuestionStore: vi.fn(() => ({})),
+  SecurityManager: vi.fn(() => ({})),
+  getDefaultSecurityPolicy: vi.fn(() => ({
+    fileSystemPolicy: { workingDirectory: process.cwd() },
+  })),
   createProvider: vi.fn(() => ({
     name: "anthropic",
     models: [],
