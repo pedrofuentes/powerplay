@@ -265,7 +265,10 @@
 
 - [ ] Prompts for directory trust (approve it)
 - [ ] Streams execution progress
-- [ ] Shows each task starting and completing
+- [ ] Shows each task starting and completing with task title and agent name (e.g., `Starting: "Design Architecture" [Architect]`)
+- [ ] Shows agent-to-agent messages when agents collaborate (e.g., `💬 Developer → Architect: ...`)
+- [ ] Shows agent status changes (e.g., `◉ Developer is now busy`)
+- [ ] Agent-to-human questions show a distinct `🤔` prompt and wait for input
 - [ ] Agents create actual files (TypeScript, React components, CSS, tests)
 - [ ] Shows execution summary with token usage
 - [ ] Files appear in the project directory
@@ -543,6 +546,9 @@
 - [ ] Task prompts show `⚠️ Team members waiting on YOUR current task:` when dependencies exist
 - [ ] After a blocking task completes, dependent agents receive unblock notifications
 - [ ] Agents have access to `send_message`, `check_messages`, `list_team`, and `scratchpad_*` tools
+- [ ] Agent-to-agent messages are visible in the output as `💬 AgentName → AgentName: message`
+- [ ] Agent status changes are visible (e.g., `◑ Architect is now waiting-on-agent (waiting on: Developer)`)
+- [ ] Agent-to-human questions (🤔) are clearly distinct from agent-to-agent messages (💬)
 
 ### Test 13.3 — Inter-agent communication via chat
 

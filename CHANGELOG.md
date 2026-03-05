@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Task ID visibility** — all task table displays (plan, status, tasks list, approve/reject --replan) now include a truncated 8-character ID column so users can identify and reference tasks
 - **`#N` ref support in `tasks show`** — `powerplay tasks show #3` now resolves numbered references, in addition to raw IDs and prefix matches
 - **Agent names in plan/approve tables** — `displayPlan()` and `displayRevisedPlan()` now resolve agent IDs to human-readable names using `resolveAgentDisplay()`, consistent with `status` and `tasks list`
+- **Agent communication visibility in foreground mode** — `powerplay run --foreground` now shows:
+  - Agent-to-agent messages: `💬 Developer → Architect: Can you review the schema?`
+  - Agent status changes: `◉ Developer is now busy` / `◑ Architect is now waiting-on-agent`
+  - Task lifecycle events with task titles and agent names instead of raw IDs: `Starting: "Design Architecture" [Architect]`
 - **Flexible agent lookup** — `team edit --remove-agent`, `security audit --agent`, and `chat` now accept agent name, role title, role ID, or raw ID
 - **Contextual action hints** — `powerplay status` pending questions section now shows copy-pasteable commands
 - **Agent-to-human clarification (`ask_user` tool)** — agents can now ask the VP/Director clarification questions during task execution
