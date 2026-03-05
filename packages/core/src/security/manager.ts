@@ -191,22 +191,14 @@ export class SecurityManager {
     operation: FileOperation,
   ): Promise<{ allowed: boolean; reason: string }> {
     if (this.unsafeMode) {
-      this.auditLogger.logFileOp(
-        agentId,
-        path,
-        operation as "read" | "write" | "delete",
-        true,
-        "unsafe-mode",
-      );
+      this.auditLogger.logFileOp(agentId, path, operation, true, "unsafe-mode");
       return { allowed: true, reason: "Unsafe mode enabled" };
     }
 
     const result = this.fileSystemValidator.validate(path, operation);
 
     if (result.allowed) {
-      if (operation !== "list" && operation !== "read") {
-        this.auditLogger.logFileOp(agentId, path, operation as "write" | "delete", true, "policy");
-      }
+      this.auditLogger.logFileOp(agentId, path, operation, true, "policy");
       return { allowed: true, reason: result.reason };
     }
 
@@ -244,17 +236,10 @@ export class SecurityManager {
       }
     }
 
-    this.auditLogger.logFileOp(
-      agentId,
-      path,
-      operation as "read" | "write" | "delete",
-      false,
-      undefined,
-      {
-        matchedRule: result.matchedRule,
-        severity: result.severity,
-      },
-    );
+    this.auditLogger.logFileOp(agentId, path, operation, false, undefined, {
+      matchedRule: result.matchedRule,
+      severity: result.severity,
+    });
 
     return { allowed: false, reason: result.reason };
   }

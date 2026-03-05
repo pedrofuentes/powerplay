@@ -1006,6 +1006,25 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
     return `\n📋 Your current tasks:\n${lines.join("\n")}\n`;
   }
 
+  // ── Agent Tool Assembly ──────────────────────────────────────────────
+
+  /**
+   * Assemble tools for an agent, filtering builtin tools by the agent's configured tool list.
+   * Communication tools are always included regardless of agent config.
+   * If agent.tools is empty, all builtin tools are provided (backward compatibility).
+   */
+  private getToolsForAgent(agentDef: AgentDefinition): ToolDefinition[] {
+    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
+    const commTools = this.getAgentCommunicationTools();
+
+    const configuredTools = agentDef.tools;
+    const filteredBuiltin = configuredTools.length
+      ? builtinTools.filter((t) => configuredTools.includes(t.name))
+      : builtinTools;
+
+    return [...filteredBuiltin, ...commTools];
+  }
+
   // ── Agent Communication Tools ─────────────────────────────────────────
 
   /** Tool definitions available to worker agents for inter-agent communication. */
@@ -2352,10 +2371,8 @@ Provide a detailed result of your work.`;
       taskTitle: task.title,
     });
 
-    // Get tool definitions: builtin file/terminal tools + communication tools
-    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
-    const commTools = this.getAgentCommunicationTools();
-    const tools = [...builtinTools, ...commTools];
+    // Get tool definitions filtered by agent's configured tool list
+    const tools = this.getToolsForAgent(agentDef);
 
     // Reset per-agent message counter for this task execution
     this.agentMessageCounts.set(agentDef.id, 0);
@@ -2463,10 +2480,8 @@ Provide a detailed result of your work.`;
       taskTitle: task.title,
     });
 
-    // Get tools (same as runTask)
-    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
-    const commTools = this.getAgentCommunicationTools();
-    const tools = [...builtinTools, ...commTools];
+    // Get tools filtered by agent's configured tool list
+    const tools = this.getToolsForAgent(agentDef);
     const toolsOrUndef = tools.length > 0 ? tools : undefined;
 
     // Reset per-agent counters for this task execution
@@ -2577,10 +2592,8 @@ Provide a detailed result of your work.`;
       }
     }
 
-    // Get tools: builtin file/terminal tools + communication tools
-    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
-    const commTools = this.getAgentCommunicationTools();
-    const tools = [...builtinTools, ...commTools];
+    // Get tools filtered by agent's configured tool list
+    const tools = this.getToolsForAgent(member.agent);
     const toolsOrUndef = tools.length > 0 ? tools : undefined;
 
     let result = await this.executor.run(sessionId, prompt, toolsOrUndef);
@@ -2642,10 +2655,8 @@ Provide a detailed result of your work.`;
       }
     }
 
-    // Get tools: builtin file/terminal tools + communication tools
-    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
-    const commTools = this.getAgentCommunicationTools();
-    const tools = [...builtinTools, ...commTools];
+    // Get tools filtered by agent's configured tool list
+    const tools = this.getToolsForAgent(member.agent);
     const toolsOrUndef = tools.length > 0 ? tools : undefined;
 
     // Collect tool calls during streaming
@@ -2768,11 +2779,11 @@ ${workOutput}
 
 You have access to read_file, list_directory, and run_command tools to verify the work. Use them to inspect the actual files and run tests if appropriate. Provide your review: note any issues, suggest improvements, and give an overall assessment.`;
 
-    // Give reviewers read-only tools + run_command for test verification
-    const builtinTools = (this.toolExecutor?.getToolDefinitions() ?? []).filter((t) =>
-      Orchestrator.REVIEW_TOOL_NAMES.has(t.name),
-    );
-    const tools = builtinTools.length > 0 ? builtinTools : undefined;
+    // Give reviewers read-only tools + run_command for test verification,
+    // also filtered by the reviewer agent's configured tool list
+    const agentTools = this.getToolsForAgent(reviewerAgent);
+    const reviewTools = agentTools.filter((t) => Orchestrator.REVIEW_TOOL_NAMES.has(t.name));
+    const tools = reviewTools.length > 0 ? reviewTools : undefined;
 
     let result = await this.executor.run(sessionId, prompt, tools);
 

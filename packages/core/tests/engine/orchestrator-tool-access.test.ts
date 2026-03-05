@@ -229,10 +229,9 @@ describe("Chat with workingDirectory gets builtin tools", () => {
 
     expect(capturedTools).toBeDefined();
     const names = capturedTools!.map((t) => t.name);
+    // Agent has tools: ["read_file", "write_file"] — only those builtin tools are included
     expect(names).toContain("read_file");
     expect(names).toContain("write_file");
-    expect(names).toContain("list_directory");
-    expect(names).toContain("run_command");
     // Also has communication tools
     expect(names).toContain("send_message");
   });
@@ -461,11 +460,300 @@ describe("runTask tool access", () => {
     await orchestrator.runTask(task.id);
 
     const names = capturedTools!.map((t) => t.name);
+    // Agent has tools: ["read_file", "write_file"] — only those builtin tools are included
+    expect(names).toContain("read_file");
+    expect(names).toContain("write_file");
+    expect(names).toContain("send_message");
+  });
+});
+
+// ── Tool filtering by agent role definition ─────────────────────────────────
+
+function makeMemberDefWithTools(id: string, name: string, tools: string[]): AgentDefinition {
+  return {
+    id,
+    name,
+    role: {
+      id: `role-${id}`,
+      title: name,
+      domain: "engineering",
+      responsibilities: ["write code"],
+      systemPrompt: `You are ${name}.`,
+    },
+    skills: [{ name: "typescript", level: "senior", description: "TS expertise" }],
+    personality: "Helpful",
+    tools,
+    model: "claude-sonnet",
+  };
+}
+
+function makeTeamConfigWithAgentTools(agentTools: string[]): TeamConfig {
+  const now = new Date();
+  return {
+    id: "team-1",
+    name: "Test Team",
+    description: "A team for testing",
+    manager: makeManagerDef(),
+    members: [
+      {
+        agent: makeMemberDefWithTools("dev-1", "Frontend Dev", agentTools),
+        status: "idle" as const,
+      },
+      {
+        agent: makeMemberDefWithTools("dev-2", "Backend Dev", ["read_file", "write_file"]),
+        status: "idle" as const,
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+const COMMUNICATION_TOOL_NAMES = [
+  "send_message",
+  "check_messages",
+  "list_team",
+  "scratchpad_write",
+  "scratchpad_read",
+  "scratchpad_append",
+  "scratchpad_list",
+  "start_conversation",
+  "check_conversations",
+  "get_conversation",
+  "end_conversation",
+  "ask_user",
+];
+
+describe("Tool filtering by agent role definition", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("agent with tools: ['read_file'] only gets read_file + communication tools via runTask", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools(["read_file"]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      return makeTextResponse("Done.");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).toContain("read_file");
+    expect(names).not.toContain("write_file");
+    expect(names).not.toContain("delete_file");
+    expect(names).not.toContain("list_directory");
+    expect(names).not.toContain("run_command");
+    for (const commTool of COMMUNICATION_TOOL_NAMES) {
+      expect(names).toContain(commTool);
+    }
+  });
+
+  it("agent with tools: ['read_file', 'write_file'] gets those + communication tools via runTask", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools(["read_file", "write_file"]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      return makeTextResponse("Done.");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).toContain("read_file");
+    expect(names).toContain("write_file");
+    expect(names).not.toContain("delete_file");
+    expect(names).not.toContain("list_directory");
+    expect(names).not.toContain("run_command");
+    for (const commTool of COMMUNICATION_TOOL_NAMES) {
+      expect(names).toContain(commTool);
+    }
+  });
+
+  it("agent with empty tools array gets all builtin tools (backward compat)", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools([]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      return makeTextResponse("Done.");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    const names = capturedTools!.map((t) => t.name);
     expect(names).toContain("read_file");
     expect(names).toContain("write_file");
     expect(names).toContain("delete_file");
     expect(names).toContain("list_directory");
     expect(names).toContain("run_command");
     expect(names).toContain("send_message");
+    expect(names).toContain("ask_user");
+  });
+
+  it("tool filtering applies to chatWithAgent", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools(["read_file"]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      return makeTextResponse("Hello!");
+    });
+
+    await orchestrator.chatWithAgent("dev-1", "Hi");
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).toContain("read_file");
+    expect(names).not.toContain("write_file");
+    expect(names).not.toContain("delete_file");
+    expect(names).toContain("send_message");
+  });
+
+  it("tool filtering applies to streamChatWithAgent", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools(["read_file"]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockStream.mockImplementation((params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      const events: unknown[] = [
+        { type: "message_start", message: { id: "msg-1" } },
+        { type: "content_block_start", index: 0, content_block: { type: "text" } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Hi!" } },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_stop" },
+      ];
+      return {
+        [Symbol.asyncIterator]() {
+          let i = 0;
+          return {
+            async next(): Promise<IteratorResult<unknown>> {
+              if (i < events.length) return { value: events[i++], done: false };
+              return { value: undefined, done: true };
+            },
+          };
+        },
+      };
+    });
+
+    const stream = orchestrator.streamChatWithAgent("dev-1", "Hi");
+    for await (const _event of stream) {
+      // consume
+    }
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).toContain("read_file");
+    expect(names).not.toContain("write_file");
+    expect(names).not.toContain("delete_file");
+    expect(names).toContain("send_message");
+  });
+
+  it("tool filtering applies to streamRunTask", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools(["read_file"]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockStream.mockImplementation((params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      const events: unknown[] = [
+        { type: "message_start", message: { id: "msg-1" } },
+        { type: "content_block_start", index: 0, content_block: { type: "text" } },
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Done!" } },
+        { type: "content_block_stop", index: 0 },
+        { type: "message_stop" },
+      ];
+      return {
+        [Symbol.asyncIterator]() {
+          let i = 0;
+          return {
+            async next(): Promise<IteratorResult<unknown>> {
+              if (i < events.length) return { value: events[i++], done: false };
+              return { value: undefined, done: true };
+            },
+          };
+        },
+      };
+    });
+
+    const stream = orchestrator.streamRunTask(task.id);
+    for await (const _event of stream) {
+      // consume
+    }
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).toContain("read_file");
+    expect(names).not.toContain("write_file");
+    expect(names).not.toContain("delete_file");
+    expect(names).toContain("send_message");
+  });
+
+  it("manager agent still gets manager tools regardless of tool config", async () => {
+    const orchestrator = new Orchestrator(makeTeamConfig(1), "test-key");
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      return makeTextResponse("Plan created.");
+    });
+
+    const task = prepareTask(orchestrator, "leader-1");
+    await orchestrator.runTask(task.id);
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).toContain("send_message");
+    expect(names).toContain("ask_user");
+  });
+
+  it("tool filtering only affects builtin tools, not communication tools", async () => {
+    const orchestrator = new Orchestrator({
+      team: makeTeamConfigWithAgentTools(["some_custom_tool"]),
+      apiKey: "test-key",
+      workingDirectory: process.cwd(),
+    });
+    const task = prepareTask(orchestrator, "dev-1");
+
+    let capturedTools: Array<{ name: string }> | undefined;
+    mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+      capturedTools = params.tools;
+      return makeTextResponse("Done.");
+    });
+
+    await orchestrator.runTask(task.id);
+
+    const names = capturedTools!.map((t) => t.name);
+    expect(names).not.toContain("read_file");
+    expect(names).not.toContain("write_file");
+    for (const commTool of COMMUNICATION_TOOL_NAMES) {
+      expect(names).toContain(commTool);
+    }
   });
 });

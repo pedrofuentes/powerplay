@@ -376,7 +376,16 @@ export class FileSystemValidator {
    */
   private getBlockSeverity(pattern: string): "low" | "medium" | "high" | "critical" {
     const criticalPatterns = [".ssh", ".gnupg", ".aws", ".azure", ".gcloud"];
-    const highPatterns = [".env", "*.key", "*.pem", "*secret*", "*password*", "id_rsa*", "id_ed25519*", "id_ecdsa*"];
+    const highPatterns = [
+      ".env",
+      "*.key",
+      "*.pem",
+      "*secret*",
+      "*password*",
+      "id_rsa*",
+      "id_ed25519*",
+      "id_ecdsa*",
+    ];
     const mediumPatterns = [".npmrc", ".pypirc", ".netrc"];
 
     const lower = pattern.toLowerCase();
