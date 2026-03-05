@@ -49,6 +49,17 @@ export class CommandValidator {
       };
     }
 
+    // Check for shell operators BEFORE other checks
+    const shellOp = this.checkShellOperators(command);
+    if (shellOp) {
+      return {
+        allowed: false,
+        reason: `Shell operator "${shellOp}" is not allowed. Use separate commands instead.`,
+        requiresApproval: false,
+        severity: "critical",
+      };
+    }
+
     // Check denylist first (always takes precedence)
     const denyMatch = this.matchesPattern(normalizedCommand, this.policy.denylist);
     if (denyMatch) {
@@ -188,6 +199,33 @@ export class CommandValidator {
   }
 
   // ── Private Methods ────────────────────────────────────────────────────
+
+  /**
+   * Check for dangerous shell operators that could chain or redirect commands.
+   * Returns the operator found, or null if clean.
+   */
+  private checkShellOperators(command: string): string | null {
+    // Strip quoted strings to avoid false positives on operators inside quotes
+    const stripped = command.replace(/"[^"]*"|'[^']*'/g, '""');
+
+    // Check for command chaining operators
+    if (/\s*&&\s*/.test(stripped)) return "&&";
+    if (/\s*\|\|\s*/.test(stripped)) return "||";
+    // Semicolons (but not inside quoted strings, already stripped)
+    if (/;\s*/.test(stripped)) return ";";
+    // Background execution
+    if (/&\s*$/.test(stripped)) return "&";
+    // Output redirection
+    if (/>>{1}/.test(stripped)) return ">>";
+    if (/>/.test(stripped)) return ">";
+    // Subshell execution
+    if (/\$\(/.test(stripped)) return "$(";
+    if (/`/.test(stripped)) return "`";
+    // Pipe chains
+    if (/\|/.test(stripped)) return "|";
+
+    return null;
+  }
 
   /**
    * Normalize a command for comparison.

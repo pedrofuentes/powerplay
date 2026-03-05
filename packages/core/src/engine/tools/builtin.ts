@@ -15,6 +15,32 @@ import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { ValidationError } from "../../errors.js";
 
+// ── Environment Sanitization ────────────────────────────────────────────────
+
+/** Sensitive env var patterns to strip before spawning agent commands. */
+export const SENSITIVE_ENV_PATTERNS = [
+  /^(api[_-]?key|secret|token|password|credential|auth[_-]?token)/i,
+  /^(aws_|azure_|gcp_|google_)/i,
+  /^(openai|anthropic|copilot|claude)/i,
+  /^(npm_config_auth|npm_token)/i,
+  /^(github_token|gh_token|gitlab_token)/i,
+  /^(powerplay_)/i,
+  /^(database_url|redis_url|mongo)/i,
+  /^(private[_-]?key|signing[_-]?key|encryption[_-]?key)/i,
+];
+
+export function sanitizeEnv(): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value === undefined) continue;
+    const isSensitive = SENSITIVE_ENV_PATTERNS.some((p) => p.test(key));
+    if (!isSensitive) {
+      clean[key] = value;
+    }
+  }
+  return clean;
+}
+
 // ── Tool Definitions ────────────────────────────────────────────────────────
 
 export const FILE_TOOL_DEFINITIONS: ToolDefinition[] = [
@@ -191,6 +217,11 @@ export class BuiltinToolExecutor {
   // ── File Operations ─────────────────────────────────────────────────────
 
   private resolvePath(relativePath: string): string {
+    // Block null bytes that could trick path resolution
+    if (relativePath.includes("\0")) {
+      throw new ValidationError("Path contains null byte", "path");
+    }
+
     const resolved = resolve(this.workingDir, relativePath);
     // Basic check: path must stay within working directory
     if (!resolved.startsWith(this.workingDir)) {
@@ -373,6 +404,7 @@ export class BuiltinToolExecutor {
         cwd: this.workingDir,
         maxBuffer: this.maxOutputSize,
         killSignal: "SIGTERM",
+        env: sanitizeEnv(),
       });
 
       if (result.error) {

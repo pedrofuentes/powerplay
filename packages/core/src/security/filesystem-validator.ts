@@ -57,6 +57,16 @@ export class FileSystemValidator {
    * Validate a file operation against the policy.
    */
   validate(path: string, operation: FileOperation): ValidationResult {
+    // Block null bytes that could trick path resolution
+    if (path.includes("\0")) {
+      return {
+        allowed: false,
+        reason: "Path contains null byte",
+        requiresApproval: false,
+        severity: "critical",
+      };
+    }
+
     const resolvedPath = this.resolvePath(path);
     const relativePath = this.getRelativePath(resolvedPath);
 
@@ -221,6 +231,11 @@ export class FileSystemValidator {
    * Resolve a path, expanding ~ to home directory.
    */
   private resolvePath(path: string): string {
+    // Block null bytes that could trick path resolution
+    if (path.includes("\0")) {
+      throw new Error("Path contains null byte");
+    }
+
     let expanded = path;
 
     // Expand ~ to home directory
