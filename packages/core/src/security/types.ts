@@ -477,12 +477,7 @@ export function getDefaultSecurityPolicy(): SecurityPolicy {
       workingDirectory: process.cwd(),
       allowParentAccess: false,
       blockedPaths: [...DEFAULT_BLOCKED_PATHS],
-      readOnlyPatterns: [
-        "package-lock.json",
-        "pnpm-lock.yaml",
-        "yarn.lock",
-        ".powerplay.json",
-      ],
+      readOnlyPatterns: ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", ".powerplay.json"],
       maxFileSize: 10 * 1024 * 1024, // 10 MB
     },
     toolPolicy: {
