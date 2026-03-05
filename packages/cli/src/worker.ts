@@ -1,8 +1,15 @@
 #!/usr/bin/env node
 
 import { createWriteStream } from "node:fs";
-import { Orchestrator, TaskStore, createProvider } from "@powerplay/core";
-import { loadConfig, getTeamStore, resolveProviderConfig } from "./utils/config.js";
+import { Orchestrator, TaskStore, TokenTracker, createProvider } from "@powerplay/core";
+import {
+  loadConfig,
+  getTeamStore,
+  resolveProviderConfig,
+  loadProjectConfig,
+  saveProjectConfig,
+  hasProjectConfig,
+} from "./utils/config.js";
 import { renderStream } from "./utils/stream-renderer.js";
 import { JobStore, isProcessAlive } from "./utils/jobs.js";
 
@@ -37,6 +44,8 @@ async function main(): Promise<void> {
   const logStream = createWriteStream(logFile, { flags: "a" });
   const log = (msg: string) => logStream.write(msg + "\n");
 
+  let tokenTracker: InstanceType<typeof TokenTracker> | undefined;
+
   try {
     log(`[${new Date().toISOString()}] Starting job ${jobId}: ${command}`);
     log(`Args: ${JSON.stringify(args)}`);
@@ -63,11 +72,22 @@ async function main(): Promise<void> {
 
     const provider = createProvider(providerConfig);
     const taskStore = new TaskStore();
+
+    // Budget: use project budget if available
+    const projectConfig = hasProjectConfig() ? loadProjectConfig() : null;
+    let effectiveBudget: number | undefined;
+    if (projectConfig?.tokenBudget) {
+      const projectUsage = projectConfig.tokenUsage ?? 0;
+      effectiveBudget = Math.max(0, projectConfig.tokenBudget - projectUsage);
+    }
+    tokenTracker = new TokenTracker(effectiveBudget);
+
     const orchestrator = new Orchestrator({
       team,
       provider,
       defaultModel: config.defaultModel,
       taskStore,
+      tokenTracker,
     });
 
     // Execute the requested command
@@ -175,6 +195,23 @@ async function main(): Promise<void> {
     log("");
     log(`[${new Date().toISOString()}] Job ${jobId} completed.`);
 
+    // Persist token usage to project config
+    if (hasProjectConfig()) {
+      const updatedConfig = loadProjectConfig();
+      if (updatedConfig) {
+        const tokensThisRun = tokenTracker.totalTokens;
+        if (tokensThisRun > 0) {
+          updatedConfig.tokenUsage = (updatedConfig.tokenUsage ?? 0) + tokensThisRun;
+        }
+        saveProjectConfig(updatedConfig);
+        if (tokensThisRun > 0) {
+          log(
+            `Token usage: ${tokensThisRun.toLocaleString()} tokens this run, ${updatedConfig.tokenUsage?.toLocaleString() ?? "0"} total`,
+          );
+        }
+      }
+    }
+
     const job = store.get(jobId);
     if (job) {
       job.status = "completed";
@@ -185,6 +222,19 @@ async function main(): Promise<void> {
     const errorMsg = err instanceof Error ? err.message : String(err);
     log("");
     log(`[${new Date().toISOString()}] Job ${jobId} failed: ${errorMsg}`);
+
+    // Persist partial token usage even on failure
+    try {
+      if (tokenTracker && tokenTracker.totalTokens > 0 && hasProjectConfig()) {
+        const updatedConfig = loadProjectConfig();
+        if (updatedConfig) {
+          updatedConfig.tokenUsage = (updatedConfig.tokenUsage ?? 0) + tokenTracker.totalTokens;
+          saveProjectConfig(updatedConfig);
+        }
+      }
+    } catch {
+      // Don't let token persistence errors mask the original error
+    }
 
     const job = store.get(jobId);
     if (job) {
