@@ -7,7 +7,6 @@ import {
   info,
   dim,
   table,
-  agentStatus,
   taskStatus as formatTaskStatus,
   progressBar,
 } from "../utils/output.js";
@@ -231,7 +230,7 @@ function displayDashboardAgents(team: TeamConfig, _tasks: Task[]): void {
   // Manager row
   const managerStatus = agentStatuses.get(team.manager.id);
   agentRows.push([
-    agentStatus(team.manager.name, managerStatus?.status ?? "active"),
+    team.manager.name,
     team.manager.role.title,
     formatAgentStatusCell(managerStatus?.status ?? "active"),
     managerStatus?.waitingOn ?? "—",
@@ -248,7 +247,7 @@ function displayDashboardAgents(team: TeamConfig, _tasks: Task[]): void {
         : (member.currentTask ?? "—");
 
     agentRows.push([
-      agentStatus(member.agent.name, status),
+      member.agent.name,
       member.agent.role.title,
       formatAgentStatusCell(status),
       details,
@@ -316,7 +315,7 @@ function displayStatus(team: TeamConfig): void {
   // Manager row
   const managerStatus = agentStatuses.get(team.manager.id);
   agentRows.push([
-    agentStatus(team.manager.name, managerStatus?.status ?? "active"),
+    team.manager.name,
     team.manager.role.title,
     formatAgentStatusCell(managerStatus?.status ?? "active"),
     managerStatus?.waitingOn ?? "—",
@@ -333,7 +332,7 @@ function displayStatus(team: TeamConfig): void {
         : (member.currentTask ?? "—");
 
     agentRows.push([
-      agentStatus(member.agent.name, status),
+      member.agent.name,
       member.agent.role.title,
       formatAgentStatusCell(status),
       details,

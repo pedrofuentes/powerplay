@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { Command } from "commander";
 import { loadConfig, saveConfig, getTeamStore } from "../utils/config.js";
-import { header, success, error, info, warn, dim, table, agentStatus } from "../utils/output.js";
+import { header, success, error, info, warn, dim, table } from "../utils/output.js";
+import chalk from "chalk";
 import {
   TeamBuilder,
   loadTeamPreset,
@@ -304,16 +305,15 @@ function showTeamDetails(team: TeamConfig): void {
   const rows: string[][] = [];
 
   // Manager row
-  rows.push([agentStatus(team.manager.name, "active"), team.manager.role.title, "manager"]);
+  rows.push([team.manager.name, team.manager.role.title, "manager"]);
 
   // Member rows
   for (const member of team.members) {
     const status = member.status;
-    rows.push([
-      agentStatus(member.agent.name, status, member.currentTask),
-      member.agent.role.title,
-      status,
-    ]);
+    const nameWithTask = member.currentTask
+      ? `${member.agent.name} ${chalk.dim(`→ ${member.currentTask}`)}`
+      : member.agent.name;
+    rows.push([nameWithTask, member.agent.role.title, status]);
   }
 
   table(headers, rows);
