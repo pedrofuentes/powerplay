@@ -2364,39 +2364,19 @@ Provide a detailed result of your work.`;
     if (isNewSession) {
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
+      const chatGuidance = `\nWhen chatting, respond in natural language. Do not use <tool_call> XML syntax — describe your knowledge and actions conversationally.\n`;
       if (collaborationContext || userInteractionContext) {
-        prompt = `${collaborationContext}${userInteractionContext}\n${message}`;
+        prompt = `${collaborationContext}${userInteractionContext}${chatGuidance}\n${message}`;
       }
     }
 
-    // Provide communication tools so the model uses proper tool calling
-    const commTools = this.getAgentCommunicationTools();
-    const tools = commTools.length > 0 ? commTools : undefined;
+    const result = await this.executor.run(sessionId, prompt);
 
-    let result = await this.executor.run(sessionId, prompt, tools);
-    result = await this.validateToolCalls(result, agentId);
-
-    // Tool execution loop for chat (same pattern as runTask)
-    let iterations = 0;
-    while (result.toolCalls.length > 0 && iterations < 10) {
-      iterations++;
-
-      const toolResults: string[] = [];
-      for (const call of result.toolCalls) {
-        const commResult = await this.handleAgentCommTool(agentId, call.name, call.input);
-        if (commResult !== null) {
-          toolResults.push(`Tool ${call.name} (id: ${call.id}): ${commResult}`);
-        }
-      }
-
-      if (toolResults.length === 0) break;
-
-      result = await this.executor.run(sessionId, toolResults.join("\n\n"), tools);
-      result = await this.validateToolCalls(result, agentId);
-    }
+    // Validate any tool calls in the response
+    const validatedResult = await this.validateToolCalls(result, agentId);
 
     // Strip any residual <tool_call> XML tags the model may have emitted as text
-    return stripToolCallTags(result.response);
+    return stripToolCallTags(validatedResult.response);
   }
 
   async *streamChatWithAgent(agentId: string, message: string): AsyncGenerator<StreamEvent> {
@@ -2418,14 +2398,12 @@ Provide a detailed result of your work.`;
     if (isNewSession) {
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
+      const chatGuidance = `\nWhen chatting, respond in natural language. Do not use <tool_call> XML syntax — describe your knowledge and actions conversationally.\n`;
       if (collaborationContext || userInteractionContext) {
-        prompt = `${collaborationContext}${userInteractionContext}\n${message}`;
+        prompt = `${collaborationContext}${userInteractionContext}${chatGuidance}\n${message}`;
       }
     }
 
-    // Don't pass tools to streaming — streaming can't execute a tool loop.
-    // The agent has team context injected and will answer conversationally.
-    // For tool execution, use non-streaming chatWithAgent() instead.
     yield* this.executor.stream(sessionId, prompt);
   }
 
