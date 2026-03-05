@@ -72,6 +72,17 @@ export type OrchestratorEvent =
   | { type: "user_answer"; questionId: string; answer: string }
   | { type: "question_timeout"; questionId: string; agentId: string };
 
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/** Strip <tool_call>...</tool_call> and <tool_result>...</tool_result> XML tags from text. */
+function stripToolCallTags(text: string): string {
+  return text
+    .replace(/<tool_call>[\s\S]*?<\/tool_call>/g, "")
+    .replace(/<tool_result>[\s\S]*?<\/tool_result>/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 // ── Orchestrator Options ────────────────────────────────────────────────────
 
 export interface OrchestratorOptions {
@@ -2358,12 +2369,34 @@ Provide a detailed result of your work.`;
       }
     }
 
-    const result = await this.executor.run(sessionId, prompt);
+    // Provide communication tools so the model uses proper tool calling
+    const commTools = this.getAgentCommunicationTools();
+    const tools = commTools.length > 0 ? commTools : undefined;
 
-    // Validate any tool calls in the response
-    const validatedResult = await this.validateToolCalls(result, agentId);
+    let result = await this.executor.run(sessionId, prompt, tools);
+    result = await this.validateToolCalls(result, agentId);
 
-    return validatedResult.response;
+    // Tool execution loop for chat (same pattern as runTask)
+    let iterations = 0;
+    while (result.toolCalls.length > 0 && iterations < 10) {
+      iterations++;
+
+      const toolResults: string[] = [];
+      for (const call of result.toolCalls) {
+        const commResult = await this.handleAgentCommTool(agentId, call.name, call.input);
+        if (commResult !== null) {
+          toolResults.push(`Tool ${call.name} (id: ${call.id}): ${commResult}`);
+        }
+      }
+
+      if (toolResults.length === 0) break;
+
+      result = await this.executor.run(sessionId, toolResults.join("\n\n"), tools);
+      result = await this.validateToolCalls(result, agentId);
+    }
+
+    // Strip any residual <tool_call> XML tags the model may have emitted as text
+    return stripToolCallTags(result.response);
   }
 
   async *streamChatWithAgent(agentId: string, message: string): AsyncGenerator<StreamEvent> {
@@ -2390,7 +2423,11 @@ Provide a detailed result of your work.`;
       }
     }
 
-    yield* this.executor.stream(sessionId, prompt);
+    // Provide communication tools so the model uses proper tool calling
+    const commTools = this.getAgentCommunicationTools();
+    const tools = commTools.length > 0 ? commTools : undefined;
+
+    yield* this.executor.stream(sessionId, prompt, tools);
   }
 
   // ── Chat with Manager ──────────────────────────────────────────────────
