@@ -216,21 +216,33 @@ export class BuiltinToolExecutor {
 
   // ── File Operations ─────────────────────────────────────────────────────
 
+  private isWithinWorkingDir(resolvedPath: string): boolean {
+    if (process.platform === "win32") {
+      return resolvedPath.toLowerCase().startsWith(this.workingDir.toLowerCase());
+    }
+    return resolvedPath.startsWith(this.workingDir);
+  }
+
   private resolvePath(relativePath: string): string {
     // Block null bytes that could trick path resolution
     if (relativePath.includes("\0")) {
       throw new ValidationError("Path contains null byte", "path");
     }
 
+    // Block UNC paths
+    if (relativePath.startsWith("\\\\") || relativePath.startsWith("//")) {
+      throw new ValidationError("UNC paths are not allowed", "path");
+    }
+
     const resolved = resolve(this.workingDir, relativePath);
     // Basic check: path must stay within working directory
-    if (!resolved.startsWith(this.workingDir)) {
+    if (!this.isWithinWorkingDir(resolved)) {
       throw new ValidationError(`Path escapes working directory: ${relativePath}`, "path");
     }
     // Follow symlinks to prevent symlink escape from sandbox
     if (existsSync(resolved)) {
       const real = realpathSync(resolved);
-      if (!real.startsWith(this.workingDir)) {
+      if (!this.isWithinWorkingDir(real)) {
         throw new ValidationError(
           `Symlink target escapes working directory: ${relativePath}`,
           "path",
@@ -243,7 +255,7 @@ export class BuiltinToolExecutor {
     const parentDir = resolve(resolved, "..");
     if (existsSync(parentDir)) {
       const realParent = realpathSync(parentDir);
-      if (!realParent.startsWith(this.workingDir)) {
+      if (!this.isWithinWorkingDir(realParent)) {
         throw new ValidationError(
           `Symlink target escapes working directory: ${relativePath}`,
           "path",

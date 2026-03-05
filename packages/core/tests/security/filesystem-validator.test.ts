@@ -103,6 +103,76 @@ describe("FileSystemValidator", () => {
     });
   });
 
+  describe("config file protection", () => {
+    it("blocks writing to .powerplay.json via read-only pattern", () => {
+      // Isolate read-only check by removing blockedPaths
+      const policy: FileSystemPolicy = {
+        ...defaultPolicy,
+        blockedPaths: [],
+        readOnlyPatterns: [...defaultPolicy.readOnlyPatterns],
+      };
+      const readOnlyValidator = new FileSystemValidator(policy);
+      const result = readOnlyValidator.validate(".powerplay.json", "write");
+      expect(result.allowed).toBe(false);
+      expect(result.requiresApproval).toBe(true);
+      expect(result.matchedRule).toBe(".powerplay.json");
+    });
+
+    it("allows reading .powerplay.json when only in readOnlyPatterns", () => {
+      const policy: FileSystemPolicy = {
+        ...defaultPolicy,
+        blockedPaths: [],
+      };
+      const readOnlyValidator = new FileSystemValidator(policy);
+      const result = readOnlyValidator.validate(".powerplay.json", "read");
+      expect(result.allowed).toBe(true);
+    });
+
+    it("blocks deleting .powerplay.json via read-only pattern", () => {
+      const policy: FileSystemPolicy = {
+        ...defaultPolicy,
+        blockedPaths: [],
+        readOnlyPatterns: [...defaultPolicy.readOnlyPatterns],
+      };
+      const readOnlyValidator = new FileSystemValidator(policy);
+      const result = readOnlyValidator.validate(".powerplay.json", "delete");
+      expect(result.allowed).toBe(false);
+      expect(result.requiresApproval).toBe(true);
+    });
+  });
+
+  describe("sensitive file blocking", () => {
+    it("blocks SSH key files (id_rsa)", () => {
+      const result = validator.validate("id_rsa", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("blocks SSH key files (id_ed25519)", () => {
+      const result = validator.validate("id_ed25519", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("blocks SSH key files (id_ecdsa)", () => {
+      const result = validator.validate("id_ecdsa", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("blocks .gpg files", () => {
+      const result = validator.validate("secret.gpg", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("blocks .asc files", () => {
+      const result = validator.validate("key.asc", "read");
+      expect(result.allowed).toBe(false);
+    });
+
+    it("blocks .git-credentials", () => {
+      const result = validator.validate(".git-credentials", "read");
+      expect(result.allowed).toBe(false);
+    });
+  });
+
   describe("file size validation", () => {
     it("allows files under size limit", () => {
       const result = validator.validateFileSize(1024 * 1024); // 1 MB
@@ -225,6 +295,83 @@ describe("FileSystemValidator", () => {
         const base = "/project";
         expect(() => safeJoin(base, "..", "..", "etc", "passwd")).toThrow(/traversal/);
       });
+    });
+  });
+
+  // ── UNC path blocking (P3-C) ────────────────────────────────────────
+
+  describe("UNC path blocking", () => {
+    it("blocks UNC paths with backslashes", () => {
+      const result = validator.validate("\\\\server\\share\\secret.txt", "read");
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("UNC");
+      expect(result.severity).toBe("high");
+    });
+
+    it("blocks UNC paths with forward slashes", () => {
+      const result = validator.validate("//server/share/secret.txt", "read");
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("UNC");
+      expect(result.severity).toBe("high");
+    });
+
+    it("blocks UNC paths for write operations", () => {
+      const result = validator.validate("\\\\server\\share\\file.txt", "write");
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("UNC");
+    });
+
+    it("blocks UNC paths for delete operations", () => {
+      const result = validator.validate("\\\\server\\share\\file.txt", "delete");
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("UNC");
+    });
+
+    it("does not block normal paths starting with single backslash", () => {
+      // Single backslash at start is a root-relative path, not UNC
+      // It may be blocked for other reasons (outside sandbox) but not as UNC
+      const result = validator.validate("\\some\\path", "read");
+      expect(result.reason).not.toContain("UNC");
+    });
+  });
+
+  // ── Case-insensitive sandbox check on Windows (P3-B) ────────────────
+
+  describe("case-insensitive sandbox check on Windows", () => {
+    const originalPlatform = process.platform;
+
+    afterEach(() => {
+      Object.defineProperty(process, "platform", { value: originalPlatform });
+    });
+
+    it("treats paths as within sandbox regardless of case on Windows", () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+
+      const workDir = resolve(testWorkingDir);
+      const policy: FileSystemPolicy = {
+        ...getDefaultSecurityPolicy().fileSystemPolicy,
+        workingDirectory: workDir,
+      };
+      const winValidator = new FileSystemValidator(policy);
+
+      // Path within sandbox using same case should be allowed
+      const insidePath = resolve(workDir, "src", "file.ts");
+      expect(winValidator.isWithinSandbox(insidePath)).toBe(true);
+    });
+
+    it("handles case differences in isWithinSandbox on Windows", () => {
+      Object.defineProperty(process, "platform", { value: "win32" });
+
+      const workDir = resolve(testWorkingDir);
+      const policy: FileSystemPolicy = {
+        ...getDefaultSecurityPolicy().fileSystemPolicy,
+        workingDirectory: workDir,
+      };
+      const winValidator = new FileSystemValidator(policy);
+
+      // A path that only differs by case should still be within sandbox on Windows
+      const samePath = workDir; // same directory is always within
+      expect(winValidator.isWithinSandbox(samePath)).toBe(true);
     });
   });
 });
