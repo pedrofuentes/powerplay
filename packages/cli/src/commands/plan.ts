@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { loadEffectiveConfig } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
+import { resolveAgentDisplay } from "../utils/agent-resolver.js";
 import {
   header,
   error,
@@ -24,6 +25,7 @@ import {
   KnowledgeStore,
   createProvider,
   type Task,
+  type TeamConfig,
 } from "@powerplay/core";
 
 // ── Input Helpers ───────────────────────────────────────────────────────────
@@ -182,7 +184,7 @@ export function createPlanCommand(): Command {
           }
 
           const tasks = orchestrator.listAllTasks();
-          displayPlan(tasks);
+          displayPlan(tasks, team);
         } catch (err) {
           error(err instanceof Error ? err.message : String(err));
         }
@@ -192,7 +194,7 @@ export function createPlanCommand(): Command {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function displayPlan(tasks: Task[]): void {
+function displayPlan(tasks: Task[], team: TeamConfig): void {
   if (!tasks || tasks.length === 0) {
     warn("The manager returned an empty plan.");
     return;
@@ -205,7 +207,7 @@ function displayPlan(tasks: Task[]): void {
     String(idx + 1),
     task.id.slice(0, 8),
     task.title,
-    task.assignee ?? "unassigned",
+    task.assignee ? resolveAgentDisplay(task.assignee, team) : "unassigned",
     formatTaskStatus(task.status),
     task.priority ?? "medium",
   ]);
