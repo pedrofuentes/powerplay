@@ -814,13 +814,23 @@ export class Orchestrator {
    * Only injected when the team has more than one member (besides the executing agent).
    */
   private buildCollaborationContext(agentId: string): string {
-    const teammates = this.team.members.filter((m) => m.agent.id !== agentId).map((m) => m.agent);
+    const agent = this.team.members.find((m) => m.agent.id === agentId)?.agent;
+    const agentName = agent?.name ?? agentId;
+    const agentRole = agent?.role.title ?? "team member";
+
+    // All possible teammates: other members + manager
+    const teammates = [
+      ...this.team.members.filter((m) => m.agent.id !== agentId).map((m) => m.agent),
+      ...(this.team.manager.id !== agentId ? [this.team.manager] : []),
+    ];
 
     if (teammates.length === 0) return "";
 
     const memberLines = teammates.map((t) => `- ${t.name} (${t.role.title}, id: ${t.id})`);
 
     return `
+🏢 You are ${agentName} (${agentRole}) on team "${this.team.name}".
+
 🤝 Your teammates:
 ${memberLines.join("\n")}
 
@@ -2326,6 +2336,7 @@ Provide a detailed result of your work.`;
     }
 
     let sessionId = this.agentSessions.get(agentId);
+    const isNewSession = !sessionId;
     if (!sessionId) {
       const session = this.executor.createSession(member.agent);
       sessionId = session.id;
@@ -2337,7 +2348,17 @@ Provide a detailed result of your work.`;
       messageLength: message.length,
     });
 
-    const result = await this.executor.run(sessionId, message);
+    // Inject team context on first interaction so the agent knows its team
+    let prompt = message;
+    if (isNewSession) {
+      const collaborationContext = this.buildCollaborationContext(agentId);
+      const userInteractionContext = this.buildUserInteractionContext();
+      if (collaborationContext || userInteractionContext) {
+        prompt = `${collaborationContext}${userInteractionContext}\n${message}`;
+      }
+    }
+
+    const result = await this.executor.run(sessionId, prompt);
 
     // Validate any tool calls in the response
     const validatedResult = await this.validateToolCalls(result, agentId);
@@ -2352,13 +2373,24 @@ Provide a detailed result of your work.`;
     }
 
     let sessionId = this.agentSessions.get(agentId);
+    const isNewSession = !sessionId;
     if (!sessionId) {
       const session = this.executor.createSession(member.agent);
       sessionId = session.id;
       this.agentSessions.set(agentId, sessionId);
     }
 
-    yield* this.executor.stream(sessionId, message);
+    // Inject team context on first interaction
+    let prompt = message;
+    if (isNewSession) {
+      const collaborationContext = this.buildCollaborationContext(agentId);
+      const userInteractionContext = this.buildUserInteractionContext();
+      if (collaborationContext || userInteractionContext) {
+        prompt = `${collaborationContext}${userInteractionContext}\n${message}`;
+      }
+    }
+
+    yield* this.executor.stream(sessionId, prompt);
   }
 
   // ── Chat with Manager ──────────────────────────────────────────────────
