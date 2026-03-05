@@ -13,9 +13,10 @@ const mockOrchestrator = {
   streamPlan: vi.fn(async function* () {
     yield { type: "text", text: "plan" };
   }),
-  streamRunTask: vi.fn(async function* () {
-    yield { type: "text", text: "run" };
-  }),
+  runTask: vi.fn(async () => ({
+    response: "Task completed successfully",
+    toolCalls: [],
+  })),
   streamChatWithManager: vi.fn(async function* () {
     yield { type: "text", text: "chat" };
   }),
@@ -29,6 +30,13 @@ vi.mock("@powerplay/core", () => ({
   TaskStore: vi.fn(() => ({
     listByTeam: vi.fn(() => []),
     save: vi.fn(),
+  })),
+  SessionStore: vi.fn(() => ({})),
+  KnowledgeStore: vi.fn(() => ({})),
+  QuestionStore: vi.fn(() => ({})),
+  SecurityManager: vi.fn(() => ({})),
+  getDefaultSecurityPolicy: vi.fn(() => ({
+    fileSystemPolicy: { workingDirectory: process.cwd() },
   })),
   TokenTracker: vi.fn(() => ({
     totalTokens: 0,
@@ -186,7 +194,7 @@ describe("worker", () => {
 
     await importWorker();
 
-    expect(mockOrchestrator.streamRunTask).toHaveBeenCalledWith("task-42");
+    expect(mockOrchestrator.runTask).toHaveBeenCalledWith("task-42");
   });
 
   // ── Run command without taskId ──────────────────────────────────────────
@@ -356,5 +364,52 @@ describe("worker", () => {
     expect(constructorCalls.length).toBeGreaterThan(0);
     const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
     expect(opts["tokenTracker"]).toBeDefined();
+  });
+
+  it("passes workingDirectory and securityManager to orchestrator", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "run",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const { Orchestrator } = await import("@powerplay/core");
+    const constructorCalls = (Orchestrator as ReturnType<typeof vi.fn>).mock.calls;
+    expect(constructorCalls.length).toBeGreaterThan(0);
+    const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
+    expect(opts["workingDirectory"]).toBeDefined();
+    expect(opts["securityManager"]).toBeDefined();
+  });
+
+  it("passes sessionStore and knowledgeStore to orchestrator", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "run",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const { Orchestrator } = await import("@powerplay/core");
+    const constructorCalls = (Orchestrator as ReturnType<typeof vi.fn>).mock.calls;
+    expect(constructorCalls.length).toBeGreaterThan(0);
+    const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
+    expect(opts["sessionStore"]).toBeDefined();
+    expect(opts["knowledgeStore"]).toBeDefined();
+  });
+
+  it("passes questionStore to orchestrator", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "run",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const { Orchestrator } = await import("@powerplay/core");
+    const constructorCalls = (Orchestrator as ReturnType<typeof vi.fn>).mock.calls;
+    expect(constructorCalls.length).toBeGreaterThan(0);
+    const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
+    expect(opts["questionStore"]).toBeDefined();
   });
 });

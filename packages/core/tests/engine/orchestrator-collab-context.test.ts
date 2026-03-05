@@ -292,7 +292,7 @@ describe("Chat with agent team context", () => {
     expect(allContent).toContain("VP/Director");
   });
 
-  it("does not pass tools to chat — agents answer conversationally from context", async () => {
+  it("passes communication tools to chat — agents can use tools when asked", async () => {
     const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
 
     let capturedTools: unknown[] | undefined;
@@ -305,11 +305,15 @@ describe("Chat with agent team context", () => {
 
     await orchestrator.chatWithAgent("dev-1", "Tell me about the team");
 
-    // Chat should NOT pass tools — agent answers from injected context
-    expect(capturedTools).toBeUndefined();
+    // Chat now passes communication tools so agents can interact with team
+    expect(capturedTools).toBeDefined();
+    expect(Array.isArray(capturedTools)).toBe(true);
+    const toolNames = (capturedTools as Array<{ name: string }>).map((t) => t.name);
+    expect(toolNames).toContain("send_message");
+    expect(toolNames).toContain("check_messages");
   });
 
-  it("includes chat guidance to not use tool_call xml syntax", async () => {
+  it("includes chat guidance about tool availability", async () => {
     const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
 
     let capturedMessages: Array<{ role: string; content: string }> = [];
@@ -324,7 +328,7 @@ describe("Chat with agent team context", () => {
 
     const allContent = capturedMessages.map((m) => m.content).join("\n");
     expect(allContent).toContain("natural language");
-    expect(allContent).not.toContain("tool_call XML");
+    expect(allContent).toContain("file and terminal tools");
   });
 
   it("strips tool_call xml tags from response text if model outputs them", async () => {

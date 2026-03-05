@@ -1,7 +1,18 @@
 #!/usr/bin/env node
 
-import { createWriteStream } from "node:fs";
-import { Orchestrator, TaskStore, TokenTracker, createProvider } from "@powerplay/core";
+import { createWriteStream, existsSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  Orchestrator,
+  TaskStore,
+  SessionStore,
+  KnowledgeStore,
+  QuestionStore,
+  TokenTracker,
+  SecurityManager,
+  getDefaultSecurityPolicy,
+  createProvider,
+} from "@powerplay/core";
 import {
   loadConfig,
   getTeamStore,
@@ -72,6 +83,9 @@ async function main(): Promise<void> {
 
     const provider = createProvider(providerConfig);
     const taskStore = new TaskStore();
+    const sessionStore = new SessionStore();
+    const knowledgeStore = new KnowledgeStore();
+    const questionStore = new QuestionStore();
 
     // Budget: use project budget if available
     const projectConfig = hasProjectConfig() ? loadProjectConfig() : null;
@@ -82,12 +96,46 @@ async function main(): Promise<void> {
     }
     tokenTracker = new TokenTracker(effectiveBudget);
 
+    // Security: mirror run command's setup
+    const defaultPolicy = getDefaultSecurityPolicy();
+    const securityPolicy = config.security ?? defaultPolicy;
+    let workingDirectory = process.cwd();
+    if (config.devMode) {
+      const sandboxPath = config.sandboxPath
+        ? resolve(config.sandboxPath)
+        : resolve(process.cwd(), "sandbox");
+      if (!existsSync(sandboxPath)) {
+        mkdirSync(sandboxPath, { recursive: true });
+      }
+      workingDirectory = sandboxPath;
+      log(`Dev mode: file operations sandboxed to ${workingDirectory}`);
+    }
+    const policyWithCwd = {
+      ...securityPolicy,
+      fileSystemPolicy: {
+        ...securityPolicy.fileSystemPolicy,
+        workingDirectory,
+      },
+    };
+    const securityManager = new SecurityManager({ policy: policyWithCwd });
+
+    const questionTimeoutSec =
+      typeof config.questionTimeout === "number" ? config.questionTimeout : 300;
+
     const orchestrator = new Orchestrator({
       team,
       provider,
       defaultModel: config.defaultModel,
       taskStore,
+      sessionStore,
+      knowledgeStore,
+      securityManager,
+      workingDirectory,
       tokenTracker,
+      questionStore,
+      maxConcurrentTasks: config.maxConcurrentTasks,
+      maxQuestionsPerAgentPerTask: config.maxQuestionsPerAgentPerTask ?? 3,
+      userQuestionTimeoutMs: questionTimeoutSec > 0 ? questionTimeoutSec * 1000 : 0,
     });
 
     // Execute the requested command
@@ -148,9 +196,8 @@ async function main(): Promise<void> {
         if (taskId) {
           log(`Running task: ${taskId}`);
           log("");
-          await renderStream(orchestrator.streamRunTask(taskId), {
-            output: logStream,
-          });
+          const result = await orchestrator.runTask(taskId);
+          log(`Task result: ${result.response}`);
         } else {
           log("Running all approved tasks...");
           log("");

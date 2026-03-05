@@ -2430,18 +2430,108 @@ Provide a detailed result of your work.`;
     // Get or create session for this agent
     const sessionId = this.ensureAgentSession(agentDef);
 
-    // Inject knowledge context
+    // Inject all contexts (matching runTask)
     const knowledgeContext = this.buildKnowledgeContext(task);
+    const messageContext = this.buildMessageContext(agentDef.id);
+    const waitingContext = this.buildWaitingContext(agentDef.id, task);
+    const collaborationContext = this.buildCollaborationContext(agentDef.id);
+    const userInteractionContext = this.buildUserInteractionContext();
 
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-${knowledgeContext}
+${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
 Provide a detailed result of your work.`;
 
-    yield* this.executor.stream(sessionId, prompt);
+    // Audit the agent interaction
+    this.auditAgentInteraction(agentDef.id, "streamRunTask", {
+      taskId,
+      taskTitle: task.title,
+    });
+
+    // Get tools (same as runTask)
+    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
+    const commTools = this.getAgentCommunicationTools();
+    const tools = [...builtinTools, ...commTools];
+    const toolsOrUndef = tools.length > 0 ? tools : undefined;
+
+    // Reset per-agent counters for this task execution
+    this.agentMessageCounts.set(agentDef.id, 0);
+    this.agentQuestionCounts.set(agentDef.id, 0);
+    this.currentAgentTask.set(agentDef.id, taskId);
+
+    // Track per-task token usage
+    const taskTokensBefore = this.tokenTracker?.totalTokens ?? 0;
+
+    // Collect tool calls during streaming
+    let currentToolCalls: Array<{
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+    }> = [];
+
+    // First round — stream events and collect tool calls
+    for await (const event of this.executor.stream(sessionId, prompt, toolsOrUndef)) {
+      if (event.type === "tool_use") {
+        currentToolCalls.push({ id: event.id, name: event.name, input: event.input });
+      }
+      yield event;
+    }
+
+    // Multi-turn tool execution loop (bounded, matching runTask)
+    let iterations = 0;
+    while (currentToolCalls.length > 0 && iterations < 10) {
+      iterations++;
+
+      // Budget re-check after each API call
+      if (this.tokenTracker?.isOverBudget()) {
+        const used = this.tokenTracker.totalTokens;
+        const budget = this.tokenTracker.getBudget()!;
+        throw new BudgetExceededError(budget, used);
+      }
+
+      // Per-task token cap check
+      if (this.maxTokensPerTask > 0 && this.tokenTracker) {
+        const taskTokens = this.tokenTracker.totalTokens - taskTokensBefore;
+        if (taskTokens >= this.maxTokensPerTask) {
+          throw new BudgetExceededError(this.maxTokensPerTask, taskTokens);
+        }
+      }
+
+      const toolResults: string[] = [];
+      for (const call of currentToolCalls) {
+        // Try communication tools first
+        const commResult = await this.handleAgentCommTool(agentDef!.id, call.name, call.input);
+        if (commResult !== null) {
+          toolResults.push(`Tool ${call.name} (id: ${call.id}): ${commResult}`);
+        } else if (this.toolExecutor?.isBuiltinTool(call.name)) {
+          const toolResult = await this.toolExecutor.execute(agentDef!.id, call.name, call.input);
+          toolResults.push(
+            `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
+          );
+        }
+      }
+
+      if (toolResults.length === 0) break;
+
+      // Send tool results back and collect next round of tool calls
+      currentToolCalls = [];
+      for await (const event of this.executor.stream(
+        sessionId,
+        toolResults.join("\n\n"),
+        toolsOrUndef,
+      )) {
+        if (event.type === "tool_use") {
+          currentToolCalls.push({ id: event.id, name: event.name, input: event.input });
+        }
+        yield event;
+      }
+    }
+
+    // Clean up current task tracking
+    this.currentAgentTask.delete(agentDef.id);
   }
 
   // ── Chat with Agent ───────────────────────────────────────────────────
@@ -2468,20 +2558,52 @@ Provide a detailed result of your work.`;
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
-      const chatGuidance = `\nWhen chatting, respond in natural language. Do not use <tool_call> XML syntax — describe your knowledge and actions conversationally.\n`;
+      const chatGuidance = `\nWhen chatting, respond in natural language. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond conversationally.\n`;
       const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
       }
     }
 
-    const result = await this.executor.run(sessionId, prompt);
+    // Get tools: builtin file/terminal tools + communication tools
+    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
+    const commTools = this.getAgentCommunicationTools();
+    const tools = [...builtinTools, ...commTools];
+    const toolsOrUndef = tools.length > 0 ? tools : undefined;
 
-    // Validate any tool calls in the response
-    const validatedResult = await this.validateToolCalls(result, agentId);
+    let result = await this.executor.run(sessionId, prompt, toolsOrUndef);
+    result = await this.validateToolCalls(result, agentId);
+
+    // Tool execution loop (bounded)
+    let iterations = 0;
+    while (result.toolCalls.length > 0 && iterations < 10) {
+      iterations++;
+
+      if (this.tokenTracker?.isOverBudget()) {
+        break;
+      }
+
+      const toolResults: string[] = [];
+      for (const call of result.toolCalls) {
+        const commResult = await this.handleAgentCommTool(agentId, call.name, call.input);
+        if (commResult !== null) {
+          toolResults.push(`Tool ${call.name} (id: ${call.id}): ${commResult}`);
+        } else if (this.toolExecutor?.isBuiltinTool(call.name)) {
+          const toolResult = await this.toolExecutor.execute(agentId, call.name, call.input);
+          toolResults.push(
+            `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
+          );
+        }
+      }
+
+      if (toolResults.length === 0) break;
+
+      result = await this.executor.run(sessionId, toolResults.join("\n\n"), toolsOrUndef);
+      result = await this.validateToolCalls(result, agentId);
+    }
 
     // Strip any residual <tool_call> XML tags the model may have emitted as text
-    return stripToolCallTags(validatedResult.response);
+    return stripToolCallTags(result.response);
   }
 
   async *streamChatWithAgent(agentId: string, message: string): AsyncGenerator<StreamEvent> {
@@ -2501,14 +2623,67 @@ Provide a detailed result of your work.`;
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
-      const chatGuidance = `\nWhen chatting, respond in natural language. Do not use <tool_call> XML syntax — describe your knowledge and actions conversationally.\n`;
+      const chatGuidance = `\nWhen chatting, respond in natural language. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond conversationally.\n`;
       const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
       }
     }
 
-    yield* filterStreamToolCallXml(this.executor.stream(sessionId, prompt));
+    // Get tools: builtin file/terminal tools + communication tools
+    const builtinTools = this.toolExecutor?.getToolDefinitions() ?? [];
+    const commTools = this.getAgentCommunicationTools();
+    const tools = [...builtinTools, ...commTools];
+    const toolsOrUndef = tools.length > 0 ? tools : undefined;
+
+    // Collect tool calls during streaming
+    let currentToolCalls: Array<{
+      id: string;
+      name: string;
+      input: Record<string, unknown>;
+    }> = [];
+
+    for await (const event of filterStreamToolCallXml(
+      this.executor.stream(sessionId, prompt, toolsOrUndef),
+    )) {
+      if (event.type === "tool_use") {
+        currentToolCalls.push({ id: event.id, name: event.name, input: event.input });
+      }
+      yield event;
+    }
+
+    // Multi-turn tool execution loop (bounded)
+    let iterations = 0;
+    while (currentToolCalls.length > 0 && iterations < 10) {
+      iterations++;
+
+      if (this.tokenTracker?.isOverBudget()) break;
+
+      const toolResults: string[] = [];
+      for (const call of currentToolCalls) {
+        const commResult = await this.handleAgentCommTool(agentId, call.name, call.input);
+        if (commResult !== null) {
+          toolResults.push(`Tool ${call.name} (id: ${call.id}): ${commResult}`);
+        } else if (this.toolExecutor?.isBuiltinTool(call.name)) {
+          const toolResult = await this.toolExecutor.execute(agentId, call.name, call.input);
+          toolResults.push(
+            `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
+          );
+        }
+      }
+
+      if (toolResults.length === 0) break;
+
+      currentToolCalls = [];
+      for await (const event of filterStreamToolCallXml(
+        this.executor.stream(sessionId, toolResults.join("\n\n"), toolsOrUndef),
+      )) {
+        if (event.type === "tool_use") {
+          currentToolCalls.push({ id: event.id, name: event.name, input: event.input });
+        }
+        yield event;
+      }
+    }
   }
 
   // ── Chat with Manager ──────────────────────────────────────────────────
@@ -2550,6 +2725,8 @@ Provide a detailed result of your work.`;
 
   // ── Review ────────────────────────────────────────────────────────────
 
+  private static readonly REVIEW_TOOL_NAMES = new Set(["read_file", "list_directory", "run_command"]);
+
   private async runReviewTask(
     taskId: string,
     workOutput: string,
@@ -2573,9 +2750,43 @@ Description: ${task.description}
 Work output:
 ${workOutput}
 
-Provide your review: note any issues, suggest improvements, and give an overall assessment.`;
+You have access to read_file, list_directory, and run_command tools to verify the work. Use them to inspect the actual files and run tests if appropriate. Provide your review: note any issues, suggest improvements, and give an overall assessment.`;
 
-    return this.executor.run(sessionId, prompt);
+    // Give reviewers read-only tools + run_command for test verification
+    const builtinTools = (this.toolExecutor?.getToolDefinitions() ?? []).filter((t) =>
+      Orchestrator.REVIEW_TOOL_NAMES.has(t.name),
+    );
+    const tools = builtinTools.length > 0 ? builtinTools : undefined;
+
+    let result = await this.executor.run(sessionId, prompt, tools);
+
+    // Tool execution loop for reviewers (bounded)
+    let iterations = 0;
+    while (result.toolCalls.length > 0 && iterations < 10) {
+      iterations++;
+
+      if (this.tokenTracker?.isOverBudget()) break;
+
+      const toolResults: string[] = [];
+      for (const call of result.toolCalls) {
+        if (this.toolExecutor?.isBuiltinTool(call.name)) {
+          const toolResult = await this.toolExecutor.execute(
+            reviewerAgent.id,
+            call.name,
+            call.input,
+          );
+          toolResults.push(
+            `Tool ${call.name} (id: ${call.id}): ${toolResult.success ? toolResult.output : `Error: ${toolResult.error}`}`,
+          );
+        }
+      }
+
+      if (toolResults.length === 0) break;
+
+      result = await this.executor.run(sessionId, toolResults.join("\n\n"), tools);
+    }
+
+    return result;
   }
 
   // ── Accessors ─────────────────────────────────────────────────────────
