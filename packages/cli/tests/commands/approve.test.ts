@@ -74,6 +74,7 @@ vi.mock("@powerplay/core", () => ({
 // ── Import after mocks ─────────────────────────────────────────────────────
 
 import { createApproveCommand, createRejectCommand } from "../../src/commands/approve.js";
+import { table } from "../../src/utils/output.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -281,6 +282,31 @@ describe("reject command", () => {
       expect.stringContaining("Wrong approach"),
     );
     expect(mockRenderStream).toHaveBeenCalled();
+  });
+
+  it("--replan displays revised plan with ID column", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      {
+        id: "abcdefghijklmnopqrst",
+        title: "Revised Task",
+        status: "planned",
+        assignee: "dev-1",
+        priority: "high",
+      },
+    ]);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "-r", "Wrong approach", "--replan"]);
+
+    const tableFn = vi.mocked(table);
+    expect(tableFn).toHaveBeenCalled();
+    const [headers, rows] = tableFn.mock.calls[0];
+    expect(headers).toContain("ID");
+    const idIdx = (headers as string[]).indexOf("ID");
+    expect((rows as string[][])[0][idIdx]).toBe("abcdefgh");
   });
 
   it("--replan without -r shows error requiring reason", async () => {

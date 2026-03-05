@@ -305,6 +305,57 @@ describe("TaskStore", () => {
     expect(store.listByTeam("team-z")).toEqual([]);
   });
 
+  // ── listByTeam ordering ────────────────────────────────────────────────────
+
+  it("should return tasks sorted by createdAt ascending", () => {
+    const store = new TaskStore(tmpDir);
+
+    // Save tasks with different createdAt timestamps in non-chronological order
+    store.save(
+      makeTask({ id: "t3", teamId: "team-a", createdAt: new Date("2025-06-17T10:00:00Z") }),
+    );
+    store.save(
+      makeTask({ id: "t1", teamId: "team-a", createdAt: new Date("2025-06-15T10:00:00Z") }),
+    );
+    store.save(
+      makeTask({ id: "t2", teamId: "team-a", createdAt: new Date("2025-06-16T10:00:00Z") }),
+    );
+
+    const result = store.listByTeam("team-a");
+    expect(result.map((t) => t.id)).toEqual(["t1", "t2", "t3"]);
+  });
+
+  it("should maintain consistent ordering across multiple listByTeam calls", () => {
+    const store = new TaskStore(tmpDir);
+
+    store.save(
+      makeTask({ id: "b", teamId: "team-x", createdAt: new Date("2025-06-20T10:00:00Z") }),
+    );
+    store.save(
+      makeTask({ id: "a", teamId: "team-x", createdAt: new Date("2025-06-10T10:00:00Z") }),
+    );
+    store.save(
+      makeTask({ id: "c", teamId: "team-x", createdAt: new Date("2025-06-15T10:00:00Z") }),
+    );
+
+    const first = store.listByTeam("team-x").map((t) => t.id);
+    const second = store.listByTeam("team-x").map((t) => t.id);
+    expect(first).toEqual(second);
+    expect(first).toEqual(["a", "c", "b"]);
+  });
+
+  it("should sort tasks with identical createdAt deterministically by id", () => {
+    const store = new TaskStore(tmpDir);
+    const sameTime = new Date("2025-06-15T10:00:00Z");
+
+    store.save(makeTask({ id: "z-task", teamId: "team-a", createdAt: sameTime }));
+    store.save(makeTask({ id: "a-task", teamId: "team-a", createdAt: sameTime }));
+    store.save(makeTask({ id: "m-task", teamId: "team-a", createdAt: sameTime }));
+
+    const result = store.listByTeam("team-a");
+    expect(result.map((t) => t.id)).toEqual(["a-task", "m-task", "z-task"]);
+  });
+
   // ── clearByTeam ───────────────────────────────────────────────────────────
 
   it("should clear only tasks with matching teamId", () => {

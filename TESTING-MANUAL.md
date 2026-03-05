@@ -138,7 +138,7 @@
 - [ ] Shows "Planning: ..." header with your objective
 - [ ] Shows team name
 - [ ] Streams the manager's thinking and task creation in real-time
-- [ ] Displays a task table at the end with tasks, assignees, statuses, priorities
+- [ ] Displays a task table at the end with task numbers, truncated IDs, names, assignees, statuses, priorities
 - [ ] Shows "N task(s) planned"
 - [ ] Directives should influence the plan (TypeScript, React, Tailwind, tests)
 
@@ -152,16 +152,23 @@
 **Expected:**
 
 - [ ] Shows team name with all agents
-- [ ] Shows task table with all planned tasks
+- [ ] Shows task table with all planned tasks, including truncated task IDs
+- [ ] Task numbers (#1, #2, ...) match the same tasks as in the plan output
 - [ ] All tasks should be in `pending` or `planned` status
 - [ ] Tasks should be assigned to appropriate agents (architect gets architecture, frontend gets UI, tester gets tests)
 
 ### Test 3.3 — View task details
 
-- [ ] Pick a task ID from the status output and run:
+- [ ] Pick a task ID from the status output (truncated ID column) and run:
 
   ```bash
   powerplay tasks show <taskId>
+  ```
+
+- [ ] Or use a numbered reference:
+
+  ```bash
+  powerplay tasks show #1
   ```
 
 - [ ] **Expected:** Shows full task details — title, description, status, priority, assignee, dependencies, timestamps.

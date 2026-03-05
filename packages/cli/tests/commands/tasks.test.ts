@@ -67,6 +67,7 @@ vi.mock("node:readline/promises", () => ({
 
 import { createTasksCommand } from "../../src/commands/tasks.js";
 import { loadEffectiveConfig } from "../../src/utils/config.js";
+import { table } from "../../src/utils/output.js";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -230,6 +231,29 @@ describe("powerplay tasks list", () => {
     expect(mockTaskStore.listByTeam).not.toHaveBeenCalled();
     expect(captured.warn.length + captured.error.length).toBeGreaterThan(0);
   });
+
+  it("includes truncated task ID column in the table", async () => {
+    setupTeam();
+    mockTaskStore.listByTeam.mockReturnValue([
+      {
+        id: "abcdefghijklmnopqrstu",
+        title: "Build API",
+        status: "pending",
+        assignee: "dev-1",
+        priority: "high",
+      },
+    ]);
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "list"]);
+
+    const tableFn = vi.mocked(table);
+    expect(tableFn).toHaveBeenCalled();
+    const [headers, rows] = tableFn.mock.calls[0];
+    expect(headers).toContain("ID");
+    // ID should be truncated (first 8 chars)
+    expect(rows[0]).toContain("abcdefgh");
+  });
 });
 
 describe("powerplay tasks show", () => {
@@ -313,5 +337,96 @@ describe("powerplay tasks show", () => {
     await cmd.parseAsync(["node", "test", "show", "abc"]);
 
     expect(captured.error.some((m) => m.toLowerCase().includes("ambiguous"))).toBe(true);
+  });
+
+  it("resolves #N numbered reference to task ID", async () => {
+    setupTeam();
+    // Provide tasks for the index to be built from
+    mockTaskStore.listByTeam.mockReturnValue([
+      {
+        id: "first-task-id",
+        title: "First Task",
+        status: "pending",
+        priority: "high",
+      },
+      {
+        id: "second-task-id",
+        title: "Second Task",
+        status: "pending",
+        priority: "medium",
+      },
+    ]);
+
+    mockTaskStore.get.mockImplementation((id: string) => {
+      if (id === "second-task-id") {
+        return {
+          id: "second-task-id",
+          title: "Second Task",
+          description: "The second task",
+          status: "pending",
+          priority: "medium",
+          assignee: "dev-1",
+          dependencies: [],
+          createdAt: new Date("2025-06-01T00:00:00.000Z"),
+          updatedAt: new Date("2025-06-02T00:00:00.000Z"),
+        };
+      }
+      return null;
+    });
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "#2"]);
+
+    expect(mockTaskStore.get).toHaveBeenCalledWith("second-task-id");
+    expect(captured.header.some((h) => h.includes("Second Task"))).toBe(true);
+  });
+
+  it("resolves bare number reference to task ID", async () => {
+    setupTeam();
+    mockTaskStore.listByTeam.mockReturnValue([
+      {
+        id: "only-task-id",
+        title: "Only Task",
+        status: "pending",
+        priority: "high",
+      },
+    ]);
+
+    mockTaskStore.get.mockImplementation((id: string) => {
+      if (id === "only-task-id") {
+        return {
+          id: "only-task-id",
+          title: "Only Task",
+          description: "The only task",
+          status: "pending",
+          priority: "high",
+          assignee: null,
+          dependencies: [],
+          createdAt: new Date("2025-06-01T00:00:00.000Z"),
+          updatedAt: new Date("2025-06-01T00:00:00.000Z"),
+        };
+      }
+      return null;
+    });
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "1"]);
+
+    expect(mockTaskStore.get).toHaveBeenCalledWith("only-task-id");
+    expect(captured.header.some((h) => h.includes("Only Task"))).toBe(true);
+  });
+
+  it("shows error for out-of-range numbered reference", async () => {
+    setupTeam();
+    mockTaskStore.listByTeam.mockReturnValue([
+      { id: "t1", title: "Task 1", status: "pending", priority: "high" },
+    ]);
+    mockTaskStore.get.mockReturnValue(null);
+    mockTaskStore.findByPrefix.mockReturnValue(null);
+
+    const cmd = createTasksCommand();
+    await cmd.parseAsync(["node", "test", "show", "#99"]);
+
+    expect(captured.error.some((m) => m.toLowerCase().includes("not found"))).toBe(true);
   });
 });

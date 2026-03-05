@@ -279,9 +279,10 @@ function displayDashboardTasks(tasks: Task[], team: TeamConfig): void {
   }
 
   const index = buildTaskIndex(tasks.map((t) => ({ id: t.id, title: t.title })));
-  const taskHeaders = ["#", "Task", "Status", "Assignee", "Priority"];
+  const taskHeaders = ["#", "ID", "Task", "Status", "Assignee", "Priority"];
   const taskRows = tasks.map((t: Task, i: number) => [
     index.entries[i].ref,
+    t.id.slice(0, 8),
     t.title.length > 40 ? t.title.slice(0, 37) + "..." : t.title,
     formatTaskStatus(t.status),
     t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned",
@@ -454,9 +455,10 @@ function displayTaskStatus(team: TeamConfig): void {
 
   // Task table with numbered refs and resolved assignees
   const index = buildTaskIndex(tasks.map((t) => ({ id: t.id, title: t.title })));
-  const taskHeaders = ["#", "Task", "Status", "Assignee", "Priority"];
+  const taskHeaders = ["#", "ID", "Task", "Status", "Assignee", "Priority"];
   const taskRows = tasks.map((t: Task, i: number) => [
     index.entries[i].ref,
+    t.id.slice(0, 8),
     t.title.length > 40 ? t.title.slice(0, 37) + "..." : t.title,
     formatTaskStatus(t.status),
     t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned",
