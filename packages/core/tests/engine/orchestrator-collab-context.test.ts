@@ -292,54 +292,39 @@ describe("Chat with agent team context", () => {
     expect(allContent).toContain("VP/Director");
   });
 
-  it("passes communication tools to chat so model uses proper tool calling", async () => {
+  it("does not pass tools to chat — agents answer conversationally from context", async () => {
     const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
 
     let capturedTools: unknown[] | undefined;
     mockCreate.mockImplementation(
       async (params: { tools?: unknown[]; messages: Array<{ role: string; content: string }> }) => {
         capturedTools = params.tools;
-        return makeTextResponse("I checked the team status.");
+        return makeTextResponse("Our team has 2 developers.");
       },
     );
 
     await orchestrator.chatWithAgent("dev-1", "Tell me about the team");
 
-    // Should have passed tools (send_message, check_messages, list_team, etc.)
-    expect(capturedTools).toBeDefined();
-    expect(capturedTools!.length).toBeGreaterThan(0);
-    const toolNames = capturedTools!.map((t: Record<string, unknown>) => t["name"]);
-    expect(toolNames).toContain("list_team");
-    expect(toolNames).toContain("send_message");
-    expect(toolNames).toContain("check_messages");
+    // Chat should NOT pass tools — agent answers from injected context
+    expect(capturedTools).toBeUndefined();
   });
 
-  it("executes tool calls and returns final text in chat", async () => {
+  it("includes chat guidance to not use tool_call xml syntax", async () => {
     const orchestrator = new Orchestrator(makeTeamConfig(2), "test-key");
 
-    let callCount = 0;
-    mockCreate.mockImplementation(async () => {
-      callCount++;
-      if (callCount === 1) {
-        // First call: model wants to use list_team
-        return {
-          id: "msg-1",
-          content: [
-            { type: "text", text: "Let me check." },
-            { type: "tool_use", id: "tool-1", name: "list_team", input: {} },
-          ],
-          stop_reason: "tool_use",
-          usage: { input_tokens: 100, output_tokens: 50 },
-        };
-      }
-      // Second call: model responds with final text after tool result
-      return makeTextResponse("The team has 2 developers.");
-    });
+    let capturedMessages: Array<{ role: string; content: string }> = [];
+    mockCreate.mockImplementation(
+      async (params: { messages: Array<{ role: string; content: string }> }) => {
+        capturedMessages = params.messages;
+        return makeTextResponse("Hello!");
+      },
+    );
 
-    const response = await orchestrator.chatWithAgent("dev-1", "Who is on the team?");
+    await orchestrator.chatWithAgent("dev-1", "Hi there");
 
-    expect(callCount).toBe(2);
-    expect(response).toBe("The team has 2 developers.");
+    const allContent = capturedMessages.map((m) => m.content).join("\n");
+    expect(allContent).toContain("natural language");
+    expect(allContent).not.toContain("tool_call XML");
   });
 
   it("strips tool_call xml tags from response text if model outputs them", async () => {
