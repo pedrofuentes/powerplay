@@ -40,7 +40,7 @@ pnpm build
 # 1b. Run all automated tests
 pnpm test
 
-# Expected: 2349 tests pass (1437 core + 823 cli + 89 web)
+# Expected: 2353 tests pass (1441 core + 823 cli + 89 web)
 
 # 1c. Verify CLI binary works
 powerplay --version

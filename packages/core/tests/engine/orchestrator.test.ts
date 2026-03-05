@@ -786,6 +786,105 @@ describe("Orchestrator", () => {
     });
   });
 
+  // ── Session resume across CLI invocations ─────────────────────────────
+
+  describe("session resume in chat", () => {
+    function makeResumeSessionStore(agentId: string, sessionId: string) {
+      return {
+        save: vi.fn(),
+        get: vi.fn(),
+        list: vi.fn(() => []),
+        listByTeam: vi.fn(() => []),
+        listByAgent: vi.fn((id: string) => {
+          if (id === agentId) {
+            return [
+              {
+                id: sessionId,
+                agentId,
+                teamId: "team-1",
+                messages: [
+                  { role: "user", content: "Previous message" },
+                  { role: "assistant", content: "Previous response" },
+                ],
+                status: "active" as const,
+                createdAt: new Date("2025-01-01"),
+                updatedAt: new Date("2025-01-02"),
+              },
+            ];
+          }
+          return [];
+        }),
+        delete: vi.fn(),
+        clear: vi.fn(),
+      };
+    }
+
+    it("resumes an existing agent session from SessionStore", async () => {
+      const store = makeResumeSessionStore("dev-1", "persisted-session-abc");
+      const resumeOrch = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Continued conversation"));
+
+      // This should NOT throw "Session not found"
+      const response = await resumeOrch.chatWithAgent("dev-1", "Continue our chat");
+      expect(response).toBe("Continued conversation");
+
+      // Should include prior conversation history
+      const callArgs = mockCreate.mock.calls.at(-1)?.[0];
+      expect(callArgs.messages.length).toBeGreaterThan(1);
+    });
+
+    it("resumes an existing agent session for streaming chat", async () => {
+      const store = makeResumeSessionStore("dev-1", "persisted-session-xyz");
+      const resumeOrch = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+
+      mockStream.mockReturnValueOnce(makeRawStreamEvents("Continued!"));
+
+      // This should NOT throw "Session not found"
+      const events = await collectEvents(resumeOrch.streamChatWithAgent("dev-1", "Continue"));
+      const text = extractText(events);
+      expect(text).toContain("Continued!");
+    });
+  });
+
+  // ── Manager chat guidance ─────────────────────────────────────────────
+
+  describe("chatWithManager guidance", () => {
+    it("includes conversation guidance in manager chat messages", async () => {
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Sure, happy to chat!"));
+
+      await orchestrator.chatWithManager("How are you?");
+
+      const callArgs = mockCreate.mock.calls.at(-1)?.[0];
+      const userMessage = callArgs.messages.find(
+        (m: { role: string }) => m.role === "user",
+      )?.content;
+      expect(userMessage).toContain("How are you?");
+      expect(userMessage).toMatch(/respond.*natural|convers/i);
+    });
+
+    it("includes conversation guidance in streaming manager chat", async () => {
+      mockStream.mockReturnValueOnce(makeRawStreamEvents("Chatting naturally!"));
+
+      await collectEvents(orchestrator.streamChatWithManager("Tell me about the team"));
+
+      const callArgs = mockStream.mock.calls.at(-1)?.[0];
+      const userMessage = callArgs.messages.find(
+        (m: { role: string }) => m.role === "user",
+      )?.content;
+      expect(userMessage).toContain("Tell me about the team");
+      expect(userMessage).toMatch(/respond.*natural|convers/i);
+    });
+  });
+
   // ── Event subscription ────────────────────────────────────────────────
 
   describe("subscribe/unsubscribe", () => {

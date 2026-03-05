@@ -576,6 +576,27 @@ export class Orchestrator {
     }
   }
 
+  /**
+   * Ensures an agent has a session loaded in the executor.
+   * If a session ID was cached by resumeAgentSessions() but the executor
+   * was lazily created afterwards, the session won't be in executor memory.
+   * This method detects that case and calls createSession() to reload from disk.
+   */
+  private ensureAgentSession(agent: AgentDefinition): string {
+    let sessionId = this.agentSessions.get(agent.id);
+    if (!sessionId) {
+      const session = this.executor.createSession(agent);
+      sessionId = session.id;
+      this.agentSessions.set(agent.id, sessionId);
+    } else if (!this.executor.getSession(sessionId)) {
+      // Session ID was cached but executor doesn't have it in memory — reload
+      const session = this.executor.createSession(agent);
+      sessionId = session.id;
+      this.agentSessions.set(agent.id, sessionId);
+    }
+    return sessionId;
+  }
+
   // ── Lazy Executor & Manager ──────────────────────────────────────────
 
   /**
@@ -1455,12 +1476,7 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       // Create or reuse session
-      let sessionId = this.agentSessions.get(agentId);
-      if (!sessionId) {
-        const session = this.executor.createSession(member.agent);
-        sessionId = session.id;
-        this.agentSessions.set(agentId, sessionId);
-      }
+      const sessionId = this.ensureAgentSession(member.agent);
 
       const contextLine = context ? `\nContext: ${context}` : "";
       const discussionPrompt = `The team manager is facilitating a discussion and wants your perspective.
@@ -2265,12 +2281,7 @@ Please provide a concise, helpful answer.`;
     }
 
     // Get or create session for this agent
-    let sessionId = this.agentSessions.get(agentDef.id);
-    if (!sessionId) {
-      const session = this.executor.createSession(agentDef);
-      sessionId = session.id;
-      this.agentSessions.set(agentDef.id, sessionId);
-    }
+    const sessionId = this.ensureAgentSession(agentDef);
 
     // Inject knowledge context
     const knowledgeContext = this.buildKnowledgeContext(task);
@@ -2389,12 +2400,7 @@ Provide a detailed result of your work.`;
     }
 
     // Get or create session for this agent
-    let sessionId = this.agentSessions.get(agentDef.id);
-    if (!sessionId) {
-      const session = this.executor.createSession(agentDef);
-      sessionId = session.id;
-      this.agentSessions.set(agentDef.id, sessionId);
-    }
+    const sessionId = this.ensureAgentSession(agentDef);
 
     // Inject knowledge context
     const knowledgeContext = this.buildKnowledgeContext(task);
@@ -2420,11 +2426,7 @@ Provide a detailed result of your work.`;
 
     let sessionId = this.agentSessions.get(agentId);
     const isNewSession = !sessionId;
-    if (!sessionId) {
-      const session = this.executor.createSession(member.agent);
-      sessionId = session.id;
-      this.agentSessions.set(agentId, sessionId);
-    }
+    sessionId = this.ensureAgentSession(member.agent);
 
     // Audit the agent interaction
     this.auditAgentInteraction(agentId, "chat", {
@@ -2459,11 +2461,7 @@ Provide a detailed result of your work.`;
 
     let sessionId = this.agentSessions.get(agentId);
     const isNewSession = !sessionId;
-    if (!sessionId) {
-      const session = this.executor.createSession(member.agent);
-      sessionId = session.id;
-      this.agentSessions.set(agentId, sessionId);
-    }
+    sessionId = this.ensureAgentSession(member.agent);
 
     // Inject team context on first interaction
     let prompt = message;
@@ -2488,11 +2486,17 @@ Provide a detailed result of your work.`;
    * @public
    */
   async chatWithManager(message: string): Promise<string> {
-    return this.manager.chat(message);
+    const guidedMessage = this.prependChatGuidance(message);
+    return this.manager.chat(guidedMessage);
   }
 
   async *streamChatWithManager(message: string): AsyncGenerator<StreamEvent> {
-    yield* filterStreamToolCallXml(this.manager.streamChat(message));
+    const guidedMessage = this.prependChatGuidance(message);
+    yield* filterStreamToolCallXml(this.manager.streamChat(guidedMessage));
+  }
+
+  private prependChatGuidance(message: string): string {
+    return `[Chat mode] Respond in natural language as a conversational partner. Only use tools if the user explicitly asks you to perform an action (e.g. create tasks, check status). For general questions, discussion, or advice — just respond directly without tool calls.\n\n${message}`;
   }
 
   // ── Event System ──────────────────────────────────────────────────────
@@ -2524,12 +2528,7 @@ Provide a detailed result of your work.`;
       throw new BudgetExceededError(budget, used);
     }
 
-    let sessionId = this.agentSessions.get(reviewerAgent.id);
-    if (!sessionId) {
-      const session = this.executor.createSession(reviewerAgent);
-      sessionId = session.id;
-      this.agentSessions.set(reviewerAgent.id, sessionId);
-    }
+    const sessionId = this.ensureAgentSession(reviewerAgent);
 
     const task = this.taskBoard.getTaskOrThrow(taskId);
     const prompt = `Review the following completed work:
