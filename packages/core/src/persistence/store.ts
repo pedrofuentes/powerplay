@@ -6,8 +6,9 @@ import {
   existsSync,
   readdirSync,
   unlinkSync,
+  chmodSync,
 } from "node:fs";
-import { readFile, writeFile, rename, mkdir, readdir } from "node:fs/promises";
+import { readFile, writeFile, rename, mkdir, readdir, chmod } from "node:fs/promises";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { logger } from "../logger.js";
@@ -42,6 +43,14 @@ export class JsonStore<T extends { id: string }> {
     const tmpPath = filePath + ".tmp";
     writeFileSync(tmpPath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
     renameSync(tmpPath, filePath);
+    // Set restrictive permissions on Unix (owner read/write only)
+    if (process.platform !== "win32") {
+      try {
+        chmodSync(filePath, 0o600);
+      } catch {
+        // Ignore permission errors (e.g., on read-only filesystems)
+      }
+    }
     // Update cache
     if (this.cache) {
       this.cache.set(entity.id, entity);
@@ -122,6 +131,14 @@ export class JsonStore<T extends { id: string }> {
     const tmpPath = filePath + ".tmp";
     await writeFile(tmpPath, JSON.stringify(entity, dateReplacer, 2), "utf-8");
     await rename(tmpPath, filePath);
+    // Set restrictive permissions on Unix (owner read/write only)
+    if (process.platform !== "win32") {
+      try {
+        await chmod(filePath, 0o600);
+      } catch {
+        // Ignore permission errors (e.g., on read-only filesystems)
+      }
+    }
     if (this.cache) {
       this.cache.set(entity.id, entity);
     }

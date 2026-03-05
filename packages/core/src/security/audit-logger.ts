@@ -7,7 +7,14 @@
  * @public
  */
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import type { AuditEntry, AuditLogConfig, AuditAction } from "./types.js";
@@ -83,7 +90,7 @@ export class AuditLogger {
     this.log({
       agentId,
       action: allowed ? "command_exec" : "command_blocked",
-      target: command,
+      target: this.sanitizeTarget(command),
       allowed,
       approvedBy,
       details,
@@ -106,7 +113,7 @@ export class AuditLogger {
     this.log({
       agentId,
       action,
-      target: path,
+      target: this.sanitizeTarget(path),
       allowed,
       approvedBy,
       details,
@@ -179,6 +186,14 @@ export class AuditLogger {
         this.buffer.map((entry) => JSON.stringify(this.serializeEntry(entry))).join("\n") + "\n";
 
       appendFileSync(this.logPath, lines, "utf-8");
+      // Set restrictive permissions on Unix (owner read/write only)
+      if (process.platform !== "win32") {
+        try {
+          chmodSync(this.logPath, 0o600);
+        } catch {
+          // Ignore permission errors (e.g., on read-only filesystems)
+        }
+      }
       this.buffer = [];
     } catch (error) {
       // Log to console if file writing fails
@@ -305,6 +320,14 @@ export class AuditLogger {
         retained.map((entry) => JSON.stringify(this.serializeEntry(entry))).join("\n") + "\n";
 
       writeFileSync(this.logPath, lines, "utf-8");
+      // Set restrictive permissions on Unix (owner read/write only)
+      if (process.platform !== "win32") {
+        try {
+          chmodSync(this.logPath, 0o600);
+        } catch {
+          // Ignore permission errors (e.g., on read-only filesystems)
+        }
+      }
     }
 
     return pruned;
@@ -352,6 +375,23 @@ export class AuditLogger {
   // ── Private Methods ────────────────────────────────────────────────────
 
   /**
+   * Sanitize a target string to redact known secret patterns.
+   */
+  private sanitizeTarget(target: string): string {
+    return (
+      target
+        // Redact Bearer tokens
+        .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
+        // Redact common API key formats
+        .replace(/\b(sk-|pk-|key-|token-)[a-zA-Z0-9]{10,}\b/g, "$1[REDACTED]")
+        // Redact Authorization headers
+        .replace(/Authorization:\s*\S+/gi, "Authorization: [REDACTED]")
+        // Redact env var patterns that look like secrets
+        .replace(/([A-Z_]*(KEY|SECRET|TOKEN|PASSWORD)[A-Z_]*)=\S+/g, "$1=[REDACTED]")
+    );
+  }
+
+  /**
    * Resolve the log path, expanding ~.
    */
   private resolveLogPath(path: string): string {
@@ -365,7 +405,7 @@ export class AuditLogger {
   private ensureLogDirectory(): void {
     const dir = dirname(this.logPath);
     if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
   }
 
