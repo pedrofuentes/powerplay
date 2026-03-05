@@ -30,10 +30,21 @@ vi.mock("@powerplay/core", () => ({
     listByTeam: vi.fn(() => []),
     save: vi.fn(),
   })),
+  TokenTracker: vi.fn(() => ({
+    totalTokens: 0,
+    isOverBudget: vi.fn(() => false),
+    getBudget: vi.fn(() => undefined),
+    record: vi.fn(),
+  })),
   createProvider: vi.fn(() => ({ type: "mock" })),
 }));
 
 // ── Mock config utilities ───────────────────────────────────────────────────
+
+const mockProjectConfig = {
+  tokenBudget: 100_000,
+  tokenUsage: 0,
+};
 
 vi.mock("../../src/utils/config.js", () => ({
   loadConfig: vi.fn(() => ({ defaultTeam: "test-team", defaultModel: "claude-3" })),
@@ -46,6 +57,9 @@ vi.mock("../../src/utils/config.js", () => ({
     })),
   })),
   resolveProviderConfig: vi.fn(() => ({ type: "anthropic", apiKey: "key-123" })),
+  loadProjectConfig: vi.fn(() => ({ ...mockProjectConfig })),
+  saveProjectConfig: vi.fn(),
+  hasProjectConfig: vi.fn(() => true),
 }));
 
 // ── Mock stream renderer ────────────────────────────────────────────────────
@@ -313,5 +327,34 @@ describe("worker", () => {
     await importWorker();
 
     expect(mockLogStream.end).toHaveBeenCalled();
+  });
+
+  // ── Token usage persistence ─────────────────────────────────────────────
+
+  it("persists token usage to project config after run command", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "run",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const { saveProjectConfig } = await import("../../src/utils/config.js");
+    expect(saveProjectConfig).toHaveBeenCalled();
+  });
+
+  it("passes tokenTracker to orchestrator", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "run",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const { Orchestrator } = await import("@powerplay/core");
+    const constructorCalls = (Orchestrator as ReturnType<typeof vi.fn>).mock.calls;
+    expect(constructorCalls.length).toBeGreaterThan(0);
+    const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
+    expect(opts["tokenTracker"]).toBeDefined();
   });
 });

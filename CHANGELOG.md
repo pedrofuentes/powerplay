@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Manager always plans during chat** — `chatWithManager()` passed messages directly to `manager.chat()` with all planning tools (create_task, assign_task, etc.) but no guidance to converse naturally. The model would always try to plan and assign tasks. Added `[Chat mode]` guidance prefix telling the manager to respond conversationally and only use tools when explicitly asked.
 
+- **Background worker token tracking** — `powerplay run` (background mode) never created a `TokenTracker` or persisted token usage to `.powerplay.json`, so `powerplay status` always showed stale token counts. The worker now initializes a `TokenTracker` with the project budget, passes it to the orchestrator, and persists cumulative usage after execution (including partial usage on failure).
+
 - **Pricing display clarity** — `powerplay config update-pricing` now shows a descriptive header `"Pricing Update ($/1M tokens: input/output)"` and adds `$` signs to prices (e.g., `$3.00/$15.00` instead of `3.00/15.00`)
 
 - **Consistent task ordering** — tasks are now sorted by `createdAt` ascending in both `TaskStore.listByTeam()` and `TaskBoard.listTasks()`, ensuring `powerplay plan`, `powerplay status`, and `powerplay tasks list` all show tasks in the same order
