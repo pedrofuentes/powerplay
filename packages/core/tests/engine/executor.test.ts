@@ -7,6 +7,7 @@ import type {
 } from "../../src/engine/providers/types.js";
 import type { SessionStore } from "../../src/persistence/sessions.js";
 import type { PersistedSession } from "../../src/persistence/sessions.js";
+import type { StreamEvent } from "../../src/engine/types.js";
 import { logger } from "../../src/logger.js";
 
 // ── Mock @anthropic-ai/sdk ──────────────────────────────────────────────────
@@ -546,6 +547,151 @@ describe("AgentExecutor", () => {
     it("throws for non-existent session", async () => {
       const gen = executor.stream("nonexistent", "hello");
       await expect(gen.next()).rejects.toThrow('Session "nonexistent" not found');
+    });
+
+    // Provider-based stream tests
+    function makeStreamProvider(streamFn?: ReturnType<typeof vi.fn>): AIProvider {
+      const models: ModelInfo[] = [
+        {
+          id: "claude-sonnet",
+          apiId: "claude-sonnet-4-6",
+          description: "Test model",
+          contextWindow: 200_000,
+        },
+      ];
+
+      return {
+        name: "test-provider",
+        models,
+        chat: vi.fn().mockResolvedValue({
+          id: "msg-1",
+          text: "unused",
+          toolCalls: [],
+          stopReason: "end_turn",
+          usage: { inputTokens: 100, outputTokens: 50 },
+        } as ProviderChatResult),
+        stream:
+          streamFn ??
+          vi.fn(async function* (): AsyncGenerator<StreamEvent> {
+            yield { type: "message_start", messageId: "msg-1" };
+            yield { type: "text_delta", text: "Hello " };
+            yield { type: "text_delta", text: "world" };
+            yield { type: "message_stop" };
+          }),
+      } as unknown as AIProvider;
+    }
+
+    async function collectEvents(gen: AsyncGenerator<StreamEvent>): Promise<StreamEvent[]> {
+      const result: StreamEvent[] = [];
+      for await (const ev of gen) result.push(ev);
+      return result;
+    }
+
+    it("yields text_delta events from provider stream", async () => {
+      const provider = makeStreamProvider();
+      const streamExecutor = new AgentExecutor({ provider });
+      const session = streamExecutor.createSession(makeAgent());
+
+      const events = await collectEvents(streamExecutor.stream(session.id, "hi"));
+      const textEvents = events.filter((e) => e.type === "text_delta");
+
+      expect(textEvents).toHaveLength(2);
+      expect((textEvents[0] as { text: string }).text).toBe("Hello ");
+      expect((textEvents[1] as { text: string }).text).toBe("world");
+    });
+
+    it("adds accumulated text to session history", async () => {
+      const provider = makeStreamProvider();
+      const streamExecutor = new AgentExecutor({ provider });
+      const session = streamExecutor.createSession(makeAgent());
+
+      await collectEvents(streamExecutor.stream(session.id, "hi"));
+
+      // Session should have: user message + assistant response
+      expect(session.history).toHaveLength(2);
+      expect(session.history[0]).toEqual({ role: "user", content: "hi" });
+      expect(session.history[1]).toEqual({ role: "assistant", content: "Hello world" });
+    });
+
+    it("yields tool_use events inline", async () => {
+      const streamFn = vi.fn(async function* (): AsyncGenerator<StreamEvent> {
+        yield { type: "text_delta", text: "Using tool..." };
+        yield {
+          type: "tool_use",
+          id: "tc-1",
+          name: "read_file",
+          input: { path: "/test.ts" },
+        };
+        yield { type: "message_stop" };
+      });
+
+      const provider = makeStreamProvider(streamFn);
+      const streamExecutor = new AgentExecutor({ provider });
+      const session = streamExecutor.createSession(makeAgent());
+
+      const events = await collectEvents(streamExecutor.stream(session.id, "hi"));
+      const toolEvents = events.filter((e) => e.type === "tool_use");
+
+      expect(toolEvents).toHaveLength(1);
+      expect((toolEvents[0] as { name: string }).name).toBe("read_file");
+    });
+
+    it("yields error event on provider failure", async () => {
+      const streamFn = vi.fn(async function* (): AsyncGenerator<StreamEvent> {
+        yield { type: "text_delta", text: "Start..." };
+        throw new Error("Provider connection lost");
+      });
+
+      const provider = makeStreamProvider(streamFn);
+      const streamExecutor = new AgentExecutor({ provider });
+      const session = streamExecutor.createSession(makeAgent());
+
+      const events = await collectEvents(streamExecutor.stream(session.id, "hi"));
+      const errorEvents = events.filter((e) => e.type === "error");
+
+      expect(errorEvents).toHaveLength(1);
+      expect((errorEvents[0] as { error: string }).error).toContain("Provider connection lost");
+    });
+
+    it("yields error event when budget is exceeded", async () => {
+      const provider = makeStreamProvider();
+      const { TokenTracker } = await import("../../src/engine/token-tracker.js");
+      const tracker = new TokenTracker(100);
+      // Record usage right at the budget limit
+      tracker.record({ inputTokens: 50, outputTokens: 50, timestamp: new Date() });
+
+      const streamExecutor = new AgentExecutor({ provider, tokenTracker: tracker });
+      const session = streamExecutor.createSession(makeAgent());
+
+      const events = await collectEvents(streamExecutor.stream(session.id, "hi"));
+      const errorEvents = events.filter((e) => e.type === "error");
+
+      expect(errorEvents).toHaveLength(1);
+      expect((errorEvents[0] as { error: string }).error).toContain("budget exceeded");
+    });
+
+    it("persists session after streaming completes", async () => {
+      const sessionStore = {
+        save: vi.fn(),
+        get: vi.fn(() => null),
+        list: vi.fn(() => []),
+        listByTeam: vi.fn(() => []),
+        listByAgent: vi.fn(() => []),
+        delete: vi.fn(),
+        clear: vi.fn(),
+      } as unknown as SessionStore;
+
+      const provider = makeStreamProvider();
+      const streamExecutor = new AgentExecutor({
+        provider,
+        sessionStore,
+        teamId: "team-1",
+      });
+      const session = streamExecutor.createSession(makeAgent());
+
+      await collectEvents(streamExecutor.stream(session.id, "hi"));
+
+      expect(sessionStore.save).toHaveBeenCalled();
     });
   });
 

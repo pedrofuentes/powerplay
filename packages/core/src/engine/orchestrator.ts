@@ -83,6 +83,78 @@ function stripToolCallTags(text: string): string {
     .trim();
 }
 
+/**
+ * Wraps a stream to filter <tool_call>/<tool_result> XML tags from text_delta events.
+ * Buffers text to handle tags that may span multiple chunks.
+ */
+async function* filterStreamToolCallXml(
+  events: AsyncIterable<StreamEvent>,
+): AsyncGenerator<StreamEvent> {
+  let buffer = "";
+
+  for await (const event of events) {
+    if (event.type !== "text_delta") {
+      // Flush buffer before yielding non-text events
+      if (buffer) {
+        yield { type: "text_delta", text: buffer };
+        buffer = "";
+      }
+      yield event;
+      continue;
+    }
+
+    buffer += event.text;
+
+    // Strip complete <tool_call>...</tool_call> and <tool_result>...</tool_result>
+    buffer = buffer
+      .replace(/<tool_call>[\s\S]*?<\/tool_call>/g, "")
+      .replace(/<tool_result>[\s\S]*?<\/tool_result>/g, "");
+
+    // Determine safe boundary — hold back potential partial tags
+    const safeEnd = findToolCallSafeEmitEnd(buffer);
+    if (safeEnd > 0) {
+      yield { type: "text_delta", text: buffer.slice(0, safeEnd) };
+      buffer = buffer.slice(safeEnd);
+    }
+  }
+
+  // Flush remaining buffer (partial tags that never completed are just text)
+  if (buffer) {
+    yield { type: "text_delta", text: buffer };
+  }
+}
+
+/**
+ * Finds the safe boundary in text up to which we can emit without
+ * risking splitting an incomplete <tool_call> or <tool_result> tag.
+ */
+function findToolCallSafeEmitEnd(text: string): number {
+  // Check for unmatched opening tags (opened but not yet closed)
+  const openCallIdx = text.lastIndexOf("<tool_call>");
+  if (openCallIdx !== -1 && text.indexOf("</tool_call>", openCallIdx) === -1) {
+    return openCallIdx;
+  }
+
+  const openResultIdx = text.lastIndexOf("<tool_result>");
+  if (openResultIdx !== -1 && text.indexOf("</tool_result>", openResultIdx) === -1) {
+    return openResultIdx;
+  }
+
+  // Check for partial tag name at the very end (e.g., "<tool_c" or "</tool_r")
+  const lastLt = text.lastIndexOf("<");
+  if (lastLt !== -1) {
+    const tail = text.slice(lastLt);
+    const tagPrefixes = ["<tool_call>", "</tool_call>", "<tool_result>", "</tool_result>"];
+    for (const prefix of tagPrefixes) {
+      if (prefix.startsWith(tail) && tail.length < prefix.length) {
+        return lastLt;
+      }
+    }
+  }
+
+  return text.length;
+}
+
 // ── Orchestrator Options ────────────────────────────────────────────────────
 
 export interface OrchestratorOptions {
@@ -2404,7 +2476,7 @@ Provide a detailed result of your work.`;
       }
     }
 
-    yield* this.executor.stream(sessionId, prompt);
+    yield* filterStreamToolCallXml(this.executor.stream(sessionId, prompt));
   }
 
   // ── Chat with Manager ──────────────────────────────────────────────────
@@ -2420,7 +2492,7 @@ Provide a detailed result of your work.`;
   }
 
   async *streamChatWithManager(message: string): AsyncGenerator<StreamEvent> {
-    yield* this.manager.streamChat(message);
+    yield* filterStreamToolCallXml(this.manager.streamChat(message));
   }
 
   // ── Event System ──────────────────────────────────────────────────────

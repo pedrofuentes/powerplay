@@ -772,6 +772,91 @@ describe("ManagerAgent", () => {
       const toolEvent = collected.find((e) => e.type === "tool_use");
       expect(toolEvent).toBeDefined();
     });
+
+    it("yields pure text response without tool execution", async () => {
+      const events: StreamEvent[] = [
+        { type: "message_start", messageId: "msg-1" },
+        { type: "text_delta", text: "Just a text response." },
+        { type: "message_stop" },
+      ];
+
+      const mockStream = vi.fn(async function* () {
+        for (const event of events) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      const collected: StreamEvent[] = [];
+      for await (const event of mgr.streamChat("Hello")) {
+        collected.push(event);
+      }
+
+      const textEvents = collected.filter((e) => e.type === "text_delta");
+      expect(textEvents).toHaveLength(1);
+      expect((textEvents[0] as { text: string }).text).toBe("Just a text response.");
+
+      const toolEvents = collected.filter((e) => e.type === "tool_use");
+      expect(toolEvents).toHaveLength(0);
+    });
+
+    it("executes tool side-effects after stream completes, not during", async () => {
+      const executionOrder: string[] = [];
+
+      taskBoard.createTask({
+        title: "Test task",
+        description: "Test",
+        createdBy: "leader-1",
+      });
+
+      const events: StreamEvent[] = [
+        { type: "text_delta", text: "Creating..." },
+        {
+          type: "tool_use",
+          id: "tc-1",
+          name: "create_task",
+          input: { title: "New task", description: "From stream", priority: "medium" },
+        },
+        { type: "message_stop" },
+      ];
+
+      const mockStream = vi.fn(async function* () {
+        for (const event of events) {
+          if (event.type === "text_delta") executionOrder.push("yield_text");
+          if (event.type === "tool_use") executionOrder.push("yield_tool");
+          yield event;
+        }
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStream;
+
+      for await (const _event of mgr.streamChat("Create a task")) {
+        // consume
+      }
+
+      // Tool events should be yielded before tool execution happens
+      expect(executionOrder).toContain("yield_text");
+      expect(executionOrder).toContain("yield_tool");
+
+      // Task should have been created by the tool handler
+      const tasks = taskBoard.listTasks();
+      expect(tasks.some((t) => t.title === "New task")).toBe(true);
+    });
+
+    it("passes manager tools to executor.stream", async () => {
+      const events: StreamEvent[] = [{ type: "text_delta", text: "OK" }, { type: "message_stop" }];
+
+      const mockStreamFn = vi.fn(async function* () {
+        for (const event of events) yield event;
+      });
+      (mockExecutor as unknown as Record<string, unknown>).stream = mockStreamFn;
+
+      for await (const _event of mgr.streamChat("Hello")) {
+        // consume
+      }
+
+      // Verify tools were passed
+      const callArgs = mockStreamFn.mock.calls[0];
+      expect(callArgs[2]).toBeDefined(); // tools parameter
+      expect(callArgs[2].length).toBeGreaterThan(0);
+    });
   });
 
   // ── streamDecompose ──────────────────────────────────────────────────

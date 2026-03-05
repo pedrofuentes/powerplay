@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { TeamConfig } from "../../src/team/types.js";
 import type { AgentDefinition } from "../../src/agents/types.js";
-import type { AgentRunResult } from "../../src/engine/types.js";
+import type { AgentRunResult, StreamEvent } from "../../src/engine/types.js";
 import type { OrchestratorEvent } from "../../src/engine/orchestrator.js";
 import { logger } from "../../src/logger.js";
 
@@ -626,6 +626,163 @@ describe("Orchestrator", () => {
       const response = await orchestrator.chatWithManager("How is the team?");
 
       expect(response).toBe("The team is on track.");
+    });
+  });
+
+  // ── streamChatWithAgent / streamChatWithManager ───────────────────────
+
+  // Helper: create async iterable from raw Anthropic-style events
+  function asyncIterableFrom<T>(items: T[]): AsyncIterable<T> {
+    return {
+      [Symbol.asyncIterator]() {
+        let i = 0;
+        return {
+          async next(): Promise<IteratorResult<T>> {
+            if (i < items.length) return { value: items[i++], done: false };
+            return { value: undefined as T, done: true };
+          },
+        };
+      },
+    };
+  }
+
+  /** Build raw Anthropic stream events that yield given text chunks. */
+  function makeRawStreamEvents(...texts: string[]) {
+    const events: unknown[] = [
+      { type: "message_start", message: { id: "msg-stream-1" } },
+      { type: "content_block_start", index: 0, content_block: { type: "text" } },
+    ];
+    for (const text of texts) {
+      events.push({
+        type: "content_block_delta",
+        index: 0,
+        delta: { type: "text_delta", text },
+      });
+    }
+    events.push({ type: "content_block_stop", index: 0 }, { type: "message_stop" });
+    return asyncIterableFrom(events);
+  }
+
+  /** Collect all events from an async generator into an array. */
+  async function collectEvents(gen: AsyncGenerator<StreamEvent>): Promise<StreamEvent[]> {
+    const result: StreamEvent[] = [];
+    for await (const event of gen) {
+      result.push(event);
+    }
+    return result;
+  }
+
+  /** Extract only text content from collected stream events. */
+  function extractText(events: StreamEvent[]): string {
+    return events
+      .filter((e): e is StreamEvent & { type: "text_delta" } => e.type === "text_delta")
+      .map((e) => e.text)
+      .join("");
+  }
+
+  describe("streamChatWithAgent", () => {
+    it("yields text events from a streaming response", async () => {
+      mockStream.mockReturnValueOnce(makeRawStreamEvents("Hello ", "world!"));
+
+      const events = await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Hi"));
+
+      const text = extractText(events);
+      expect(text).toContain("Hello ");
+      expect(text).toContain("world!");
+    });
+
+    it("throws for non-existent agent", async () => {
+      const gen = orchestrator.streamChatWithAgent("nonexistent", "Hello");
+      await expect(gen.next()).rejects.toThrow('Agent "nonexistent" not found');
+    });
+
+    it("reuses sessions for the same agent", async () => {
+      mockStream
+        .mockReturnValueOnce(makeRawStreamEvents("First"))
+        .mockReturnValueOnce(makeRawStreamEvents("Second"));
+
+      await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Hello"));
+      await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Again"));
+
+      // Second call should have conversation history (more messages)
+      const secondCallArgs = mockStream.mock.calls[1][0];
+      expect(secondCallArgs.messages.length).toBeGreaterThan(1);
+    });
+
+    it("strips <tool_call> XML from text_delta events", async () => {
+      mockStream.mockReturnValueOnce(
+        makeRawStreamEvents("Here is my answer.", "<tool_call>secret</tool_call>", " Done."),
+      );
+
+      const events = await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Hi"));
+      const text = extractText(events);
+
+      expect(text).toContain("Here is my answer.");
+      expect(text).toContain("Done.");
+      expect(text).not.toContain("<tool_call>");
+      expect(text).not.toContain("secret");
+    });
+
+    it("strips <tool_result> XML from text_delta events", async () => {
+      mockStream.mockReturnValueOnce(
+        makeRawStreamEvents("Answer: ", "<tool_result>internal data</tool_result>", " end."),
+      );
+
+      const events = await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Hi"));
+      const text = extractText(events);
+
+      expect(text).toContain("Answer:");
+      expect(text).toContain("end.");
+      expect(text).not.toContain("<tool_result>");
+      expect(text).not.toContain("internal data");
+    });
+
+    it("handles <tool_call> XML split across text_delta chunks", async () => {
+      mockStream.mockReturnValueOnce(
+        makeRawStreamEvents("Hello <tool_c", "all>hidden</tool_call> world"),
+      );
+
+      const events = await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Hi"));
+      const text = extractText(events);
+
+      expect(text).toContain("Hello");
+      expect(text).toContain("world");
+      expect(text).not.toContain("<tool_call>");
+      expect(text).not.toContain("hidden");
+    });
+
+    it("passes through non-text events unchanged", async () => {
+      mockStream.mockReturnValueOnce(makeRawStreamEvents("Response text"));
+
+      const events = await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Hi"));
+
+      expect(events.some((e) => e.type === "message_start")).toBe(true);
+      expect(events.some((e) => e.type === "message_stop")).toBe(true);
+    });
+  });
+
+  describe("streamChatWithManager", () => {
+    it("yields text events from a streaming response", async () => {
+      mockStream.mockReturnValueOnce(makeRawStreamEvents("Team status: all good."));
+
+      const events = await collectEvents(orchestrator.streamChatWithManager("How is the team?"));
+      const text = extractText(events);
+
+      expect(text).toContain("Team status: all good.");
+    });
+
+    it("strips <tool_call> XML from text_delta events", async () => {
+      mockStream.mockReturnValueOnce(
+        makeRawStreamEvents("Status: good.", "<tool_call>check_status</tool_call>", " Done."),
+      );
+
+      const events = await collectEvents(orchestrator.streamChatWithManager("Status?"));
+      const text = extractText(events);
+
+      expect(text).toContain("Status: good.");
+      expect(text).toContain("Done.");
+      expect(text).not.toContain("<tool_call>");
+      expect(text).not.toContain("check_status");
     });
   });
 
