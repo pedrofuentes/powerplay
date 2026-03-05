@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Add security to `plan` command** — `powerplay plan` now creates a SecurityManager with workingDirectory and checks directory trust. Previously, planning had no security guardrails.
 - **Make SecurityManager required in BuiltinToolExecutor** — `securityManager` is now a mandatory field. All security checks run unconditionally instead of being silently skipped when SecurityManager was undefined. The Orchestrator auto-creates a default restrictive SecurityManager as a fallback.
 - **Extract shared trust utility** — `checkDirectoryTrust()` is now a shared utility (`cli/src/utils/trust.ts`) reused by `run`, `chat`, and `plan` commands for consistent trust enforcement.
+- **Sanitize environment variables in agent commands** — `run_command` now strips sensitive env vars (`API_KEY`, `SECRET`, `TOKEN`, `AWS_*`, `ANTHROPIC*`, etc.) before spawning child processes. Previously, agents could exfiltrate API keys via `echo $ANTHROPIC_API_KEY`.
+- **Block shell operators in command validator** — Commands containing `&&`, `||`, `;`, `&`, `>`, `>>`, `$(`, backticks are now rejected. Previously, agents could chain malicious commands after legitimate ones.
+- **Lock down SecurityManager API** — `setUnsafeMode()` and `setPermissionHandler()` removed as public methods. Both are now constructor-only to prevent runtime security bypasses. `clearAuditLog()` now logs the clear operation before clearing.
+- **Null byte path filtering** — File paths containing null bytes (`\0`) are now rejected in both `BuiltinToolExecutor` and `FileSystemValidator` to prevent path traversal attacks.
 
 ### Features
 

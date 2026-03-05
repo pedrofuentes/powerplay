@@ -220,6 +220,91 @@ describe("BuiltinToolExecutor security enforcement", () => {
     });
   });
 
+  // ── Null byte protection ─────────────────────────────────────────────
+
+  describe("null byte protection", () => {
+    it("rejects paths with null bytes in read_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "read_file", {
+        path: "file.txt\0../etc/passwd",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("null byte");
+    });
+
+    it("rejects paths with null bytes in write_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "write_file", {
+        path: "file.txt\0../etc/passwd",
+        content: "malicious",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("null byte");
+    });
+
+    it("rejects paths with null bytes in delete_file", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "delete_file", {
+        path: "file.txt\0../etc/passwd",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("null byte");
+    });
+
+    it("rejects paths with null bytes in list_directory", async () => {
+      const security = new SecurityManager({
+        policy: {
+          ...getDefaultSecurityPolicy(),
+          fileSystemPolicy: {
+            ...getDefaultSecurityPolicy().fileSystemPolicy,
+            workingDirectory: tmpDir,
+          },
+        },
+      });
+      const executor = makeDefaultExecutor(tmpDir, security);
+
+      const result = await executor.execute("agent-1", "list_directory", {
+        path: "dir\0../etc",
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("null byte");
+    });
+  });
+
   // ── Default SecurityManager in Orchestrator ───────────────────────────
 
   describe("Orchestrator default SecurityManager", () => {

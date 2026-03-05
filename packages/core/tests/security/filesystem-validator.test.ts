@@ -169,6 +169,27 @@ describe("FileSystemValidator", () => {
     });
   });
 
+  describe("null byte protection", () => {
+    it("rejects paths containing null bytes", () => {
+      const result = validator.validate("file.txt\0../etc/passwd", "read");
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain("null byte");
+      expect(result.severity).toBe("critical");
+    });
+
+    it("rejects null bytes in write operations", () => {
+      const result = validator.validate("output\0.txt", "write");
+      expect(result.allowed).toBe(false);
+      expect(result.severity).toBe("critical");
+    });
+
+    it("rejects null bytes in delete operations", () => {
+      const result = validator.validate("target\0file", "delete");
+      expect(result.allowed).toBe(false);
+      expect(result.severity).toBe("critical");
+    });
+  });
+
   describe("helper functions", () => {
     describe("normalizePath", () => {
       it("normalizes path separators", () => {
