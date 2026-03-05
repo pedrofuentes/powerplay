@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Bug Fixes
 
+- **Streaming chat tool_call XML leak** — `streamChatWithAgent()` and `streamChatWithManager()` now filter `<tool_call>` and `<tool_result>` XML tags from `text_delta` events. Previously, if a model emitted XML tags as plain text during streaming, they would appear in the user's terminal. Non-streaming paths already had this protection; streaming paths now use `filterStreamToolCallXml()` with cross-chunk buffering for tags that span multiple text_delta events.
+
+- **Session resume across CLI invocations** — chatting with an agent after a rebuild or new CLI invocation would throw `Session "X" not found`. The orchestrator cached session IDs via `resumeAgentSessions()` at startup, but the lazily-created executor never loaded them into memory. Added `ensureAgentSession()` helper that detects stale session IDs and reloads sessions from the SessionStore. Applied to all 6 session-get-or-create call sites (chat, task execution, review, discussion).
+
+- **Manager always plans during chat** — `chatWithManager()` passed messages directly to `manager.chat()` with all planning tools (create_task, assign_task, etc.) but no guidance to converse naturally. The model would always try to plan and assign tasks. Added `[Chat mode]` guidance prefix telling the manager to respond conversationally and only use tools when explicitly asked.
+
 - **Pricing display clarity** — `powerplay config update-pricing` now shows a descriptive header `"Pricing Update ($/1M tokens: input/output)"` and adds `$` signs to prices (e.g., `$3.00/$15.00` instead of `3.00/15.00`)
 
 - **Consistent task ordering** — tasks are now sorted by `createdAt` ascending in both `TaskStore.listByTeam()` and `TaskBoard.listTasks()`, ensuring `powerplay plan`, `powerplay status`, and `powerplay tasks list` all show tasks in the same order
