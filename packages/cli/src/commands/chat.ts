@@ -181,7 +181,7 @@ async function startChatLoop(
           const stream = currentAgent.isManager
             ? orchestrator.streamChatWithManager(trimmed)
             : orchestrator.streamChatWithAgent(currentAgent.id, trimmed);
-          await renderStream(stream, { prefix: currentAgent.name });
+          await renderStream(stream, { prefix: currentAgent.name, showToolCalls: false });
         } else {
           // Non-streaming: wait for full response
           let response: string;
