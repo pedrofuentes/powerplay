@@ -309,6 +309,38 @@ describe("reject command", () => {
     expect((rows as string[][])[0][idIdx]).toBe("abcdefgh");
   });
 
+  it("--replan resolves agent ids to human-readable names", async () => {
+    const teamWithMembers = {
+      ...sampleTeam,
+      members: [
+        {
+          agent: {
+            id: "dev-1",
+            name: "Developer",
+            role: { id: "dev", title: "Developer", domain: "code" },
+          },
+          status: "idle",
+        },
+      ],
+    };
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = teamWithMembers;
+    mockOrchestrator.rejectPlan.mockResolvedValue(undefined);
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      { id: "t-1", title: "Revised Task", status: "planned", assignee: "dev-1", priority: "high" },
+    ]);
+
+    const cmd = createRejectCommand();
+    await cmd.parseAsync(["node", "test", "-r", "Wrong approach", "--replan"]);
+
+    const tableFn = vi.mocked(table);
+    expect(tableFn).toHaveBeenCalled();
+    const [headers, rows] = tableFn.mock.calls[0];
+    const assigneeIdx = (headers as string[]).indexOf("Assignee");
+    // Should resolve "dev-1" to "Developer" (name matches role title)
+    expect((rows as string[][])[0][assigneeIdx]).toBe("Developer");
+  });
+
   it("--replan without -r shows error requiring reason", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;

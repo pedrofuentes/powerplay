@@ -9,6 +9,7 @@ import {
   table,
 } from "../utils/output.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
+import { resolveAgentDisplay } from "../utils/agent-resolver.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import {
   Orchestrator,
@@ -17,6 +18,7 @@ import {
   KnowledgeStore,
   createProvider,
   type Task,
+  type TeamConfig,
 } from "@powerplay/core";
 
 // ── Approve command ─────────────────────────────────────────────────────────
@@ -139,7 +141,7 @@ export function createRejectCommand(): Command {
             console.log();
 
             const tasks = orchestrator.listAllTasks();
-            displayRevisedPlan(tasks);
+            displayRevisedPlan(tasks, team);
           }
         } catch (err) {
           error(err instanceof Error ? err.message : String(err));
@@ -150,7 +152,7 @@ export function createRejectCommand(): Command {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function displayRevisedPlan(tasks: Task[]): void {
+function displayRevisedPlan(tasks: Task[], team: TeamConfig): void {
   if (!tasks || tasks.length === 0) return;
 
   header("Revised Plan");
@@ -160,7 +162,7 @@ function displayRevisedPlan(tasks: Task[]): void {
     String(idx + 1),
     task.id.slice(0, 8),
     task.title,
-    task.assignee ?? "unassigned",
+    task.assignee ? resolveAgentDisplay(task.assignee, team) : "unassigned",
     formatTaskStatus(task.status),
     task.priority ?? "medium",
   ]);

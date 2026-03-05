@@ -292,6 +292,28 @@ describe("plan command", () => {
     expect((rows as string[][])[0][idIdx]).toBe("abcdefgh");
   });
 
+  it("resolves agent ids to human-readable names in plan table", async () => {
+    mockConfig["defaultTeam"] = "alpha";
+    mockTeams["alpha"] = sampleTeam;
+    vi.mocked(loadEffectiveConfig).mockReturnValueOnce({
+      defaultTeam: "alpha",
+      teamSource: "global",
+    });
+    mockOrchestrator.listAllTasks.mockReturnValue([
+      { id: "t-1", title: "Task A", status: "planned", assignee: "dev-1", priority: "medium" },
+    ]);
+
+    const cmd = createPlanCommand();
+    await cmd.parseAsync(["node", "test", "Build API"]);
+
+    const tableFn = vi.mocked(table);
+    expect(tableFn).toHaveBeenCalled();
+    const [headers, rows] = tableFn.mock.calls[0];
+    const assigneeIdx = (headers as string[]).indexOf("Assignee");
+    // Should resolve "dev-1" to "Developer" (name matches role title)
+    expect((rows as string[][])[0][assigneeIdx]).toBe("Developer");
+  });
+
   it("catches and reports unexpected errors from non-streaming plan", async () => {
     mockConfig["defaultTeam"] = "alpha";
     mockTeams["alpha"] = sampleTeam;
