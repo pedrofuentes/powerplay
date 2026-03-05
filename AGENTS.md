@@ -179,6 +179,7 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 3. **Zod on load:** Adding a required field to a schema? Add `.default()` or `.optional()` to avoid breaking persisted data.
 4. **Template backward compat:** Role/team YAML templates load at runtime. Schema changes need backward compatibility.
 5. **Cross-package imports:** `core` must never import from `cli` or `web`. After changes to core, verify no imports from `@powerplay/cli` or `@powerplay/web` were introduced. The build will catch this, but check proactively.
+6. **Tool access parity:** When adding or modifying agent tools, verify they are available in **all** execution modes: `runTask()`, `streamRunTask()`, `chatWithAgent()`, `streamChatWithAgent()`, `runReviewTask()`, and the background `worker.ts`. The Orchestrator requires `workingDirectory` for builtin tools (read_file, write_file, run_command, etc.) — without it, agents get only communication tools. Every CLI command that creates an Orchestrator for agent execution must pass `workingDirectory` and `securityManager`.
 
 ## Domain Concepts
 
