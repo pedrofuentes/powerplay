@@ -3,6 +3,7 @@ import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam } from "../utils/resolve.js";
 import { header, error, info, table, taskStatus as formatTaskStatus } from "../utils/output.js";
 import { TaskStore } from "@powerplay/core";
+import { resolveAgentDisplay } from "../utils/agent-resolver.js";
 
 // ── History command ─────────────────────────────────────────────────────────
 
@@ -48,7 +49,7 @@ export function createHistoryCommand(): Command {
         const rows = limited.map((t) => [
           t.title,
           formatTaskStatus(t.status),
-          t.assignee ?? "unassigned",
+          t.assignee ? resolveAgentDisplay(t.assignee, team) : "unassigned",
           new Date(t.updatedAt).toLocaleDateString(),
         ]);
 

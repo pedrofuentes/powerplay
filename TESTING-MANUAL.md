@@ -559,6 +559,7 @@
 ### Test 14.1 — Configure question limits
 
 - [ ] Run:
+
   ```bash
   powerplay config set max-questions-per-task 5
   powerplay config set question-timeout 120
@@ -615,6 +616,7 @@
 ### Test 14.4 — Background question answering
 
 - [ ] Start execution in background mode:
+
   ```bash
   powerplay run
   ```
@@ -633,11 +635,13 @@
 ### Test 14.5 — Direct question answering by ID
 
 - [ ] Check for a pending question ID:
+
   ```bash
   powerplay status
   ```
 
 - [ ] Answer directly:
+
   ```bash
   powerplay answer <questionId> "Use JWT tokens with refresh rotation"
   ```
@@ -647,6 +651,7 @@
 ### Test 14.6 — Filter questions by team
 
 - [ ] Run:
+
   ```bash
   powerplay answer --team todo-team
   ```
@@ -656,6 +661,7 @@
 ### Test 14.7 — Question rate limiting
 
 - [ ] Set a low limit:
+
   ```bash
   powerplay config set max-questions-per-task 1
   ```
@@ -671,11 +677,13 @@
 ### Test 14.8 — Question timeout (foreground)
 
 - [ ] Set a short timeout:
+
   ```bash
   powerplay config set question-timeout 10
   ```
 
 - [ ] Run:
+
   ```bash
   powerplay run --foreground
   ```
