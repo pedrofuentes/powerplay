@@ -409,6 +409,20 @@ describe("chat command", () => {
       expect(renderStream).toHaveBeenCalled();
     });
 
+    it("hides tool calls during streaming chat", async () => {
+      setupProviderAndTeam();
+      setReadlineAnswers(["hello manager"]);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      const renderStreamFn = vi.mocked(renderStream);
+      expect(renderStreamFn).toHaveBeenCalled();
+      const options = renderStreamFn.mock.calls[0][1];
+      expect(options).toBeDefined();
+      expect(options!.showToolCalls).toBe(false);
+    });
+
     it("sends message to member via streaming", async () => {
       setupProviderAndTeam();
       setReadlineAnswers(["/switch Developer", "hello dev"]);
