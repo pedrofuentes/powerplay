@@ -8,9 +8,13 @@ import type { TokenTracker } from "./token-tracker.js";
 // ── Manager Limits ──────────────────────────────────────────────────────────
 
 export interface ManagerLimits {
+  /** Max iterations for manager tool-call loops. 0 = unlimited (no iteration cap). Default: 20 */
   maxIterations: number;
+  /** Max tasks the manager can create during a single decomposition. 0 = unlimited. Default: 25 */
   maxTasksPerPlan: number;
+  /** Max messages an agent can send per task via send_message. 0 = unlimited. Default: 10 */
   maxMessagesPerAgentPerTask: number;
+  /** Token tracker for budget enforcement and usage tracking */
   tokenTracker?: TokenTracker;
 }
 
