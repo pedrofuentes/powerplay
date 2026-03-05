@@ -966,6 +966,34 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
 `;
   }
 
+  private static readonly ACTIVE_TASK_STATUSES = new Set([
+    "pending",
+    "planned",
+    "approved",
+    "in_progress",
+    "review",
+  ]);
+
+  /**
+   * Build task context for an agent showing their currently assigned tasks.
+   * Includes all non-terminal tasks (everything except completed/rejected).
+   */
+  private buildTaskContext(agentId: string): string {
+    const tasks = this.taskBoard
+      .listTasks({ assignee: agentId })
+      .filter((t) => Orchestrator.ACTIVE_TASK_STATUSES.has(t.status));
+
+    if (tasks.length === 0) return "";
+
+    const lines = tasks.map((t) => {
+      const priority = t.priority ?? "medium";
+      const desc = t.description ? ` — ${t.description.slice(0, 200)}` : "";
+      return `- [${t.status.toUpperCase()}] ${t.title} (priority: ${priority})${desc}`;
+    });
+
+    return `\n📋 Your current tasks:\n${lines.join("\n")}\n`;
+  }
+
   // ── Agent Communication Tools ─────────────────────────────────────────
 
   /** Tool definitions available to worker agents for inter-agent communication. */
@@ -2433,14 +2461,17 @@ Provide a detailed result of your work.`;
       messageLength: message.length,
     });
 
-    // Inject team context on first interaction so the agent knows its team
+    // Inject team + task context on first interaction so the agent knows its team and work
     let prompt = message;
     if (isNewSession) {
+      const taskContext = this.buildTaskContext(agentId);
+      const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
       const chatGuidance = `\nWhen chatting, respond in natural language. Do not use <tool_call> XML syntax — describe your knowledge and actions conversationally.\n`;
-      if (collaborationContext || userInteractionContext) {
-        prompt = `${collaborationContext}${userInteractionContext}${chatGuidance}\n${message}`;
+      const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
+      if (context.trim()) {
+        prompt = `${context}${chatGuidance}\n${message}`;
       }
     }
 
@@ -2463,14 +2494,17 @@ Provide a detailed result of your work.`;
     const isNewSession = !sessionId;
     sessionId = this.ensureAgentSession(member.agent);
 
-    // Inject team context on first interaction
+    // Inject team + task context on first interaction
     let prompt = message;
     if (isNewSession) {
+      const taskContext = this.buildTaskContext(agentId);
+      const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
       const chatGuidance = `\nWhen chatting, respond in natural language. Do not use <tool_call> XML syntax — describe your knowledge and actions conversationally.\n`;
-      if (collaborationContext || userInteractionContext) {
-        prompt = `${collaborationContext}${userInteractionContext}${chatGuidance}\n${message}`;
+      const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
+      if (context.trim()) {
+        prompt = `${context}${chatGuidance}\n${message}`;
       }
     }
 
