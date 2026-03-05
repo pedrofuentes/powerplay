@@ -467,6 +467,32 @@ describe("chat command", () => {
         captured.error.some((e) => e.includes("Chat error") && e.includes("API failure")),
       ).toBe(true);
     });
+
+    it("hides tool calls when streaming with agent too", async () => {
+      setupProviderAndTeam();
+      setReadlineAnswers(["/switch Developer", "hello dev"]);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      const renderStreamFn = vi.mocked(renderStream);
+      expect(renderStreamFn).toHaveBeenCalled();
+      const options = renderStreamFn.mock.calls[0][1];
+      expect(options!.showToolCalls).toBe(false);
+    });
+
+    it("sets agent name as prefix during streaming", async () => {
+      setupProviderAndTeam();
+      setReadlineAnswers(["hello"]);
+
+      const cmd = createChatCommand();
+      await cmd.parseAsync(["node", "test"]);
+
+      const renderStreamFn = vi.mocked(renderStream);
+      expect(renderStreamFn).toHaveBeenCalled();
+      const options = renderStreamFn.mock.calls[0][1];
+      expect(options!.prefix).toBe("Manager");
+    });
   });
 
   // ── Error handling in action ──────────────────────────────────────────
