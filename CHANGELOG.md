@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+- **CLI agent identification UX** — agents are now displayed by human-readable names instead of raw IDs
+  - Configurable naming strategies: `role-title` (default), `phonetic` (NATO alphabet), `celestial` (planets/stars), `numbered`, `custom`
+  - Naming strategy chosen during `powerplay init` team setup
+  - `NamingStrategy` field added to `TeamConfig` (backward-compatible, defaults to `role-title`)
+  - Agent name generators for each strategy (`generateAgentName()`)
+- **Numbered task/question references** — tasks show `#1`, `#2` and questions show `Q1`, `Q2` instead of truncated 8-character IDs
+  - `powerplay answer Q1 "yes"` instead of `powerplay answer a1b2c3d4 "yes"`
+  - Shared `numbered-refs` utility for consistent reference generation
+- **Flexible agent lookup** — `team edit --remove-agent`, `security audit --agent`, and `chat` now accept agent name, role title, role ID, or raw ID
+- **Contextual action hints** — `powerplay status` pending questions section now shows copy-pasteable commands
 - **Agent-to-human clarification (`ask_user` tool)** — agents can now ask the VP/Director clarification questions during task execution
   - Foreground mode: CLI prompts the user immediately and returns their answer to the agent
   - Background mode: questions queued in `QuestionStore`, answered via new `powerplay answer` command

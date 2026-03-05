@@ -344,6 +344,11 @@ _Goal: Tasks behave like real project management._
 
 _Goal: Professional-grade developer experience._
 
+- [x] Agent identification UX — resolve raw agent IDs to human-readable names across all CLI output
+- [x] Configurable naming strategies (role-title, phonetic, celestial, numbered, custom)
+- [x] Numbered references for tasks (#1, #2) and questions (Q1, Q2) instead of truncated IDs
+- [x] Flexible agent lookup by name, role, or ID in `team edit`, `security audit`, `chat`, `answer`
+- [x] Contextual action hints in `powerplay status` pending questions section
 - [ ] Rich terminal UI with Ink components (spinners, progress bars, live task tracker)
 - [ ] Agent output streaming in chat with markdown rendering
 - [ ] `config set` subcommands for all provider fields
