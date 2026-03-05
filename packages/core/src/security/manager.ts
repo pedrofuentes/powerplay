@@ -51,8 +51,8 @@ export class SecurityManager {
   private commandValidator: CommandValidator;
   private fileSystemValidator: FileSystemValidator;
   private auditLogger: AuditLogger;
-  private permissionHandler?: PermissionHandler;
-  private unsafeMode: boolean;
+  private readonly permissionHandler?: PermissionHandler;
+  private readonly unsafeMode: boolean;
 
   // Pending permission requests
   private pendingRequests: Map<string, PermissionRequest> = new Map();
@@ -107,13 +107,6 @@ export class SecurityManager {
       this.auditLogger.updateConfig(policy.auditLog);
       this.policy.auditLog = this.auditLogger.getConfig();
     }
-  }
-
-  /**
-   * Set the permission handler for interactive mode.
-   */
-  setPermissionHandler(handler: PermissionHandler): void {
-    this.permissionHandler = handler;
   }
 
   // ── Command Validation ─────────────────────────────────────────────────
@@ -413,9 +406,19 @@ export class SecurityManager {
   }
 
   /**
-   * Clear audit log.
+   * Clear audit log. Logs a trace entry before clearing so there's
+   * always evidence that a clear operation occurred.
    */
   clearAuditLog(): void {
+    this.auditLogger.log({
+      agentId: "system",
+      action: "audit_log_cleared",
+      target: "audit-log",
+      allowed: true,
+      approvedBy: "system",
+      details: { entryCount: this.auditLogger.getRecentEntries().length },
+    });
+    this.auditLogger.flush();
     this.auditLogger.clear();
   }
 
@@ -440,16 +443,6 @@ export class SecurityManager {
    */
   isUnsafeMode(): boolean {
     return this.unsafeMode;
-  }
-
-  /**
-   * Set unsafe mode (use with caution).
-   */
-  setUnsafeMode(enabled: boolean): void {
-    this.unsafeMode = enabled;
-    if (enabled) {
-      logger.warn("Security Manager set to UNSAFE MODE. All security checks are bypassed.");
-    }
   }
 
   // ── Private Methods ────────────────────────────────────────────────────

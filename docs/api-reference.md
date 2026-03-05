@@ -520,7 +520,6 @@ class SecurityManager {
 
   // Mode
   isUnsafeMode(): boolean;
-  setUnsafeMode(enabled: boolean): void;
 }
 
 interface SecurityManagerOptions {
