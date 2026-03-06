@@ -49,7 +49,7 @@ vi.mock("../../src/utils/stream-renderer.js", () => ({
 }));
 
 vi.mock("../../src/utils/trust.js", () => ({
-  checkDirectoryTrust: vi.fn().mockResolvedValue(true),
+  checkDirectoryTrust: vi.fn().mockResolvedValue({ trusted: true, mode: "full" }),
   addSessionTrust: vi.fn(),
   clearSessionTrust: vi.fn(),
 }));

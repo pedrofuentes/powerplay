@@ -138,12 +138,14 @@ export function createRunCommand(): Command {
 
           // Check directory trust (skip in dev mode - sandbox is isolated)
           const config = loadEffectiveConfig();
+          let trustMode: "full" | "read-only" = "full";
           if (!config.devMode) {
-            const trusted = await checkDirectoryTrust(cwd);
-            if (!trusted) {
+            const trustResult = await checkDirectoryTrust(cwd);
+            if (!trustResult.trusted) {
               error("Directory not trusted. Run with --trust or --trust-always to proceed.");
               return;
             }
+            trustMode = trustResult.mode ?? "full";
           }
 
           const team = resolveActiveTeam(config, { useProjectConfig: true });
@@ -249,7 +251,7 @@ export function createRunCommand(): Command {
               return;
             }
 
-            await delegateToWorker("run", { taskId, teamName: config.defaultTeam! });
+            await delegateToWorker("run", { taskId, teamName: config.defaultTeam!, trustMode });
             dim("Monitor progress: powerplay status --watch");
             return;
           }
@@ -374,6 +376,7 @@ export function createRunCommand(): Command {
             directiveStore,
             securityManager,
             workingDirectory,
+            trustMode,
             tokenTracker,
             modelPricing: parseModelPricing(config.modelPricing),
             maxConcurrentTasks: opts.concurrent ?? config.maxConcurrentTasks,

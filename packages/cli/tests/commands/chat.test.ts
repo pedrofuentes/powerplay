@@ -25,7 +25,7 @@ vi.mock("../../src/utils/config.js", () => ({
 // ── Mock trust utilities ────────────────────────────────────────────────────
 
 vi.mock("../../src/utils/trust.js", () => ({
-  checkDirectoryTrust: vi.fn().mockResolvedValue(true),
+  checkDirectoryTrust: vi.fn().mockResolvedValue({ trusted: true, mode: "full" }),
   addSessionTrust: vi.fn(),
   clearSessionTrust: vi.fn(),
 }));

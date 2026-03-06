@@ -116,6 +116,11 @@ export const BUILTIN_TOOL_DEFINITIONS: ToolDefinition[] = [
   ...TERMINAL_TOOL_DEFINITIONS,
 ];
 
+/** Tools available in read-only trust mode (no write, delete, or terminal access). */
+export const READ_ONLY_TOOL_DEFINITIONS: ToolDefinition[] = FILE_TOOL_DEFINITIONS.filter((t) =>
+  ["read_file", "list_directory"].includes(t.name),
+);
+
 // ── Input Validation Schemas ────────────────────────────────────────────────
 
 const ReadFileInputSchema = z.object({
@@ -144,12 +149,17 @@ const RunCommandInputSchema = z.object({
 
 // ── Tool Executor ───────────────────────────────────────────────────────────
 
+/** Names of tools that mutate state (write, delete, terminal). Blocked in read-only mode. */
+const WRITE_TOOL_NAMES = new Set(["write_file", "delete_file", "run_command"]);
+
 export interface BuiltinToolExecutorOptions {
   workingDirectory: string;
   securityManager: SecurityManager;
   maxOutputSize?: number;
   /** Max total disk usage in MB for all file writes (0 = unlimited). Default: 500 */
   maxDiskUsageMB?: number;
+  /** When true, only read_file and list_directory are available. Default: false */
+  readOnly?: boolean;
 }
 
 export interface ToolResult {
@@ -169,6 +179,7 @@ export class BuiltinToolExecutor {
   private readonly security: SecurityManager;
   private readonly maxOutputSize: number;
   private readonly maxDiskUsageBytes: number;
+  private readonly readOnly: boolean;
   private totalBytesWritten = 0;
   private artifacts: Artifact[] = [];
 
@@ -177,10 +188,11 @@ export class BuiltinToolExecutor {
     this.security = options.securityManager;
     this.maxOutputSize = options.maxOutputSize ?? 102400; // 100KB
     this.maxDiskUsageBytes = (options.maxDiskUsageMB ?? 500) * 1024 * 1024;
+    this.readOnly = options.readOnly ?? false;
   }
 
   getToolDefinitions(): ToolDefinition[] {
-    return BUILTIN_TOOL_DEFINITIONS;
+    return this.readOnly ? READ_ONLY_TOOL_DEFINITIONS : BUILTIN_TOOL_DEFINITIONS;
   }
 
   isBuiltinTool(name: string): boolean {
@@ -198,6 +210,15 @@ export class BuiltinToolExecutor {
     toolName: string,
     input: Record<string, unknown>,
   ): Promise<ToolResult> {
+    // Defense-in-depth: reject write tools even if they somehow reach execute()
+    if (this.readOnly && WRITE_TOOL_NAMES.has(toolName)) {
+      return {
+        success: false,
+        output: "",
+        error: `Tool "${toolName}" is not available in read-only mode. The directory is trusted for reading only.`,
+      };
+    }
+
     switch (toolName) {
       case "read_file":
         return this.readFile(agentId, input);

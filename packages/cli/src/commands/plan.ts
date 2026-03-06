@@ -167,12 +167,14 @@ export function createPlanCommand(): Command {
           }
 
           // Check directory trust
+          let trustMode: "full" | "read-only" = "full";
           if (!config.devMode) {
-            const trusted = await checkDirectoryTrust(process.cwd());
-            if (!trusted) {
+            const trustResult = await checkDirectoryTrust(process.cwd());
+            if (!trustResult.trusted) {
               error("Directory not trusted. Use 'powerplay security trust <path>' to trust it.");
               return;
             }
+            trustMode = trustResult.mode ?? "full";
           }
 
           // Security setup
@@ -211,6 +213,7 @@ export function createPlanCommand(): Command {
             directiveStore,
             securityManager,
             workingDirectory,
+            trustMode,
           });
 
           if (opts.stream) {

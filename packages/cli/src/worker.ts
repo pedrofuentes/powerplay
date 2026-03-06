@@ -124,6 +124,7 @@ async function main(): Promise<void> {
       typeof config.questionTimeout === "number" ? config.questionTimeout : 300;
 
     const directiveStore = new DirectiveStore();
+    const workerTrustMode = (args.trustMode as "full" | "read-only" | undefined) ?? "full";
     const orchestrator = new Orchestrator({
       team,
       provider,
@@ -134,6 +135,7 @@ async function main(): Promise<void> {
       directiveStore,
       securityManager,
       workingDirectory,
+      trustMode: workerTrustMode,
       tokenTracker,
       questionStore,
       maxConcurrentTasks: config.maxConcurrentTasks,

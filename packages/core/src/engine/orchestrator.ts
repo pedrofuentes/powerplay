@@ -173,6 +173,8 @@ export interface OrchestratorOptions {
   securityManager?: SecurityManager;
   /** Working directory for builtin file/terminal tools (enables agent tool use) */
   workingDirectory?: string;
+  /** Trust mode for the working directory. "full" = all tools, "read-only" = read_file + list_directory only. Default: "full" */
+  trustMode?: "full" | "read-only";
   /** Token tracker for budget enforcement and usage tracking */
   tokenTracker?: TokenTracker;
 
@@ -356,6 +358,7 @@ export class Orchestrator {
           workingDirectory: options.workingDirectory,
           securityManager: security,
           maxDiskUsageMB: this.maxDiskUsageMB,
+          readOnly: options.trustMode === "read-only",
         });
       }
     }
