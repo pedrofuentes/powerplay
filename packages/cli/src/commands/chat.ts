@@ -13,6 +13,7 @@ import {
   SessionStore,
   KnowledgeStore,
   QuestionStore,
+  DirectiveStore,
   SecurityManager,
   getDefaultSecurityPolicy,
   createProvider,
@@ -104,6 +105,7 @@ export function createChatCommand(): Command {
           };
           const securityManager = new SecurityManager({ policy: policyWithCwd });
 
+          const directiveStore = new DirectiveStore();
           const orchestrator = new Orchestrator({
             team,
             provider,
@@ -111,6 +113,7 @@ export function createChatCommand(): Command {
             taskStore,
             sessionStore,
             knowledgeStore,
+            directiveStore,
             securityManager,
             workingDirectory,
             questionStore,

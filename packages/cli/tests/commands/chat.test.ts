@@ -105,6 +105,9 @@ vi.mock("@powerplay/core", () => ({
   SessionStore: vi.fn(() => ({})),
   KnowledgeStore: vi.fn(() => ({})),
   QuestionStore: vi.fn(() => ({})),
+  DirectiveStore: vi.fn(() => ({
+    listByTeam: vi.fn(() => []),
+  })),
   SecurityManager: vi.fn(() => ({})),
   getDefaultSecurityPolicy: vi.fn(() => ({
     fileSystemPolicy: { workingDirectory: process.cwd() },
