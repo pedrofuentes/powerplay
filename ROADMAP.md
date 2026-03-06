@@ -64,7 +64,7 @@
 - Protected file patterns (`.env`, `*.pem`, SSH keys, cloud credentials)
 - Override mechanism for protected files (`unprotect`/`protect`)
 - Automatic trust for system temp directories (`$TEMP`, `/tmp`)
-- Automatic trust for directories with `.powerplay.json` config
+- ~~Automatic trust for directories with `.powerplay.json` config~~ Removed — directories must be explicitly trusted
 - Git-tracked file protection toggle
 - Per-project configuration via `.powerplay.json`
 - `init project` command for project-level config
@@ -378,12 +378,35 @@ _Goal: Powerplay becomes extensible and integratable._
 ### Security Enhancements (ongoing)
 
 - [x] Project boundary detection (auto-detect project root)
+- [x] Remove `.powerplay.json` implicit trust — require explicit trust
+- [x] Add trust check to `chat` and `plan` commands
+- [x] Make SecurityManager required in BuiltinToolExecutor
+- [x] Extract shared `checkDirectoryTrust()` utility for all commands
+- [x] Sanitize environment variables before spawning agent commands (strip API keys, tokens, secrets)
+- [x] Block shell operators in command validator (`&&`, `||`, `;`, `&`, `>`, `>>`, `$()`, backticks)
+- [x] Remove `setUnsafeMode()` and `setPermissionHandler()` as public APIs — constructor-only
+- [x] Protect `clearAuditLog()` — log the clear operation before clearing
+- [x] Null byte filtering in path validation (BuiltinToolExecutor + FileSystemValidator)
+- [x] Log all file operations including reads/lists in audit trail
+- [x] Case-insensitive path comparison on Windows (NTFS bypass prevention)
+- [x] Block UNC paths (`\\server\share`) in filesystem validator
+- [x] Add `.powerplay.json` to `readOnlyPatterns` in default security policy
+- [x] Move protected file patterns (SSH keys, GPG, service accounts) to core `blockedPaths`
+- [x] Set restrictive file permissions (`chmod 600`) on stored data, `chmod 700` on log directories
+- [x] Redact secrets (Bearer tokens, `sk-*` keys, Authorization headers) in audit logs
+- [x] Filter tools by agent role definition — agents only receive configured tools
+- [x] Change default command policy from `interactive` to `strict` (allowlist-only)
+- [x] Integrate protected file checks into file system validator
 - [ ] Suggest trusting entire project when running from subdirectory
 - [ ] Trust inheritance visualization in `security status`
-- [ ] Integrate protected file checks into file system validator
 - [ ] Integrate git-tracked protection into file operations
+- [ ] **Add authorization checks on task operations** — only manager can reassign tasks; only assignee/manager can update status
+- [ ] **Web dashboard auth hardening** — require `POWERPLAY_API_TOKEN` or reject non-localhost requests by default
+- [ ] **Web dashboard CSRF/CORS** — add CSRF tokens, restrict CORS to same-origin
+- [ ] **Web dashboard rate limiting** — add rate limiting middleware; add max length to Zod schemas
+- [ ] **Web dashboard CSP header** — add Content-Security-Policy in Next.js middleware
+- [ ] **Store read validation** — accept optional Zod schema in JsonStore; validate on read, reject corrupted data
 - [ ] **CLI Zod input validation** — add Zod schemas for all CLI command options (budget, taskId, team name, etc.); validate before passing to core
-- [ ] **Command denylist hardening** — normalize whitespace before pattern matching; use word-boundary regex; block shell metacharacters (`|`, `;`, `&`, `$()`, backticks) in strict mode
 - [ ] **Sandbox path validation** — validate that resolved `sandboxPath` is within or below the project root; reject `"/"`, `"../.."`, `"~"` etc.
 - [ ] **Plaintext API key fallback warning** — warn user when keychain is unavailable and keys fall back to plaintext `config.json`; consider encryption or explicit opt-in
 
@@ -440,6 +463,14 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 - [x] `spawnSync` replaces `execSync` — proper child process cleanup on timeout
 - [x] Web API authentication — `POWERPLAY_API_TOKEN` Bearer token middleware
 - [x] Web API input validation — Zod schemas on all POST endpoints
+- [x] Env var sanitization — strip sensitive vars before agent command spawning
+- [x] Shell operator blocking — reject command chaining, pipes, redirects, subshells
+- [x] SecurityManager API lockdown — remove mutable setters, constructor-only config
+- [x] Null byte path filtering — prevent path traversal via `\0` injection
+- [x] Audit log completeness — log all file ops (including reads) + redact secrets
+- [x] Windows path hardening — case-insensitive checks + UNC path blocking
+- [x] Tool RBAC — filter builtin tools per agent role definition
+- [x] Strict default command policy — allowlist-only by default
 
 #### Scale & Concurrency
 
@@ -468,7 +499,7 @@ _Race conditions and data integrity issues in the parallel execution engine — 
 _Gaps identified during codebase analysis — address before v1.0._
 
 - [ ] **Untested provider implementations** — `OllamaProvider`, `OpenAIDirectProvider`, and `CopilotProvider` have zero dedicated unit tests; add tests for chat completion, streaming, and error handling (auth, rate limits, timeouts)
-- [ ] **Untested security modules** — `project-boundary.ts` and `audit-logger.ts` have no corresponding test files; add tests for boundary detection edge cases, audit log formatting, concurrent writes
+- [ ] **Untested security modules** — `project-boundary.ts` has no corresponding test file; add tests for boundary detection edge cases and concurrent writes
 - [ ] **Expand test factories** — `makeAgent()`, `makeTask()` in `packages/core/tests/helpers/factories.ts` lack optional fields (`systemPrompt`, `retryPolicy`, `priority`, `plan`, `result`); many test files duplicate local helpers instead of using shared ones
 - [ ] **Error scenario provider mocks** — `makeMockProvider()` returns only hardcoded success; add support for streaming failures, partial responses, connection timeouts, rate limit errors, and tool call errors
 
