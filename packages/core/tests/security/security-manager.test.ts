@@ -182,6 +182,59 @@ describe("SecurityManager", () => {
         expect(result.allowed).toBe(true);
       }
     });
+
+    it("allows all manager tools as built-in", async () => {
+      const managerTools = [
+        "create_task",
+        "assign_task",
+        "check_status",
+        "set_dependency",
+        "mark_complete",
+        "request_approval",
+      ];
+      for (const tool of managerTools) {
+        const result = await manager.checkToolCall("agent-1", tool, {});
+        expect(result.allowed).toBe(true);
+      }
+    });
+
+    it("isBuiltInTool covers all communication and manager tools", async () => {
+      // This is the parity guard test — it MUST list every tool that exists
+      // in the orchestrator (COMM_TOOL_NAMES) and manager (getManagerTools).
+      // If you add a new tool anywhere, add it here too. If this test fails,
+      // the tool is missing from isBuiltInTool() in security/manager.ts.
+      const allBuiltInTools = [
+        // Manager tools (from manager.ts getManagerTools)
+        "create_task",
+        "assign_task",
+        "check_status",
+        "set_dependency",
+        "mark_complete",
+        "request_approval",
+        // Communication tools (from orchestrator.ts COMM_TOOL_NAMES)
+        "send_message",
+        "check_messages",
+        "list_team",
+        "scratchpad_write",
+        "scratchpad_read",
+        "scratchpad_append",
+        "scratchpad_list",
+        "start_conversation",
+        "check_conversations",
+        "get_conversation",
+        "end_conversation",
+        "ask_user",
+      ];
+
+      const failures: string[] = [];
+      for (const tool of allBuiltInTools) {
+        const result = await manager.checkToolCall("agent-1", tool, {});
+        if (!result.allowed) {
+          failures.push(`${tool}: blocked (${result.reason})`);
+        }
+      }
+      expect(failures).toEqual([]);
+    });
   });
 
   describe("audit log", () => {

@@ -5,7 +5,7 @@
 ```bash
 pnpm install          # Install dependencies
 pnpm build            # Build all packages (must pass)
-pnpm test             # Run all tests (must pass — 2540+ tests)
+pnpm test             # Run all tests (must pass — 2549+ tests)
 pnpm lint             # Lint all packages
 pnpm format           # Format all files
 
@@ -128,6 +128,22 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 - **Exports:** all public APIs through barrel `index.ts` files.
 - **Zod schemas:** `const FooSchema = z.object({...}); type Foo = z.infer<typeof FooSchema>;`
 
+### Agent Tool Parity (Mandatory)
+
+**Every new or modified agent tool MUST be verified across ALL registration points.** Failing to register a tool in any one of these locations causes silent breakage — tools get blocked by security, never reach agents, or are handled but invisible.
+
+When adding or modifying an agent/manager tool, check **every** location below:
+
+| Registration Point           | File                                                                                           | Purpose                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Tool definition** (schema) | `orchestrator.ts` → `getAgentCommunicationTools()` or `manager.ts` → `getManagerTools()`       | Defines the tool schema exposed to the AI model                                     |
+| **Tool handler** (execution) | `orchestrator.ts` → `handleAgentCommTool()` switch or `manager.ts` → `handleToolCall()` switch | Executes the tool when the AI calls it                                              |
+| **COMM_TOOL_NAMES set**      | `orchestrator.ts` → `static COMM_TOOL_NAMES`                                                   | Identifies communication tools (always included regardless of agent `tools` config) |
+| **isBuiltInTool()**          | `security/manager.ts` → `isBuiltInTool()`                                                      | Prevents the tool from being blocked as an "external plugin" by the security policy |
+| **Parity tests**             | `tests/engine/orchestrator-tool-access.test.ts` → `COMMUNICATION_TOOL_NAMES`                   | Test hardcoded list — must match source of truth                                    |
+
+**Automated guard:** The test `"isBuiltInTool covers all communication and manager tools"` in `tests/security/security-manager.test.ts` will fail if any tool is missing from `isBuiltInTool()`. Run `pnpm test` to catch omissions.
+
 ### Branching
 
 - **Always work on a feature branch** — never commit directly to `master`.
@@ -158,6 +174,7 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 | New debug/test tooling    | [TESTING.md](TESTING.md) + [CONTRIBUTING.md](CONTRIBUTING.md) + this file             |
 | Changed package structure | Package-level `AGENTS.md` (`packages/*/AGENTS.md`)                                    |
 | Security-sensitive change | [SECURITY-REVIEW.md](SECURITY-REVIEW.md)                                              |
+| New/modified agent tool   | Verify all 5 registration points (see **Agent Tool Parity** rule above)               |
 
 **Completion checklist — every task must end with:**
 
@@ -180,6 +197,7 @@ If ANY of the above reveals a gap: write the missing test FIRST, confirm it fail
 4. **Template backward compat:** Role/team YAML templates load at runtime. Schema changes need backward compatibility.
 5. **Cross-package imports:** `core` must never import from `cli` or `web`. After changes to core, verify no imports from `@powerplay/cli` or `@powerplay/web` were introduced. The build will catch this, but check proactively.
 6. **Tool access parity:** When adding or modifying agent tools, verify they are available in **all** execution modes: `runTask()`, `streamRunTask()`, `chatWithAgent()`, `streamChatWithAgent()`, `runReviewTask()`, and the background `worker.ts`. The Orchestrator requires `workingDirectory` for builtin tools (read_file, write_file, run_command, etc.) — without it, agents get only communication tools. Every CLI command that creates an Orchestrator for agent execution must pass `workingDirectory` and `securityManager`.
+7. **Tool registration parity:** Every agent/manager tool MUST be registered in all 5 locations: tool definition (schema), tool handler (switch case), `COMM_TOOL_NAMES` set, `isBuiltInTool()`, and test hardcoded lists. Missing any one causes silent breakage (tools blocked by security, invisible to agents, or unhandled). See the **Agent Tool Parity** rule above. The parity test `"isBuiltInTool covers all communication and manager tools"` catches omissions automatically.
 
 ## Domain Concepts
 

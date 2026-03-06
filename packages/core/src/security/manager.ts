@@ -479,14 +479,14 @@ export class SecurityManager {
    */
   private isBuiltInTool(name: string): boolean {
     const builtIns = [
-      // Manager tools
+      // Manager tools (must match manager.ts getManagerTools)
       "create_task",
       "assign_task",
       "check_status",
-      "set_dependencies",
+      "set_dependency",
       "mark_complete",
-      "list_agents",
-      // Agent communication tools
+      "request_approval",
+      // Agent communication tools (must match orchestrator COMM_TOOL_NAMES)
       "send_message",
       "check_messages",
       "list_team",
