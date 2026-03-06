@@ -137,7 +137,7 @@ describe("Orchestrator", () => {
   let orchestrator: Orchestrator;
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     orchestrator = new Orchestrator(makeTeamConfig(), "test-key");
   });
 
@@ -507,7 +507,7 @@ describe("Orchestrator", () => {
       expect(events.some((e) => e.type === "execution_complete")).toBe(true);
     });
 
-    it("handles task execution failure", async () => {
+    it("handles task execution failure with orchestrator-level retry", async () => {
       mockCreate
         .mockResolvedValueOnce(
           makeToolUseResponse([
@@ -525,10 +525,11 @@ describe("Orchestrator", () => {
       const events: OrchestratorEvent[] = [];
       orchestrator.subscribe((e) => events.push(e));
 
-      // Assign succeeds, then task execution fails, then synthesize
+      // Assign succeeds, task execution fails twice (original + orchestrator retry), then synthesize
       mockCreate
         .mockResolvedValueOnce(makeTextResponse("Assigned."))
         .mockRejectedValueOnce(new Error("Agent failed"))
+        .mockRejectedValueOnce(new Error("Agent failed again"))
         .mockResolvedValueOnce(makeTextResponse("Partial results."));
 
       const summary = await orchestrator.execute();
@@ -538,7 +539,87 @@ describe("Orchestrator", () => {
       if (failEvent && failEvent.type === "task_failed") {
         expect(failEvent.error).toContain("Agent failed");
       }
-      expect(summary).toBe("Partial results.");
+      expect(summary).toContain("Partial results.");
+    });
+
+    it("succeeds on orchestrator-level retry after initial failure", async () => {
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Retry task", description: "Will succeed on retry" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done."));
+
+      await orchestrator.plan("Test");
+      await orchestrator.approvePlan();
+
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e) => events.push(e));
+
+      // Assign succeeds, first attempt fails, retry succeeds, then synthesize
+      mockCreate
+        .mockResolvedValueOnce(makeTextResponse("Assigned."))
+        .mockRejectedValueOnce(new Error("Session not found"))
+        .mockResolvedValueOnce(makeTextResponse("Task completed on retry."))
+        .mockResolvedValueOnce(makeTextResponse("Summary."));
+
+      const summary = await orchestrator.execute();
+
+      expect(events.some((e) => e.type === "task_completed")).toBe(true);
+      expect(events.some((e) => e.type === "task_failed")).toBe(false);
+      expect(summary).toContain("Summary.");
+    });
+
+    it("cascade-rejects dependent tasks when a task fails", async () => {
+      // Plan with one task, then manually add a dependent task
+      mockCreate
+        .mockResolvedValueOnce(
+          makeToolUseResponse([
+            {
+              name: "create_task",
+              input: { title: "Parent task", description: "This will fail" },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(makeTextResponse("Done planning."));
+
+      const planTasks = await orchestrator.plan("Test");
+      await orchestrator.approvePlan();
+
+      // Create a child task that depends on the parent
+      const board = orchestrator.getTaskBoard();
+      const parentId = planTasks[0].id;
+      const childTask = board.createTask({
+        title: "Child task",
+        description: "Depends on parent",
+        createdBy: "leader-1",
+        status: "approved",
+        assignee: "dev-2",
+        dependencies: [parentId],
+      });
+
+      const events: OrchestratorEvent[] = [];
+      orchestrator.subscribe((e) => events.push(e));
+
+      // Assign succeeds, parent execution fails twice (original + retry), then synthesize
+      mockCreate
+        .mockResolvedValueOnce(makeTextResponse("Assigned."))
+        .mockRejectedValueOnce(new Error("Parent agent broke"))
+        .mockRejectedValueOnce(new Error("Parent agent still broken"))
+        .mockResolvedValueOnce(makeTextResponse("Cascade summary."));
+
+      const summary = await orchestrator.execute();
+
+      // Parent should be rejected
+      expect(board.getTask(parentId)?.status).toBe("rejected");
+      // Child should be cascade-rejected
+      expect(board.getTask(childTask.id)?.status).toBe("rejected");
+      expect(board.getTask(childTask.id)?.result).toContain("Blocked by failed dependency");
+      expect(summary).toContain("Cascade summary.");
     });
 
     it("emits task_retry events on transient errors", async () => {
