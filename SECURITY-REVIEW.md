@@ -4,6 +4,36 @@
 
 ---
 
+## Unreleased — March 6, 2026
+
+**Reviewer**: Manual audit  
+**Scope**: Read-only trust mode enforcement
+
+### Summary
+
+| Status               | Count |
+| -------------------- | ----- |
+| 🟢 Enhancement Added | 1     |
+
+### Enhancements
+
+#### Read-Only Trust Mode Enforcement
+
+**Locations**: `packages/core/src/engine/tools/builtin.ts`, `packages/core/src/engine/orchestrator.ts`, `packages/cli/src/utils/trust.ts`, `packages/cli/src/commands/init/index.ts`
+
+**Previous state**: The `mode: "read-only"` field in `TrustedDirectoryEntry` was stored in config but never enforced. `hasWriteAccess()` existed but was never called. Declining trust during `init` produced no warning and later caused silent failures in `run`/`chat`/`plan`.
+
+**Changes**:
+
+- `BuiltinToolExecutor` now accepts a `readOnly` option. When true, `getToolDefinitions()` returns only `read_file` and `list_directory`. Write tools (`write_file`, `delete_file`, `run_command`) are rejected with a clear error at the `execute()` level as defense-in-depth.
+- `OrchestratorOptions` gains a `trustMode` field (`"full" | "read-only"`). When set to `"read-only"`, the tool executor is created in read-only mode.
+- `checkDirectoryTrust()` now returns a `TrustCheckResult` with `{ trusted, mode }` instead of a boolean. A new `[r]ead-only` option is available in the interactive prompt.
+- All CLI commands (`run`, `chat`, `plan`) pass the resolved `trustMode` to the Orchestrator. Read-only trusted directories no longer abort — agents proceed with restricted tools.
+- `powerplay init` now uses a two-step flow: full trust → read-only fallback → no access with explicit warning about consequences.
+- The background worker receives and forwards `trustMode` from the parent process.
+
+---
+
 ## Unreleased — March 5, 2026
 
 **Reviewer**: Manual audit + deep automated security audit  

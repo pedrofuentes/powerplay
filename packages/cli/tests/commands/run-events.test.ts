@@ -14,6 +14,7 @@ vi.mock("../../src/utils/config.js", () => ({
   hasProjectConfig: vi.fn(() => false),
   saveProjectConfig: vi.fn(),
   isDirectoryTrusted: vi.fn(() => true),
+  getDirectoryTrustInfo: vi.fn(() => ({ trusted: true, mode: "full", reason: "trusted-dir" })),
   trustDirectory: vi.fn(),
   wouldTrustHomeDirectory: vi.fn(() => false),
 }));

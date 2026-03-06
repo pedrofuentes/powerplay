@@ -67,12 +67,14 @@ export function createChatCommand(): Command {
           }
 
           // Check directory trust before allowing agent file access
+          let trustMode: "full" | "read-only" = "full";
           if (!config.devMode) {
-            const trusted = await checkDirectoryTrust(process.cwd());
-            if (!trusted) {
+            const trustResult = await checkDirectoryTrust(process.cwd());
+            if (!trustResult.trusted) {
               error("Directory not trusted. Use 'powerplay security trust <path>' to trust it.");
               return;
             }
+            trustMode = trustResult.mode ?? "full";
           }
 
           // Create orchestrator for chat with full tool access
@@ -116,6 +118,7 @@ export function createChatCommand(): Command {
             directiveStore,
             securityManager,
             workingDirectory,
+            trustMode,
             questionStore,
             maxQuestionsPerAgentPerTask: config.maxQuestionsPerAgentPerTask ?? 3,
           });

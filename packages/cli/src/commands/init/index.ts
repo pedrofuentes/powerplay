@@ -244,20 +244,44 @@ async function setupProjectConfig(
 
 /**
  * Offer to trust the current directory for agent file operations.
- * Called at the command level so it always runs, even when project config is kept unchanged.
+ * Two-step flow: full trust → read-only fallback → no access (with warning).
  */
 async function offerDirectoryTrust(rl: ReturnType<typeof createInterface>): Promise<void> {
   const cwd = process.cwd();
   if (isDirectoryTrusted(cwd)) return;
 
   console.log();
-  const trust = (await rl.question("Trust this directory for agent file operations? (Y/n): "))
+  const trust = (
+    await rl.question("Trust this directory for agent file & terminal operations? (Y/n): ")
+  )
     .trim()
     .toLowerCase();
   if (trust !== "n" && trust !== "no") {
     trustDirectory(cwd);
     success(`Directory trusted: ${cwd}`);
+    return;
   }
+
+  // User declined full trust — offer read-only fallback
+  const readOnly = (
+    await rl.question(
+      "Allow read-only access? Agents can read files but not write or run commands. (Y/n): ",
+    )
+  )
+    .trim()
+    .toLowerCase();
+  if (readOnly !== "n" && readOnly !== "no") {
+    trustDirectory(cwd, { mode: "read-only" });
+    success(`Read-only trust granted: ${cwd}`);
+    dim("Agents can read files but cannot write or run commands.");
+    dim("Grant full trust later: powerplay security trust " + cwd);
+    return;
+  }
+
+  // User declined all trust — warn about consequences
+  console.log();
+  warn("⚠ Without trust, agents cannot read, write, or run commands in this directory.");
+  dim("You can trust it later: powerplay security trust " + cwd);
 }
 
 /**

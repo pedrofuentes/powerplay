@@ -41,6 +41,7 @@ vi.mock("../../src/utils/config.js", () => ({
   getApiKey: vi.fn(() => "test-api-key"),
   resolveProviderConfig: vi.fn(() => ({ type: "anthropic", apiKey: "test-api-key" })),
   isDirectoryTrusted: vi.fn(() => true),
+  getDirectoryTrustInfo: vi.fn(() => ({ trusted: true, mode: "full", reason: "trusted-dir" })),
   trustDirectory: vi.fn(() => true),
   wouldTrustHomeDirectory: vi.fn(() => false),
 }));
@@ -1114,6 +1115,7 @@ describe("CLI commands", () => {
       expect(delegateToWorker).toHaveBeenCalledWith("run", {
         taskId: undefined,
         teamName: "alpha",
+        trustMode: "full",
       });
     });
 

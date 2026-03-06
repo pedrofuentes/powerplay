@@ -266,28 +266,34 @@ When you first run `powerplay run` in a directory, you'll be prompted to trust i
 
 ```
 ⚠️  Directory not trusted: /home/user/projects/my-app
-Agents will have read/write access to files in this directory.
+Trusting allows agents to read/write files and run commands in this directory.
 
-Trust this directory? [y]es / [a]lways / [n]o:
+Trust this directory? [y]es / [a]lways / [r]ead-only / [n]o:
 ```
 
-- **y (yes)**: Trust for this session only
-- **a (always)**: Permanently trust this directory
+- **y (yes)**: Full trust for this session only
+- **a (always)**: Permanently trust this directory (full access)
+- **r (read-only)**: Agents can read files but not write or run commands (session only)
 - **n (no)**: Abort the command
 
+During `powerplay init`, a two-step flow guides you:
+
+1. First, you're asked to grant full trust (write + terminal access)
+2. If you decline, you're offered read-only access as a fallback
+3. If you decline both, a warning explains that agents won't be able to interact with your files
+
 **Why trust matters:**
-Agents can read and write files in the working directory. The trust mechanism ensures you're aware which directories agents can modify.
+Agents use file and terminal tools to do their work. Full trust enables `read_file`, `write_file`, `delete_file`, `list_directory`, and `run_command`. Read-only trust restricts agents to `read_file` and `list_directory` only — they cannot modify files or execute commands.
 
 **Trust modes:**
 
-- **Full** (default): Read, write, and delete access
-- **Read-only**: Agents can read but not modify files
+- **Full** (default): Read, write, delete, and terminal access
+- **Read-only**: Agents can read files and list directories but cannot write, delete, or run commands
 
 **Automatic trust:**
 Some directories are automatically trusted:
 
 - System temp directories (`$TEMP`, `/tmp`)
-- Directories with `.powerplay.json` config file
 - Sandbox directories (when dev mode is enabled)
 
 **Manage trusted directories:**
@@ -632,7 +638,7 @@ powerplay run --foreground --cost-limit 5.00
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (2549 tests, fully offline)
+pnpm test              # Unit tests (2571 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -670,10 +676,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1611     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
-| `@powerplay/cli`  | 849      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
+| `@powerplay/core` | 1628     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/cli`  | 854      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2549** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2571** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

@@ -544,8 +544,8 @@ describe("init command (index.ts)", () => {
 
     it("respects trust decline (answer n) without calling trustDirectory", async () => {
       vi.mocked(isDirectoryTrusted).mockReturnValue(false);
-      // answers: decline reconfig, pick team 1, decline budget, trust NO, project type, tools
-      setRlAnswers(["n", "1", "n", "n", "", ""]);
+      // answers: decline reconfig, pick team 1, decline budget, trust NO, read-only NO, project type, tools
+      setRlAnswers(["n", "1", "n", "n", "n", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync([], { from: "user" });
@@ -841,8 +841,8 @@ describe("init command (index.ts)", () => {
 
     it("respects trust decline in project init", async () => {
       vi.mocked(isDirectoryTrusted).mockReturnValue(false);
-      // answers: team "1", provider override "n", model override "n", decline budget, trust NO, type, tools
-      setRlAnswers(["1", "n", "n", "n", "n", "", ""]);
+      // answers: team "1", provider override "n", model override "n", decline budget, trust NO, read-only NO, type, tools
+      setRlAnswers(["1", "n", "n", "n", "n", "n", "", ""]);
 
       const cmd = createInitCommand();
       await cmd.parseAsync(["project"], { from: "user" });

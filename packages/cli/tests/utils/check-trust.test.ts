@@ -12,6 +12,7 @@ vi.mock("node:readline/promises", () => ({
 
 vi.mock("../../src/utils/config.js", () => ({
   isDirectoryTrusted: vi.fn(() => false),
+  getDirectoryTrustInfo: vi.fn(() => ({ trusted: false, mode: null, reason: null })),
   trustDirectory: vi.fn(),
   wouldTrustHomeDirectory: vi.fn(() => false),
 }));
@@ -24,11 +25,16 @@ vi.mock("../../src/utils/output.js", () => ({
   warn: vi.fn(),
   info: vi.fn(),
   success: vi.fn(),
+  dim: vi.fn(),
 }));
 
 import { checkDirectoryTrust, addSessionTrust, clearSessionTrust } from "../../src/utils/trust.js";
-import { isDirectoryTrusted, trustDirectory } from "../../src/utils/config.js";
-import { success } from "../../src/utils/output.js";
+import {
+  isDirectoryTrusted,
+  getDirectoryTrustInfo,
+  trustDirectory,
+} from "../../src/utils/config.js";
+import { success, dim } from "../../src/utils/output.js";
 
 describe("trust utility (checkDirectoryTrust / session trust)", () => {
   beforeEach(() => {
@@ -37,12 +43,20 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
   });
 
   describe("addSessionTrust / clearSessionTrust", () => {
-    it("should make checkDirectoryTrust return true for an added directory", async () => {
+    it("should make checkDirectoryTrust return trusted with full mode for an added directory", async () => {
       addSessionTrust("/some/dir");
       const result = await checkDirectoryTrust("/some/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       // Should not prompt user or check permanent trust beyond initial call
+      expect(mockQuestion).not.toHaveBeenCalled();
+    });
+
+    it("should support adding session trust with read-only mode", async () => {
+      addSessionTrust("/some/dir", "read-only");
+      const result = await checkDirectoryTrust("/some/dir");
+
+      expect(result).toEqual({ trusted: true, mode: "read-only" });
       expect(mockQuestion).not.toHaveBeenCalled();
     });
 
@@ -52,7 +66,7 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
 
       const result = await checkDirectoryTrust("/other/dir");
 
-      expect(result).toBe(false);
+      expect(result).toEqual({ trusted: false, mode: null });
       expect(mockQuestion).toHaveBeenCalled();
     });
 
@@ -63,63 +77,84 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
 
       const result = await checkDirectoryTrust("/some/dir");
 
-      expect(result).toBe(false);
+      expect(result).toEqual({ trusted: false, mode: null });
       expect(mockQuestion).toHaveBeenCalled();
     });
   });
 
   describe("checkDirectoryTrust", () => {
-    it("should return true immediately if isDirectoryTrusted returns true", async () => {
+    it("should return trusted with stored mode when isDirectoryTrusted returns true", async () => {
       vi.mocked(isDirectoryTrusted).mockReturnValueOnce(true);
+      vi.mocked(getDirectoryTrustInfo).mockReturnValueOnce({
+        trusted: true,
+        mode: "full",
+        reason: "trusted-dir",
+      });
 
       const result = await checkDirectoryTrust("/trusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(mockQuestion).not.toHaveBeenCalled();
     });
 
-    it("should return true immediately if directory was added via addSessionTrust", async () => {
+    it("should return read-only mode when directory is trusted as read-only", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValueOnce(true);
+      vi.mocked(getDirectoryTrustInfo).mockReturnValueOnce({
+        trusted: true,
+        mode: "read-only",
+        reason: "trusted-dir",
+      });
+
+      const result = await checkDirectoryTrust("/readonly/dir");
+
+      expect(result).toEqual({ trusted: true, mode: "read-only" });
+      expect(mockQuestion).not.toHaveBeenCalled();
+    });
+
+    it("should return trusted immediately if directory was added via addSessionTrust", async () => {
       addSessionTrust("/session/dir");
 
       const result = await checkDirectoryTrust("/session/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(mockQuestion).not.toHaveBeenCalled();
     });
 
-    it("should prompt user when directory is not trusted", async () => {
+    it("should prompt user with read-only option when directory is not trusted", async () => {
       mockQuestion.mockResolvedValueOnce("n");
 
       await checkDirectoryTrust("/untrusted/dir");
 
-      expect(mockQuestion).toHaveBeenCalledWith("Trust this directory? [y]es / [a]lways / [n]o: ");
+      expect(mockQuestion).toHaveBeenCalledWith(
+        "Trust this directory? [y]es / [a]lways / [r]ead-only / [n]o: ",
+      );
     });
 
-    it('should add to session trust when user answers "y"', async () => {
+    it('should add full session trust when user answers "y"', async () => {
       mockQuestion.mockResolvedValueOnce("y");
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(trustDirectory).not.toHaveBeenCalled();
 
       // Verify it's now session-trusted (no prompt on second call)
       const secondResult = await checkDirectoryTrust("/untrusted/dir");
-      expect(secondResult).toBe(true);
+      expect(secondResult).toEqual({ trusted: true, mode: "full" });
       expect(mockQuestion).toHaveBeenCalledTimes(1);
     });
 
-    it('should add to session trust when user answers "yes"', async () => {
+    it('should add full session trust when user answers "yes"', async () => {
       mockQuestion.mockResolvedValueOnce("yes");
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(trustDirectory).not.toHaveBeenCalled();
 
       // Verify session trust persists
       const secondResult = await checkDirectoryTrust("/untrusted/dir");
-      expect(secondResult).toBe(true);
+      expect(secondResult).toEqual({ trusted: true, mode: "full" });
       expect(mockQuestion).toHaveBeenCalledTimes(1);
     });
 
@@ -128,7 +163,7 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(trustDirectory).toHaveBeenCalledWith("/untrusted/dir");
       expect(success).toHaveBeenCalledWith("Trusted: /untrusted/dir");
     });
@@ -138,17 +173,48 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(trustDirectory).toHaveBeenCalledWith("/untrusted/dir");
       expect(success).toHaveBeenCalledWith("Trusted: /untrusted/dir");
     });
 
-    it('should return false when user answers "n"', async () => {
+    it('should add read-only session trust when user answers "r"', async () => {
+      mockQuestion.mockResolvedValueOnce("r");
+
+      const result = await checkDirectoryTrust("/untrusted/dir");
+
+      expect(result).toEqual({ trusted: true, mode: "read-only" });
+      expect(trustDirectory).not.toHaveBeenCalled();
+      expect(dim).toHaveBeenCalledWith("Agents can read files but cannot write or run commands.");
+
+      // Verify session trust persists with read-only mode
+      const secondResult = await checkDirectoryTrust("/untrusted/dir");
+      expect(secondResult).toEqual({ trusted: true, mode: "read-only" });
+      expect(mockQuestion).toHaveBeenCalledTimes(1);
+    });
+
+    it('should add read-only session trust when user answers "read-only"', async () => {
+      mockQuestion.mockResolvedValueOnce("read-only");
+
+      const result = await checkDirectoryTrust("/untrusted/dir");
+
+      expect(result).toEqual({ trusted: true, mode: "read-only" });
+    });
+
+    it('should add read-only session trust when user answers "readonly"', async () => {
+      mockQuestion.mockResolvedValueOnce("readonly");
+
+      const result = await checkDirectoryTrust("/untrusted/dir");
+
+      expect(result).toEqual({ trusted: true, mode: "read-only" });
+    });
+
+    it('should return untrusted when user answers "n"', async () => {
       mockQuestion.mockResolvedValueOnce("n");
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(false);
+      expect(result).toEqual({ trusted: false, mode: null });
       expect(trustDirectory).not.toHaveBeenCalled();
     });
 
@@ -173,7 +239,7 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
     });
 
     it("should handle uppercase answers", async () => {
@@ -181,7 +247,7 @@ describe("trust utility (checkDirectoryTrust / session trust)", () => {
 
       const result = await checkDirectoryTrust("/untrusted/dir");
 
-      expect(result).toBe(true);
+      expect(result).toEqual({ trusted: true, mode: "full" });
       expect(trustDirectory).toHaveBeenCalledWith("/untrusted/dir");
     });
   });
