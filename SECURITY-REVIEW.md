@@ -7,13 +7,24 @@
 ## Unreleased — March 6, 2026
 
 **Reviewer**: Manual audit  
-**Scope**: Read-only trust mode enforcement
+**Scope**: Read-only trust mode enforcement, cross-drive trust bypass fix
 
 ### Summary
 
 | Status               | Count |
 | -------------------- | ----- |
+| 🔴 Critical Fixed    | 1     |
 | 🟢 Enhancement Added | 1     |
+
+### Critical Vulnerabilities Fixed
+
+#### Cross-Drive Trust Bypass on Windows (CRITICAL)
+
+**Location**: `packages/cli/src/utils/config/security.ts` — `findTrustEntry()` and `isWithinTempDir()`
+
+**Issue**: `path.relative()` across different Windows drives (e.g., `relative("C:\\trusted", "S:\\untrusted")`) returns an absolute path like `S:\untrusted` instead of a `..`-prefixed relative path. The trust check `!rel.startsWith("..") && !rel.startsWith(sep)` passed for these cross-drive paths because the result starts with a drive letter, not `..` or `\`. This caused ANY directory on a different drive to be falsely matched as a "subdirectory" of any trusted entry — effectively granting full trust to the entire system if any directory was trusted.
+
+**Fix**: Added `!isAbsolute(rel)` check to all three relative-path trust comparisons in `findTrustEntry()` and `isWithinTempDir()`.
 
 ### Enhancements
 
