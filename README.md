@@ -638,7 +638,7 @@ powerplay run --foreground --cost-limit 5.00
 ### Testing
 
 ```bash
-pnpm test              # Unit tests (2572 tests, fully offline)
+pnpm test              # Unit tests (2578 tests, fully offline)
 pnpm test:live         # Live integration tests (requires provider credentials)
 ```
 
@@ -676,10 +676,10 @@ powerplay config set dev-mode false
 
 | Package           | Tests    | Description                                                                                         |
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `@powerplay/core` | 1628     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
+| `@powerplay/core` | 1634     | Domain logic, AI engine, providers, persistence, E2E workflows                                      |
 | `@powerplay/cli`  | 855      | Command parsing, config management, output formatting, jobs, security, credentials, init, E2E smoke |
 | `@powerplay/web`  | 89       | API routes, store utilities, integration tests (task lifecycle, auth flow)                          |
-| **Total**         | **2572** | All tests use mocked APIs (no real API calls)                                                       |
+| **Total**         | **2578** | All tests use mocked APIs (no real API calls)                                                       |
 
 ### Package Dependencies
 

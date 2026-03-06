@@ -1025,6 +1025,30 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
 
   // ── Agent Tool Assembly ──────────────────────────────────────────────
 
+  /** Map YAML role tool aliases to actual builtin tool names. */
+  private static readonly TOOL_ALIAS_MAP: Record<string, string[]> = {
+    read: ["read_file", "list_directory"],
+    write: ["write_file"],
+    edit: ["write_file"],
+    bash: ["run_command"],
+    delete: ["delete_file"],
+  };
+
+  /** Expand YAML tool aliases to builtin tool names. */
+  private expandToolAliases(configuredTools: string[]): string[] {
+    const expanded = new Set<string>();
+    for (const tool of configuredTools) {
+      const aliases = Orchestrator.TOOL_ALIAS_MAP[tool];
+      if (aliases) {
+        for (const alias of aliases) expanded.add(alias);
+      } else {
+        // Pass through exact names (e.g., "read_file") for direct matches
+        expanded.add(tool);
+      }
+    }
+    return [...expanded];
+  }
+
   /**
    * Assemble tools for an agent, filtering builtin tools by the agent's configured tool list.
    * Communication tools are always included regardless of agent config.
@@ -1035,9 +1059,12 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
     const commTools = this.getAgentCommunicationTools();
 
     const configuredTools = agentDef.tools;
-    const filteredBuiltin = configuredTools.length
-      ? builtinTools.filter((t) => configuredTools.includes(t.name))
-      : builtinTools;
+    if (!configuredTools.length) {
+      return [...builtinTools, ...commTools];
+    }
+
+    const expandedTools = this.expandToolAliases(configuredTools);
+    const filteredBuiltin = builtinTools.filter((t) => expandedTools.includes(t.name));
 
     return [...filteredBuiltin, ...commTools];
   }

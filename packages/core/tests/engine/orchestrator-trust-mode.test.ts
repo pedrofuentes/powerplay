@@ -242,4 +242,126 @@ describe("Orchestrator trustMode", () => {
     // No workingDirectory means no tool executor — existing behavior
     expect(orchestrator).toBeDefined();
   });
+
+  describe("YAML tool alias expansion", () => {
+    function makeTeamWithToolConfig(agentTools: string[]): TeamConfig {
+      const now = new Date();
+      return {
+        id: "team-1",
+        name: "Test Team",
+        description: "A team for testing",
+        manager: makeAgentDef("leader-1", "Team Leader", ["create_task", "assign_task"]),
+        members: [
+          { agent: makeAgentDef("dev-1", "Developer", agentTools), status: "idle" as const },
+        ],
+        createdAt: now,
+        updatedAt: now,
+      };
+    }
+
+    async function captureTools(orchestrator: Orchestrator): Promise<string[]> {
+      let capturedTools: Array<{ name: string }> | undefined;
+      mockCreate.mockImplementation(async (params: { tools?: Array<{ name: string }> }) => {
+        capturedTools = params.tools;
+        return makeTextResponse("done");
+      });
+
+      const board = orchestrator.getTaskBoard();
+      board.createTask({
+        title: "Test task",
+        description: "test",
+        createdBy: "leader-1",
+        dependencies: [],
+      });
+      const task = board.listTasks()[0];
+      board.assignTask(task.id, "dev-1");
+      board.transition(task.id, "planned");
+      board.transition(task.id, "approved");
+      board.transition(task.id, "in_progress");
+
+      await orchestrator.runTask(task.id);
+      return capturedTools?.map((t) => t.name) ?? [];
+    }
+
+    it('expands "read" alias to read_file and list_directory', async () => {
+      const orchestrator = new Orchestrator({
+        team: makeTeamWithToolConfig(["read"]),
+        apiKey: "test-key",
+        workingDirectory: tmpDir,
+      });
+
+      const toolNames = await captureTools(orchestrator);
+      expect(toolNames).toContain("read_file");
+      expect(toolNames).toContain("list_directory");
+      expect(toolNames).not.toContain("write_file");
+      expect(toolNames).not.toContain("run_command");
+    });
+
+    it('expands "write" alias to write_file', async () => {
+      const orchestrator = new Orchestrator({
+        team: makeTeamWithToolConfig(["write"]),
+        apiKey: "test-key",
+        workingDirectory: tmpDir,
+      });
+
+      const toolNames = await captureTools(orchestrator);
+      expect(toolNames).toContain("write_file");
+    });
+
+    it('expands "bash" alias to run_command', async () => {
+      const orchestrator = new Orchestrator({
+        team: makeTeamWithToolConfig(["bash"]),
+        apiKey: "test-key",
+        workingDirectory: tmpDir,
+      });
+
+      const toolNames = await captureTools(orchestrator);
+      expect(toolNames).toContain("run_command");
+    });
+
+    it("passes through exact builtin tool names", async () => {
+      const orchestrator = new Orchestrator({
+        team: makeTeamWithToolConfig(["read_file", "run_command"]),
+        apiKey: "test-key",
+        workingDirectory: tmpDir,
+      });
+
+      const toolNames = await captureTools(orchestrator);
+      expect(toolNames).toContain("read_file");
+      expect(toolNames).toContain("run_command");
+      expect(toolNames).not.toContain("write_file");
+    });
+
+    it("respects read-only mode with YAML aliases", async () => {
+      const orchestrator = new Orchestrator({
+        team: makeTeamWithToolConfig(["read", "write", "bash"]),
+        apiKey: "test-key",
+        workingDirectory: tmpDir,
+        trustMode: "read-only",
+      });
+
+      const toolNames = await captureTools(orchestrator);
+      // read alias expands to read_file + list_directory
+      expect(toolNames).toContain("read_file");
+      expect(toolNames).toContain("list_directory");
+      // write and bash are not available in read-only mode
+      expect(toolNames).not.toContain("write_file");
+      expect(toolNames).not.toContain("run_command");
+    });
+
+    it("agent with only non-file aliases gets only comm tools", async () => {
+      const orchestrator = new Orchestrator({
+        team: makeTeamWithToolConfig(["search", "web_search"]),
+        apiKey: "test-key",
+        workingDirectory: tmpDir,
+      });
+
+      const toolNames = await captureTools(orchestrator);
+      // search and web_search don't map to builtin tools
+      expect(toolNames).not.toContain("read_file");
+      expect(toolNames).not.toContain("write_file");
+      // But still gets comm tools
+      expect(toolNames).toContain("send_message");
+    });
+  });
 });
