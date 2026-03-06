@@ -24,6 +24,7 @@ import {
   TaskStore,
   SessionStore,
   KnowledgeStore,
+  DirectiveStore,
   createProvider,
   SecurityManager,
   getDefaultSecurityPolicy,
@@ -198,6 +199,7 @@ export function createPlanCommand(): Command {
 
           const sessionStore = new SessionStore();
           const knowledgeStore = new KnowledgeStore();
+          const directiveStore = new DirectiveStore();
           const provider = createProvider(providerConfig);
           const orchestrator = new Orchestrator({
             team,
@@ -206,6 +208,7 @@ export function createPlanCommand(): Command {
             taskStore,
             sessionStore,
             knowledgeStore,
+            directiveStore,
             securityManager,
             workingDirectory,
           });

@@ -24,6 +24,7 @@ import {
   SessionStore,
   KnowledgeStore,
   QuestionStore,
+  DirectiveStore,
   createProvider,
   TokenTracker,
   type OrchestratorEvent,
@@ -360,6 +361,7 @@ export function createRunCommand(): Command {
           const securityManager = new SecurityManager({ policy: policyWithCwd });
 
           const questionStore = new QuestionStore();
+          const directiveStore = new DirectiveStore();
           const questionTimeoutSec = config.questionTimeout ?? 300;
 
           const orchestrator = new Orchestrator({
@@ -369,6 +371,7 @@ export function createRunCommand(): Command {
             taskStore,
             sessionStore,
             knowledgeStore,
+            directiveStore,
             securityManager,
             workingDirectory,
             tokenTracker,

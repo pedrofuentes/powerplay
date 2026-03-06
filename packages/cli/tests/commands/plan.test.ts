@@ -117,6 +117,9 @@ vi.mock("@powerplay/core", () => ({
   TaskStore: vi.fn(() => mockTaskStore),
   SessionStore: vi.fn(() => ({})),
   KnowledgeStore: vi.fn(() => ({})),
+  DirectiveStore: vi.fn(() => ({
+    listByTeam: vi.fn(() => []),
+  })),
   createProvider: vi.fn(() => ({
     name: "anthropic",
     models: [],

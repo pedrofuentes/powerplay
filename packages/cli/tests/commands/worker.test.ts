@@ -34,6 +34,9 @@ vi.mock("@powerplay/core", () => ({
   SessionStore: vi.fn(() => ({})),
   KnowledgeStore: vi.fn(() => ({})),
   QuestionStore: vi.fn(() => ({})),
+  DirectiveStore: vi.fn(() => ({
+    listByTeam: vi.fn(() => []),
+  })),
   SecurityManager: vi.fn(() => ({})),
   getDefaultSecurityPolicy: vi.fn(() => ({
     fileSystemPolicy: { workingDirectory: process.cwd() },
@@ -411,5 +414,20 @@ describe("worker", () => {
     expect(constructorCalls.length).toBeGreaterThan(0);
     const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
     expect(opts["questionStore"]).toBeDefined();
+  });
+
+  it("passes directiveStore to orchestrator", async () => {
+    setEnv({
+      POWERPLAY_JOB_COMMAND: "run",
+      POWERPLAY_JOB_ARGS: JSON.stringify({ teamName: "test-team" }),
+    });
+
+    await importWorker();
+
+    const { Orchestrator } = await import("@powerplay/core");
+    const constructorCalls = (Orchestrator as ReturnType<typeof vi.fn>).mock.calls;
+    expect(constructorCalls.length).toBeGreaterThan(0);
+    const opts = constructorCalls[constructorCalls.length - 1][0] as Record<string, unknown>;
+    expect(opts["directiveStore"]).toBeDefined();
   });
 });

@@ -8,6 +8,7 @@ import {
   SessionStore,
   KnowledgeStore,
   QuestionStore,
+  DirectiveStore,
   TokenTracker,
   SecurityManager,
   getDefaultSecurityPolicy,
@@ -122,6 +123,7 @@ async function main(): Promise<void> {
     const questionTimeoutSec =
       typeof config.questionTimeout === "number" ? config.questionTimeout : 300;
 
+    const directiveStore = new DirectiveStore();
     const orchestrator = new Orchestrator({
       team,
       provider,
@@ -129,6 +131,7 @@ async function main(): Promise<void> {
       taskStore,
       sessionStore,
       knowledgeStore,
+      directiveStore,
       securityManager,
       workingDirectory,
       tokenTracker,
