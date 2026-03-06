@@ -391,6 +391,13 @@ export class Orchestrator {
       }
       executorOptions.maxSessionResumeTokens = this.maxSessionResumeTokens;
 
+      // Build directive context once and pass to executor for system prompt injection
+      const directives = this.directiveStore?.listByTeam(team.id) ?? [];
+      if (directives.length > 0) {
+        const directiveText = directives.map((d) => `- ${d.content}`).join("\n");
+        executorOptions.directiveContext = `\nTeam Directives (always follow these):\n${directiveText}`;
+      }
+
       this._executorOptions = executorOptions;
     }
 
@@ -1830,24 +1837,7 @@ Please provide a concise, helpful answer.`;
     return null;
   }
 
-  // ── Directives ──────────────────────────────────────────────────────
-
-  private buildDirectiveContext(): string {
-    const directives = this.directiveStore?.listByTeam(this.team.id) ?? [];
-    if (directives.length === 0) return "";
-    const directiveText = directives.map((d) => `- ${d.content}`).join("\n");
-    return `\nTeam Directives (always follow these):\n${directiveText}\n`;
-  }
-
   // ── Plan ──────────────────────────────────────────────────────────────
-  private prependDirectives(objective: string): string {
-    const directives = this.directiveStore?.listByTeam(this.team.id) ?? [];
-    if (directives.length > 0) {
-      const directiveText = directives.map((d) => `- ${d.content}`).join("\n");
-      return `Team Directives (always follow these):\n${directiveText}\n\nObjective: ${objective}`;
-    }
-    return objective;
-  }
 
   /**
    * Decomposes an objective into tasks via the manager agent.
@@ -1857,7 +1847,6 @@ Please provide a concise, helpful answer.`;
    */
   async plan(objective: string): Promise<Task[]> {
     this.log("Planning started", { objective });
-    objective = this.prependDirectives(objective);
     // Compress manager context if re-planning (prevents context accumulation)
     if (this.plannedTasks.length > 0) {
       await this.manager.prepareForReplan();
@@ -1871,7 +1860,6 @@ Please provide a concise, helpful answer.`;
   }
 
   async *streamPlan(objective: string): AsyncGenerator<StreamEvent> {
-    objective = this.prependDirectives(objective);
     // Stream the decomposition events to the caller
     yield* this.manager.streamDecompose(objective);
 
@@ -2366,15 +2354,12 @@ Please provide a concise, helpful answer.`;
     // Inject user interaction context (ask_user tool guidance)
     const userInteractionContext = this.buildUserInteractionContext();
 
-    // Inject team directives so agents are aware of standing instructions
-    const directiveContext = this.buildDirectiveContext();
-
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-${directiveContext}${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
+${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
 Provide a detailed result of your work.`;
 
     // Audit the agent interaction
@@ -2477,14 +2462,13 @@ Provide a detailed result of your work.`;
     const waitingContext = this.buildWaitingContext(agentDef.id, task);
     const collaborationContext = this.buildCollaborationContext(agentDef.id);
     const userInteractionContext = this.buildUserInteractionContext();
-    const directiveContext = this.buildDirectiveContext();
 
     const prompt = `Execute the following task:
 
 Title: ${task.title}
 Description: ${task.description}
 Priority: ${task.priority ?? "medium"}
-${directiveContext}${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
+${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
 Provide a detailed result of your work.`;
 
     // Audit the agent interaction
@@ -2598,9 +2582,8 @@ Provide a detailed result of your work.`;
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
-      const directiveContext = this.buildDirectiveContext();
       const chatGuidance = `\nWhen chatting, respond in natural language. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond conversationally.\n`;
-      const context = `${directiveContext}${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
+      const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
       }
@@ -2662,9 +2645,8 @@ Provide a detailed result of your work.`;
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
-      const directiveContext = this.buildDirectiveContext();
       const chatGuidance = `\nWhen chatting, respond in natural language. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond conversationally.\n`;
-      const context = `${directiveContext}${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
+      const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
       }
@@ -2784,12 +2766,11 @@ Provide a detailed result of your work.`;
     const sessionId = this.ensureAgentSession(reviewerAgent);
 
     const task = this.taskBoard.getTaskOrThrow(taskId);
-    const directiveContext = this.buildDirectiveContext();
     const prompt = `Review the following completed work:
 
 Task: ${task.title}
 Description: ${task.description}
-${directiveContext}
+
 Work output:
 ${workOutput}
 

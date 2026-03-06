@@ -129,17 +129,214 @@ function prepareTask(
   return task;
 }
 
+function makeStreamMock(text: string) {
+  return (params: { system: string; messages: Array<{ content: string }> }) => {
+    const events = [
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_stop" },
+    ];
+    let idx = 0;
+    return {
+      [Symbol.asyncIterator]() {
+        return {
+          async next() {
+            if (idx < events.length) {
+              return { value: events[idx++], done: false };
+            }
+            return { value: undefined, done: true };
+          },
+        };
+      },
+      async finalMessage() {
+        return makeTextResponse(text);
+      },
+    };
+  };
+}
+
 // ── Tests ───────────────────────────────────────────────────────────────────
 
-describe("Orchestrator directive injection", () => {
+describe("Orchestrator directive injection via system prompt", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  // ── System prompt injection ──────────────────────────────────────────────
+
+  describe("system prompt", () => {
+    it("includes directives in system prompt for agent interactions", async () => {
+      const directiveStore = makeMockDirectiveStore([
+        {
+          id: "d1",
+          teamId: "team-1",
+          content: "Always write tests first",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+        {
+          id: "d2",
+          teamId: "team-1",
+          content: "Use TypeScript strict mode",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+      ]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
+        return makeTextResponse("Hello!");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "Hi there");
+
+      expect(capturedSystem).toContain("Team Directives (always follow these)");
+      expect(capturedSystem).toContain("Always write tests first");
+      expect(capturedSystem).toContain("Use TypeScript strict mode");
+    });
+
+    it("does not include directives in system prompt when store is empty", async () => {
+      const directiveStore = makeMockDirectiveStore([]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
+        return makeTextResponse("Hello!");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "Hi there");
+
+      expect(capturedSystem).not.toContain("Team Directives");
+    });
+
+    it("does not include directives when directiveStore is not provided", async () => {
+      const orchestrator = new Orchestrator(makeTeamConfig(), "test-key");
+
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
+        return makeTextResponse("Hello!");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "Hi there");
+
+      expect(capturedSystem).not.toContain("Team Directives");
+    });
+
+    it("only includes directives for the correct team", async () => {
+      const directiveStore = makeMockDirectiveStore([
+        {
+          id: "d1",
+          teamId: "team-1",
+          content: "Relevant directive",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+        {
+          id: "d2",
+          teamId: "other-team",
+          content: "Irrelevant directive",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+      ]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
+        return makeTextResponse("Hello!");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "Hi there");
+
+      expect(capturedSystem).toContain("Relevant directive");
+      expect(capturedSystem).not.toContain("Irrelevant directive");
+    });
+
+    it("includes directives in system prompt on EVERY API call, not just first", async () => {
+      const directiveStore = makeMockDirectiveStore([
+        {
+          id: "d1",
+          teamId: "team-1",
+          content: "Always write tests first",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+      ]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      const capturedSystems: string[] = [];
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystems.push(params.system);
+        return makeTextResponse("OK");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "First message");
+      await orchestrator.chatWithAgent("dev-1", "Second message");
+      await orchestrator.chatWithAgent("dev-1", "Third message");
+
+      expect(capturedSystems).toHaveLength(3);
+      for (const sys of capturedSystems) {
+        expect(sys).toContain("Team Directives");
+        expect(sys).toContain("Always write tests first");
+      }
+    });
+
+    it("does not include directives in user message (only in system prompt)", async () => {
+      const directiveStore = makeMockDirectiveStore([
+        {
+          id: "d1",
+          teamId: "team-1",
+          content: "Always write tests first",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+      ]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      let capturedUserMessage = "";
+      mockCreate.mockImplementation(
+        async (params: { system: string; messages: Array<{ content: string }> }) => {
+          capturedUserMessage = params.messages[params.messages.length - 1].content;
+          return makeTextResponse("OK");
+        },
+      );
+
+      await orchestrator.chatWithAgent("dev-1", "Hi there");
+
+      // Directives should NOT be in the user message — they belong in the system prompt
+      expect(capturedUserMessage).not.toContain("Team Directives");
+    });
   });
 
   // ── runTask / streamRunTask ────────────────────────────────────────────
 
   describe("runTask", () => {
-    it("includes directives in task execution prompt", async () => {
+    it("includes directives in system prompt during task execution", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -163,17 +360,17 @@ describe("Orchestrator directive injection", () => {
 
       const task = prepareTask(orchestrator, "dev-1", "Build login page", "in_progress");
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Task completed.");
       });
 
       await orchestrator.runTask(task.id);
 
-      expect(capturedPrompt).toContain("Team Directives");
-      expect(capturedPrompt).toContain("Always write tests first");
-      expect(capturedPrompt).toContain("Use TypeScript strict mode");
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Always write tests first");
+      expect(capturedSystem).toContain("Use TypeScript strict mode");
     });
 
     it("does not include directive section when no directives exist", async () => {
@@ -187,15 +384,15 @@ describe("Orchestrator directive injection", () => {
 
       const task = prepareTask(orchestrator, "dev-1", "Build login page", "in_progress");
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Task completed.");
       });
 
       await orchestrator.runTask(task.id);
 
-      expect(capturedPrompt).not.toContain("Team Directives");
+      expect(capturedSystem).not.toContain("Team Directives");
     });
 
     it("does not include directive section when directiveStore is not provided", async () => {
@@ -203,15 +400,15 @@ describe("Orchestrator directive injection", () => {
 
       const task = prepareTask(orchestrator, "dev-1", "Build login page", "in_progress");
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Task completed.");
       });
 
       await orchestrator.runTask(task.id);
 
-      expect(capturedPrompt).not.toContain("Team Directives");
+      expect(capturedSystem).not.toContain("Team Directives");
     });
 
     it("only includes directives for the correct team", async () => {
@@ -238,21 +435,21 @@ describe("Orchestrator directive injection", () => {
 
       const task = prepareTask(orchestrator, "dev-1", "Build login page", "in_progress");
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Task completed.");
       });
 
       await orchestrator.runTask(task.id);
 
-      expect(capturedPrompt).toContain("Relevant directive");
-      expect(capturedPrompt).not.toContain("Irrelevant directive");
+      expect(capturedSystem).toContain("Relevant directive");
+      expect(capturedSystem).not.toContain("Irrelevant directive");
     });
   });
 
   describe("streamRunTask", () => {
-    it("includes directives in streaming task execution prompt", async () => {
+    it("includes directives in system prompt during streaming task execution", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -270,47 +467,28 @@ describe("Orchestrator directive injection", () => {
 
       const task = prepareTask(orchestrator, "dev-1", "Build login page", "in_progress");
 
-      let capturedPrompt = "";
-      mockStream.mockImplementation((params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
-        const events = [
-          { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-          { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Done." } },
-          { type: "content_block_stop", index: 0 },
-          { type: "message_stop" },
-        ];
-        let idx = 0;
-        return {
-          [Symbol.asyncIterator]() {
-            return {
-              async next() {
-                if (idx < events.length) {
-                  return { value: events[idx++], done: false };
-                }
-                return { value: undefined, done: true };
-              },
-            };
-          },
-          async finalMessage() {
-            return makeTextResponse("Done.");
-          },
-        };
-      });
+      let capturedSystem = "";
+      mockStream.mockImplementation(
+        (params: { system: string; messages: Array<{ content: string }> }) => {
+          capturedSystem = params.system;
+          return makeStreamMock("Done.")(params);
+        },
+      );
 
       const stream = orchestrator.streamRunTask(task.id);
       for await (const _event of stream) {
         // consume
       }
 
-      expect(capturedPrompt).toContain("Team Directives");
-      expect(capturedPrompt).toContain("Follow TDD workflow");
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Follow TDD workflow");
     });
   });
 
   // ── chatWithAgent / streamChatWithAgent ────────────────────────────────
 
   describe("chatWithAgent", () => {
-    it("includes directives in chat context on new session", async () => {
+    it("includes directives in system prompt on new session", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -332,17 +510,17 @@ describe("Orchestrator directive injection", () => {
         directiveStore,
       });
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Hello!");
       });
 
       await orchestrator.chatWithAgent("dev-1", "Hi there");
 
-      expect(capturedPrompt).toContain("Team Directives");
-      expect(capturedPrompt).toContain("Always write tests first");
-      expect(capturedPrompt).toContain("Use TypeScript strict mode");
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Always write tests first");
+      expect(capturedSystem).toContain("Use TypeScript strict mode");
     });
 
     it("does not include directives when directiveStore has no directives for team", async () => {
@@ -354,18 +532,18 @@ describe("Orchestrator directive injection", () => {
         directiveStore,
       });
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Hello!");
       });
 
       await orchestrator.chatWithAgent("dev-1", "Hi there");
 
-      expect(capturedPrompt).not.toContain("Team Directives");
+      expect(capturedSystem).not.toContain("Team Directives");
     });
 
-    it("does not duplicate directives on subsequent messages (same session)", async () => {
+    it("directives persist in system prompt on subsequent messages (same session)", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -381,24 +559,23 @@ describe("Orchestrator directive injection", () => {
         directiveStore,
       });
 
-      const capturedPrompts: string[] = [];
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompts.push(params.messages[params.messages.length - 1].content);
+      const capturedSystems: string[] = [];
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystems.push(params.system);
         return makeTextResponse("OK");
       });
 
       await orchestrator.chatWithAgent("dev-1", "First message");
       await orchestrator.chatWithAgent("dev-1", "Second message");
 
-      // Directives should be in first message (new session)
-      expect(capturedPrompts[0]).toContain("Team Directives");
-      // Directives should NOT be re-injected on subsequent messages (existing session)
-      expect(capturedPrompts[1]).not.toContain("Team Directives");
+      // Directives should be in system prompt on BOTH calls
+      expect(capturedSystems[0]).toContain("Team Directives");
+      expect(capturedSystems[1]).toContain("Team Directives");
     });
   });
 
   describe("streamChatWithAgent", () => {
-    it("includes directives in streaming chat context on new session", async () => {
+    it("includes directives in system prompt during streaming chat", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -414,47 +591,28 @@ describe("Orchestrator directive injection", () => {
         directiveStore,
       });
 
-      let capturedPrompt = "";
-      mockStream.mockImplementation((params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
-        const events = [
-          { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-          { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Hi!" } },
-          { type: "content_block_stop", index: 0 },
-          { type: "message_stop" },
-        ];
-        let idx = 0;
-        return {
-          [Symbol.asyncIterator]() {
-            return {
-              async next() {
-                if (idx < events.length) {
-                  return { value: events[idx++], done: false };
-                }
-                return { value: undefined, done: true };
-              },
-            };
-          },
-          async finalMessage() {
-            return makeTextResponse("Hi!");
-          },
-        };
-      });
+      let capturedSystem = "";
+      mockStream.mockImplementation(
+        (params: { system: string; messages: Array<{ content: string }> }) => {
+          capturedSystem = params.system;
+          return makeStreamMock("Hi!")(params);
+        },
+      );
 
       const stream = orchestrator.streamChatWithAgent("dev-1", "Hello");
       for await (const _event of stream) {
         // consume
       }
 
-      expect(capturedPrompt).toContain("Team Directives");
-      expect(capturedPrompt).toContain("Use functional components");
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Use functional components");
     });
   });
 
   // ── runReviewTask (via executeApprovedTasks) ──────────────────────────
 
   describe("runReviewTask", () => {
-    it("includes directives in review task prompt", async () => {
+    it("includes directives in system prompt during review", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -465,7 +623,6 @@ describe("Orchestrator directive injection", () => {
       ]);
 
       const teamConfig = makeTeamConfig();
-      // Enable review by adding a review config to the team
       (teamConfig as TeamConfig & { reviewEnabled?: boolean }).reviewEnabled = true;
 
       const orchestrator = new Orchestrator({
@@ -474,32 +631,25 @@ describe("Orchestrator directive injection", () => {
         directiveStore,
       });
 
-      // Create and prepare a task that needs review
       const task = prepareTask(orchestrator, "dev-1", "Build API endpoint", "in_progress");
 
-      // For runReviewTask, we need to capture the prompt from a review execution.
-      // The review is triggered internally when a task completes and review is configured.
-      // Since runReviewTask is private, we test it indirectly through the execution flow.
-      // Instead, we can test the directive context building method directly.
-      const capturedPrompts: string[] = [];
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompts.push(params.messages[params.messages.length - 1].content);
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("Work completed successfully.");
       });
 
-      // Run the task — this will capture the task execution prompt
       await orchestrator.runTask(task.id);
 
-      // The first captured prompt should contain directives
-      expect(capturedPrompts[0]).toContain("Team Directives");
-      expect(capturedPrompts[0]).toContain("Enforce code review standards");
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Enforce code review standards");
     });
   });
 
-  // ── plan / streamPlan (existing behavior - ensure still works) ────────
+  // ── plan (directives now in system prompt for manager) ────────────────
 
-  describe("plan (existing directive behavior)", () => {
-    it("prepends directives to objective during planning", async () => {
+  describe("plan", () => {
+    it("includes directives in manager system prompt during planning", async () => {
       const directiveStore = makeMockDirectiveStore([
         {
           id: "d1",
@@ -515,17 +665,79 @@ describe("Orchestrator directive injection", () => {
         directiveStore,
       });
 
-      let capturedPrompt = "";
-      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
-        capturedPrompt = params.messages[params.messages.length - 1].content;
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
         return makeTextResponse("I'll create tasks for the auth system.");
       });
 
       await orchestrator.plan("Build an auth system");
 
-      expect(capturedPrompt).toContain("Team Directives");
-      expect(capturedPrompt).toContain("Prioritize security");
-      expect(capturedPrompt).toContain("Build an auth system");
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Prioritize security");
+    });
+
+    it("objective is not modified by directives (directives are in system prompt only)", async () => {
+      const directiveStore = makeMockDirectiveStore([
+        {
+          id: "d1",
+          teamId: "team-1",
+          content: "Prioritize security",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+      ]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      let capturedUserMessage = "";
+      mockCreate.mockImplementation(
+        async (params: { system: string; messages: Array<{ content: string }> }) => {
+          capturedUserMessage = params.messages[params.messages.length - 1].content;
+          return makeTextResponse("I'll create tasks.");
+        },
+      );
+
+      await orchestrator.plan("Build an auth system");
+
+      // The objective should not have directives prepended — they're in system prompt
+      expect(capturedUserMessage).not.toContain("Team Directives");
+      expect(capturedUserMessage).toContain("Build an auth system");
+    });
+  });
+
+  // ── chatWithManager ──────────────────────────────────────────────────────
+
+  describe("chatWithManager", () => {
+    it("includes directives in manager system prompt during chat", async () => {
+      const directiveStore = makeMockDirectiveStore([
+        {
+          id: "d1",
+          teamId: "team-1",
+          content: "Prioritize security",
+          createdAt: "2025-01-01T00:00:00Z",
+        },
+      ]);
+
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        directiveStore,
+      });
+
+      let capturedSystem = "";
+      mockCreate.mockImplementation(async (params: { system: string }) => {
+        capturedSystem = params.system;
+        return makeTextResponse("Hello, I'm the manager.");
+      });
+
+      await orchestrator.chatWithManager("Hi manager");
+
+      expect(capturedSystem).toContain("Team Directives");
+      expect(capturedSystem).toContain("Prioritize security");
     });
   });
 });

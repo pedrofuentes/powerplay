@@ -49,6 +49,7 @@ export class AgentExecutor {
   private teamId?: string;
   private tokenTracker?: TokenTracker;
   private maxSessionResumeTokens: number;
+  private directiveContext?: string;
 
   constructor(options: AgentExecutorOptions) {
     if (options.provider) {
@@ -65,6 +66,7 @@ export class AgentExecutor {
     this.teamId = options.teamId;
     this.tokenTracker = options.tokenTracker;
     this.maxSessionResumeTokens = options.maxSessionResumeTokens ?? 50_000;
+    this.directiveContext = options.directiveContext;
   }
 
   // ── Session Management ──────────────────────────────────────────────────
@@ -252,6 +254,11 @@ export class AgentExecutor {
       parts.push(
         `\nResponsibilities:\n${agent.role.responsibilities.map((r) => `- ${r}`).join("\n")}`,
       );
+    }
+
+    // Team directives (injected via orchestrator)
+    if (this.directiveContext) {
+      parts.push(this.directiveContext);
     }
 
     return parts.join("\n");
