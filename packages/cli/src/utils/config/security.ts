@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { join, resolve, relative, normalize, sep, basename } from "node:path";
+import { join, resolve, relative, normalize, sep, basename, isAbsolute } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { loadConfig, saveConfig } from "./loader.js";
 import type { TrustedDirectoryEntry } from "./schema.js";
@@ -157,7 +157,7 @@ export function isWithinTempDir(dir: string): boolean {
   // Check if within system temp
   if (normalizedDir === systemTemp) return true;
   const rel = relative(systemTemp, normalizedDir);
-  if (rel && !rel.startsWith("..") && !rel.startsWith(sep)) {
+  if (rel && !rel.startsWith("..") && !rel.startsWith(sep) && !isAbsolute(rel)) {
     return true;
   }
 
@@ -169,7 +169,7 @@ export function isWithinTempDir(dir: string): boolean {
         const normalizedEnv = normalizeDirPath(envPath);
         if (normalizedDir === normalizedEnv) return true;
         const relEnv = relative(normalizedEnv, normalizedDir);
-        if (relEnv && !relEnv.startsWith("..") && !relEnv.startsWith(sep)) {
+        if (relEnv && !relEnv.startsWith("..") && !relEnv.startsWith(sep) && !isAbsolute(relEnv)) {
           return true;
         }
       }
@@ -215,7 +215,7 @@ function findTrustEntry(
 
     // Check if dir is a subdirectory of trusted
     const rel = relative(normalizedTrusted, normalizedDir);
-    if (rel && !rel.startsWith("..") && !rel.startsWith(sep)) {
+    if (rel && !rel.startsWith("..") && !rel.startsWith(sep) && !isAbsolute(rel)) {
       // Calculate depth for specificity
       const depth = rel.split(sep).length;
       if (!bestMatch || depth < bestMatch.depth) {

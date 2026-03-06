@@ -168,6 +168,15 @@ describe("Directory Trust", () => {
       const dir = makeTempDir("auto-trusted");
       expect(config.isDirectoryTrusted(dir)).toBe(true);
     });
+
+    it("returns false for directory on a different drive than trusted entries (Windows cross-drive)", () => {
+      // Simulate a trusted dir on C: and test dir on D:
+      // relative("C:\\foo", "D:\\bar") returns "D:\\bar" (absolute), not a relative path
+      setConfig({
+        trustedDirectories: [{ path: "C:\\some\\trusted\\dir", mode: "full" }],
+      });
+      expect(config.isDirectoryTrusted("D:\\unrelated\\project")).toBe(false);
+    });
   });
 
   describe("isWithinTempDir", () => {

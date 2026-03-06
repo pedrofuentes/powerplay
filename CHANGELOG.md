@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Fix cross-drive trust bypass on Windows** — `path.relative()` across different Windows drives (e.g., C: → S:) returns an absolute path instead of a `..`-prefixed one, causing `findTrustEntry()` and `isWithinTempDir()` to falsely match directories on different drives as trusted. Any trusted entry on one drive would implicitly trust ALL directories on other drives. Added `isAbsolute()` guard to all three affected path comparisons.
 - **Remove `.powerplay.json` implicit trust** — directories containing `.powerplay.json` no longer receive automatic full trust. Trust must now be granted explicitly via `powerplay security trust <path>` or by answering "yes" during `powerplay init`. This is a **breaking change** for users who relied on implicit trust.
 - **Add trust check to `chat` command** — `powerplay chat` now verifies directory trust before starting, matching the same behavior as `powerplay run`. Previously, chat sessions granted agents full file access without a trust prompt.
 - **Add security to `plan` command** — `powerplay plan` now creates a SecurityManager with workingDirectory and checks directory trust. Previously, planning had no security guardrails.
