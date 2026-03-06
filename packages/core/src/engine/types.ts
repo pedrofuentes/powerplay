@@ -71,6 +71,8 @@ export interface AgentExecutorOptions {
   tokenTracker?: TokenTracker;
   /** Max tokens for a resumed session's context before trimming (0 = unlimited) */
   maxSessionResumeTokens?: number;
+  /** Pre-built directive context string to include in every agent's system prompt */
+  directiveContext?: string;
 }
 
 // ── Agent Run Result ────────────────────────────────────────────────────────
