@@ -495,6 +495,13 @@ export class SecurityManager {
       "scratchpad_read",
       "scratchpad_append",
       "scratchpad_list",
+      // Conversation tools
+      "start_conversation",
+      "check_conversations",
+      "get_conversation",
+      "end_conversation",
+      // User interaction tools
+      "ask_user",
     ];
     return builtIns.includes(name);
   }

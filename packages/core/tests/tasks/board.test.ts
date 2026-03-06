@@ -659,6 +659,188 @@ describe("TaskBoard", () => {
     });
   });
 
+  // ── getDependentTasks ───────────────────────────────────────────────
+
+  describe("getDependentTasks", () => {
+    it("returns empty array when no tasks depend on given task", () => {
+      const task = addTask(board, { status: "completed" });
+      expect(board.getDependentTasks(task.id)).toEqual([]);
+    });
+
+    it("returns tasks that directly depend on given task", () => {
+      const dep = addTask(board, { title: "Dependency", status: "completed" });
+      const child1 = addTask(board, {
+        title: "Child 1",
+        status: "approved",
+        dependencies: [dep.id],
+      });
+      const child2 = addTask(board, {
+        title: "Child 2",
+        status: "approved",
+        dependencies: [dep.id],
+      });
+      // Unrelated task should not be returned
+      addTask(board, { title: "Unrelated", status: "approved" });
+
+      const dependents = board.getDependentTasks(dep.id);
+      expect(dependents).toHaveLength(2);
+      expect(dependents.map((t) => t.id)).toContain(child1.id);
+      expect(dependents.map((t) => t.id)).toContain(child2.id);
+    });
+
+    it("does not return transitive dependents (only direct)", () => {
+      const a = addTask(board, { title: "A", status: "completed" });
+      const b = addTask(board, {
+        title: "B",
+        status: "approved",
+        dependencies: [a.id],
+      });
+      addTask(board, {
+        title: "C",
+        status: "approved",
+        dependencies: [b.id],
+      });
+
+      const dependents = board.getDependentTasks(a.id);
+      expect(dependents).toHaveLength(1);
+      expect(dependents[0].id).toBe(b.id);
+    });
+  });
+
+  // ── rejectWithCascade ─────────────────────────────────────────────
+
+  describe("rejectWithCascade", () => {
+    it("rejects the target task and returns it in rejected list", () => {
+      const task = addTask(board, { status: "in_progress" });
+      const rejected = board.rejectWithCascade(task.id, "Task failed");
+
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].id).toBe(task.id);
+      expect(rejected[0].status).toBe("rejected");
+      expect(board.getTask(task.id)?.status).toBe("rejected");
+    });
+
+    it("cascade-rejects direct dependent tasks", () => {
+      const parent = addTask(board, { title: "Parent", status: "in_progress" });
+      const child = addTask(board, {
+        title: "Child",
+        status: "approved",
+        dependencies: [parent.id],
+      });
+
+      const rejected = board.rejectWithCascade(parent.id, "Parent failed");
+
+      expect(rejected).toHaveLength(2);
+      expect(board.getTask(parent.id)?.status).toBe("rejected");
+      expect(board.getTask(child.id)?.status).toBe("rejected");
+      expect(board.getTask(child.id)?.result).toContain("Blocked by failed dependency");
+    });
+
+    it("cascade-rejects transitive dependent tasks", () => {
+      const a = addTask(board, { title: "A", status: "in_progress" });
+      const b = addTask(board, {
+        title: "B",
+        status: "approved",
+        dependencies: [a.id],
+      });
+      const c = addTask(board, {
+        title: "C",
+        status: "approved",
+        dependencies: [b.id],
+      });
+
+      const rejected = board.rejectWithCascade(a.id, "A failed");
+
+      expect(rejected).toHaveLength(3);
+      expect(board.getTask(a.id)?.status).toBe("rejected");
+      expect(board.getTask(b.id)?.status).toBe("rejected");
+      expect(board.getTask(c.id)?.status).toBe("rejected");
+    });
+
+    it("does not cascade to already completed tasks", () => {
+      const parent = addTask(board, { title: "Parent", status: "in_progress" });
+      const completedChild = addTask(board, {
+        title: "Completed Child",
+        status: "in_progress",
+        dependencies: [parent.id],
+      });
+      board.complete(completedChild.id, "Done");
+
+      const rejected = board.rejectWithCascade(parent.id, "Parent failed");
+
+      expect(rejected).toHaveLength(1);
+      expect(board.getTask(completedChild.id)?.status).toBe("completed");
+    });
+
+    it("does not cascade to already rejected tasks", () => {
+      const parent = addTask(board, { title: "Parent", status: "in_progress" });
+      const alreadyRejected = addTask(board, {
+        title: "Already Rejected",
+        status: "planned",
+        dependencies: [parent.id],
+      });
+      board.reject(alreadyRejected.id, "Rejected earlier");
+
+      const rejected = board.rejectWithCascade(parent.id, "Parent failed");
+
+      // Only parent should be newly rejected
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0].id).toBe(parent.id);
+    });
+
+    it("handles diamond dependency pattern", () => {
+      //   A
+      //  / \
+      // B   C
+      //  \ /
+      //   D
+      const a = addTask(board, { title: "A", status: "in_progress" });
+      const b = addTask(board, {
+        title: "B",
+        status: "approved",
+        dependencies: [a.id],
+      });
+      const c = addTask(board, {
+        title: "C",
+        status: "approved",
+        dependencies: [a.id],
+      });
+      const d = addTask(board, {
+        title: "D",
+        status: "approved",
+        dependencies: [b.id, c.id],
+      });
+
+      const rejected = board.rejectWithCascade(a.id, "A failed");
+
+      expect(rejected).toHaveLength(4);
+      expect(board.getTask(a.id)?.status).toBe("rejected");
+      expect(board.getTask(b.id)?.status).toBe("rejected");
+      expect(board.getTask(c.id)?.status).toBe("rejected");
+      expect(board.getTask(d.id)?.status).toBe("rejected");
+    });
+
+    it("emits rejected events for cascaded tasks", () => {
+      const events: TaskEvent[] = [];
+      board.subscribe((e) => events.push(e));
+
+      const parent = addTask(board, { title: "Parent", status: "in_progress" });
+      addTask(board, {
+        title: "Child",
+        status: "approved",
+        dependencies: [parent.id],
+      });
+
+      // Clear creation events
+      events.length = 0;
+
+      board.rejectWithCascade(parent.id, "Parent failed");
+
+      const rejectedEvents = events.filter((e) => e.type === "rejected");
+      expect(rejectedEvents).toHaveLength(2);
+    });
+  });
+
   // ── Event subscription ────────────────────────────────────────────────
 
   describe("subscribe", () => {

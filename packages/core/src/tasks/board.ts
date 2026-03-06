@@ -308,6 +308,45 @@ export class TaskBoard {
   }
 
   /**
+   * Returns tasks that directly depend on the given task ID.
+   * @param taskId - The task ID to find dependents for
+   * @returns Tasks whose dependencies array includes taskId
+   * @public
+   */
+  getDependentTasks(taskId: string): Task[] {
+    return Array.from(this.tasks.values()).filter((task) => task.dependencies.includes(taskId));
+  }
+
+  /**
+   * Rejects a task and transitively cascade-rejects all dependent tasks.
+   * Skips tasks that are already completed or rejected.
+   * @param taskId - The root task to reject
+   * @param reason - The rejection reason for the root task
+   * @returns All tasks that were rejected (root + cascaded)
+   * @public
+   */
+  rejectWithCascade(taskId: string, reason: string): Task[] {
+    const rejected: Task[] = [];
+
+    const cascade = (id: string, cascadeReason: string): void => {
+      const task = this.getTask(id);
+      if (!task || task.status === "completed" || task.status === "rejected") return;
+
+      const rejectedTask = this.reject(id, cascadeReason);
+      rejected.push(rejectedTask);
+
+      // Cascade to all direct dependents
+      const dependents = this.getDependentTasks(id);
+      for (const dep of dependents) {
+        cascade(dep.id, `Blocked by failed dependency: ${id}`);
+      }
+    };
+
+    cascade(taskId, reason);
+    return rejected;
+  }
+
+  /**
    * Returns approved tasks whose dependencies are all completed (ready for execution).
    * @returns Tasks that can be immediately executed
    * @public

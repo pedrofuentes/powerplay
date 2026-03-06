@@ -168,6 +168,20 @@ describe("SecurityManager", () => {
         expect(result.allowed).toBe(true);
       }
     });
+
+    it("allows conversation and ask_user tools as built-in", async () => {
+      const conversationTools = [
+        "start_conversation",
+        "check_conversations",
+        "get_conversation",
+        "end_conversation",
+        "ask_user",
+      ];
+      for (const tool of conversationTools) {
+        const result = await manager.checkToolCall("agent-1", tool, {});
+        expect(result.allowed).toBe(true);
+      }
+    });
   });
 
   describe("audit log", () => {

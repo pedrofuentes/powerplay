@@ -501,6 +501,8 @@ describe("E2E Workflow Integration", () => {
         .mockResolvedValueOnce(makeTextResponse("Success!"))
         // Second task fails (non-transient error)
         .mockRejectedValueOnce(new Error("Invalid input: missing required field"))
+        // Orchestrator-level retry of second task also fails
+        .mockRejectedValueOnce(new Error("Invalid input: missing required field"))
         // Synthesize
         .mockResolvedValueOnce(makeTextResponse("Partial completion."));
 

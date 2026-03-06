@@ -958,14 +958,21 @@ export class Orchestrator {
 ${memberLines.join("\n")}
 
 You can collaborate using these tools:
-- send_message: message a teammate (use type "help_request" to ask for expert input and get an immediate response)
-- check_messages: see messages from teammates
-- list_team: see team members and their current status
-- start_conversation: begin a parallel multi-turn conversation with a teammate (non-blocking)
-- check_conversations: see your active conversations and their status
-- get_conversation: read the full history of a conversation
-- end_conversation: wrap up a conversation
-- scratchpad_write/read/append: share notes and decisions with the team
+
+**When you need an immediate answer from a teammate:**
+- send_message with type "help_request": Ask a teammate a question and get their response RIGHT NOW. Use this when you need information to continue your task.
+
+**For non-blocking communication (fire-and-forget):**
+- send_message (without help_request): Send an informational update. The recipient will see it when they start their next task. WARNING: You will NOT get a response back — do NOT use this if you need an answer.
+- start_conversation: Begin a background multi-turn conversation (runs after current tasks complete).
+
+**Other collaboration tools:**
+- check_messages: See messages from teammates
+- list_team: See team members and their current status
+- check_conversations / get_conversation / end_conversation: Manage conversations
+- scratchpad_write/read/append: Share notes and decisions with the team
+
+💡 Rule of thumb: If you're asking a question and need the answer to proceed, ALWAYS use send_message with type "help_request". Regular messages and conversations do not deliver responses during your current task.
 `;
   }
 
@@ -1039,7 +1046,8 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
     return [
       {
         name: "send_message",
-        description: "Send a message to another team member or the user through the message bus.",
+        description:
+          'Send a message to another team member. Use type "help_request" to ask a question and get an IMMEDIATE synchronous response. Other message types (chat, status_update, result) are fire-and-forget — you will NOT receive a reply.',
         input_schema: {
           type: "object",
           properties: {
@@ -1048,7 +1056,8 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
             type: {
               type: "string",
               enum: ["chat", "status_update", "result", "help_request"],
-              description: "Type of message (default: chat)",
+              description:
+                'Message type. Use "help_request" when you need an answer back immediately. Other types are one-way notifications.',
             },
           },
           required: ["to", "content"],
@@ -1117,7 +1126,7 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       {
         name: "start_conversation",
         description:
-          "Start a parallel conversation with another agent. Returns immediately — the conversation runs in the background. Use check_conversations to see status.",
+          "Start a background multi-turn conversation with another agent. NOTE: The conversation runs AFTER current task execution completes — you will NOT see results during your current task. For immediate answers, use send_message with type 'help_request' instead.",
         input_schema: {
           type: "object",
           properties: {
@@ -2125,12 +2134,69 @@ Please provide a concise, helpful answer.`;
             if (task.assignee) {
               this.executingAgents.delete(task.assignee);
             }
-          } catch (err) {
-            const errorMsg = err instanceof Error ? err.message : String(err);
-            this.taskBoard.reject(task.id, errorMsg);
-            this.persistTask(task.id);
+          } catch (firstErr) {
+            // Retry non-transient failures once at the orchestrator level
+            // (runTaskWithRetry already handles transient API retries internally)
+            const isTransient = firstErr instanceof Error && this.isTransientError(firstErr);
+            let retrySucceeded = false;
+            if (!isTransient) {
+              try {
+                this.logDebug("Retrying failed task (orchestrator-level retry)", {
+                  taskId: task.id,
+                  error: firstErr instanceof Error ? firstErr.message : String(firstErr),
+                });
+                // Reset task to approved so runTaskWithRetry can re-execute
+                this.taskBoard.transition(task.id, "approved");
+                this.taskBoard.updateTask(task.id, { executionId: undefined });
+                this.taskBoard.transition(task.id, "in_progress");
+                const retryExecutionId = nanoid();
+                this.taskBoard.updateTask(task.id, { executionId: retryExecutionId });
+                this.persistTask(task.id);
 
-            // Set agent to blocked on failure
+                const retryResult = await this.runTaskWithRetry(task.id);
+
+                // Retry succeeded — complete the task
+                const retryTokenUsage = this.taskCosts.get(task.id) ?? {
+                  inputTokens: 0,
+                  outputTokens: 0,
+                };
+                if (retryResult.usage) {
+                  retryTokenUsage.inputTokens += retryResult.usage.inputTokens;
+                  retryTokenUsage.outputTokens += retryResult.usage.outputTokens;
+                  this.taskCosts.set(task.id, retryTokenUsage);
+                }
+                this.taskBoard.complete(
+                  task.id,
+                  retryResult.response || "Task completed (after retry)",
+                  retryTokenUsage,
+                );
+                this.persistTask(task.id);
+                this.sendUnblockNotifications(task.id);
+                this.setAgentStatus(task.assignee, "idle");
+                this.emit({ type: "task_completed", taskId: task.id, result: retryResult });
+                retrySucceeded = true;
+              } catch {
+                // Retry also failed — fall through to cascade rejection below
+              }
+            }
+
+            this.executingTasks.delete(task.id);
+            if (task.assignee) {
+              this.executingAgents.delete(task.assignee);
+            }
+
+            if (retrySucceeded) return;
+
+            // Final failure — cascade-reject this task and all transitive dependents
+            const errorMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+            const taskState = this.taskBoard.getTask(task.id);
+            if (taskState && taskState.status !== "rejected" && taskState.status !== "completed") {
+              const cascaded = this.taskBoard.rejectWithCascade(task.id, errorMsg);
+              for (const rejected of cascaded) {
+                this.persistTask(rejected.id);
+              }
+            }
+
             this.setAgentStatus(task.assignee, "blocked", errorMsg);
 
             this.emit({
@@ -2138,10 +2204,6 @@ Please provide a concise, helpful answer.`;
               taskId: task.id,
               error: errorMsg,
             });
-            this.executingTasks.delete(task.id);
-            if (task.assignee) {
-              this.executingAgents.delete(task.assignee);
-            }
           }
         });
 
@@ -2337,7 +2399,7 @@ Please provide a concise, helpful answer.`;
     }
 
     // Get or create session for this agent
-    const sessionId = this.ensureAgentSession(agentDef);
+    let sessionId = this.ensureAgentSession(agentDef);
 
     // Inject knowledge context
     const knowledgeContext = this.buildKnowledgeContext(task);
@@ -2381,8 +2443,30 @@ Provide a detailed result of your work.`;
     // Track per-task token usage for cap enforcement
     const taskTokensBefore = this.tokenTracker?.totalTokens ?? 0;
 
-    // Execute with tool loop
-    let result = await this.executor.run(sessionId, prompt, tools.length > 0 ? tools : undefined);
+    // Helper to recover session if it was lost
+    const recoverSession = (): string => {
+      this.agentSessions.delete(agentDef!.id);
+      const newId = this.ensureAgentSession(agentDef!);
+      logger.warn("Recovered lost agent session", {
+        agentId: agentDef!.id,
+        oldSessionId: sessionId,
+        newSessionId: newId,
+      });
+      return newId;
+    };
+
+    // Execute with tool loop (session-resilient)
+    let result: AgentRunResult;
+    try {
+      result = await this.executor.run(sessionId, prompt, tools.length > 0 ? tools : undefined);
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("not found")) {
+        sessionId = recoverSession();
+        result = await this.executor.run(sessionId, prompt, tools.length > 0 ? tools : undefined);
+      } else {
+        throw err;
+      }
+    }
     result = await this.validateToolCalls(result, agentDef.id);
 
     // Tool execution loop: if the AI returned tool calls, execute them and continue
@@ -2421,12 +2505,25 @@ Provide a detailed result of your work.`;
 
       if (toolResults.length === 0) break;
 
-      // Send tool results back to the agent
-      result = await this.executor.run(
-        sessionId,
-        toolResults.join("\n\n"),
-        tools.length > 0 ? tools : undefined,
-      );
+      // Send tool results back to the agent (session-resilient)
+      try {
+        result = await this.executor.run(
+          sessionId,
+          toolResults.join("\n\n"),
+          tools.length > 0 ? tools : undefined,
+        );
+      } catch (err) {
+        if (err instanceof Error && err.message.includes("not found")) {
+          sessionId = recoverSession();
+          result = await this.executor.run(
+            sessionId,
+            toolResults.join("\n\n"),
+            tools.length > 0 ? tools : undefined,
+          );
+        } else {
+          throw err;
+        }
+      }
       result = await this.validateToolCalls(result, agentDef.id);
     }
 
