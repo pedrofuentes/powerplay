@@ -228,10 +228,6 @@ async function setupProjectConfig(
   // Token budget prompt
   const tokenBudget = await promptTokenBudget(rl, projectModel);
 
-  // Check trust BEFORE saving .powerplay.json (which auto-trusts the directory)
-  const cwd = process.cwd();
-  const wasTrusted = isDirectoryTrusted(cwd);
-
   const projectConfig: ProjectConfig = {
     team: teamName,
     ...(projectProvider && { provider: projectProvider }),
@@ -244,17 +240,23 @@ async function setupProjectConfig(
   dim(`Team: ${teamName}`);
   if (projectProvider) dim(`Provider: ${projectProvider}`);
   if (projectModel) dim(`Model: ${projectModel}`);
+}
 
-  // Offer to trust the current directory for agent file operations
-  if (!wasTrusted) {
-    console.log();
-    const trust = (await rl.question("Trust this directory for agent file operations? (Y/n): "))
-      .trim()
-      .toLowerCase();
-    if (trust !== "n" && trust !== "no") {
-      trustDirectory(cwd);
-      success(`Directory trusted: ${cwd}`);
-    }
+/**
+ * Offer to trust the current directory for agent file operations.
+ * Called at the command level so it always runs, even when project config is kept unchanged.
+ */
+async function offerDirectoryTrust(rl: ReturnType<typeof createInterface>): Promise<void> {
+  const cwd = process.cwd();
+  if (isDirectoryTrusted(cwd)) return;
+
+  console.log();
+  const trust = (await rl.question("Trust this directory for agent file operations? (Y/n): "))
+    .trim()
+    .toLowerCase();
+  if (trust !== "n" && trust !== "no") {
+    trustDirectory(cwd);
+    success(`Directory trusted: ${cwd}`);
   }
 }
 
@@ -486,6 +488,9 @@ export function createInitCommand(): Command {
         // Create .powerplay.json with provider/model override options
         await setupProjectConfig(rl, result.teamName, { offerOverrides: true });
 
+        // Trust — offer to trust directory for agent operations
+        await offerDirectoryTrust(rl);
+
         console.log();
 
         // Project directives
@@ -547,11 +552,14 @@ export function createInitCommand(): Command {
         // Step 3: Project config — create .powerplay.json
         await setupProjectConfig(rl, result.teamName);
 
-        // Step 4: Directives — project type & tools
+        // Step 4: Trust — offer to trust directory for agent operations
+        await offerDirectoryTrust(rl);
+
+        // Step 5: Directives — project type & tools
         console.log();
         await setupProjectDirectives(rl, result.teamName, result.category);
 
-        // Step 5: Done
+        // Step 6: Done
         console.log();
         header("Setup Complete");
         success(`Team "${result.teamName}" is ready.`);

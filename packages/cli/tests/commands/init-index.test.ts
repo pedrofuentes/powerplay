@@ -177,6 +177,7 @@ describe("init command (index.ts)", () => {
     } as never);
     vi.mocked(setupTeam).mockResolvedValue({ teamName: "test-team", category: "engineering" });
     vi.mocked(hasProjectConfig).mockReturnValue(false);
+    vi.mocked(isDirectoryTrusted).mockReturnValue(true);
     mockTeamStore.list.mockReturnValue([
       { id: "id-a", name: "team-a", manager: { role: { category: "engineering" } } },
       { id: "id-b", name: "team-b", manager: { role: { category: "marketing" } } },
@@ -528,6 +529,30 @@ describe("init command (index.ts)", () => {
       expect(trustDirectory).not.toHaveBeenCalled();
     });
 
+    it("offers trust when existing config kept (decline overwrite) and directory not trusted", async () => {
+      vi.mocked(hasProjectConfig).mockReturnValue(true);
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      // answers: decline reconfig, pick team 1, decline overwrite, trust yes, project type, tools
+      setRlAnswers(["n", "1", "n", "y", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(trustDirectory).toHaveBeenCalled();
+      expect(captured.success.some((m) => m.includes("trusted"))).toBe(true);
+    });
+
+    it("respects trust decline (answer n) without calling trustDirectory", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      // answers: decline reconfig, pick team 1, decline budget, trust NO, project type, tools
+      setRlAnswers(["n", "1", "n", "n", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync([], { from: "user" });
+
+      expect(trustDirectory).not.toHaveBeenCalled();
+    });
+
     it("shows directive list in next steps", async () => {
       // answers: decline reconfig, pick team 1, project type, tech stack
       setRlAnswers(["n", "1", "", ""]);
@@ -776,6 +801,53 @@ describe("init command (index.ts)", () => {
       expect(saveProjectConfig).not.toHaveBeenCalledWith(
         expect.objectContaining({ tokenBudget: expect.anything() }),
       );
+    });
+
+    it("offers trust when directory is not trusted (fresh project init)", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      // answers: team "1", provider override "n", model override "n", decline budget, trust yes, type, tools
+      setRlAnswers(["1", "n", "n", "n", "y", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(trustDirectory).toHaveBeenCalled();
+      expect(captured.success.some((m) => m.includes("trusted"))).toBe(true);
+    });
+
+    it("skips trust prompt when directory is already trusted (project init)", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(true);
+      // answers: team "1", provider override "n", model override "n"
+      setRlAnswers(["1", "n", "n"]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(trustDirectory).not.toHaveBeenCalled();
+    });
+
+    it("offers trust when existing config kept and directory not trusted (project init)", async () => {
+      vi.mocked(hasProjectConfig).mockReturnValue(true);
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      // answers: team "1", decline overwrite, trust yes, type, tools
+      setRlAnswers(["1", "n", "y", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(trustDirectory).toHaveBeenCalled();
+      expect(captured.success.some((m) => m.includes("trusted"))).toBe(true);
+    });
+
+    it("respects trust decline in project init", async () => {
+      vi.mocked(isDirectoryTrusted).mockReturnValue(false);
+      // answers: team "1", provider override "n", model override "n", decline budget, trust NO, type, tools
+      setRlAnswers(["1", "n", "n", "n", "n", "", ""]);
+
+      const cmd = createInitCommand();
+      await cmd.parseAsync(["project"], { from: "user" });
+
+      expect(trustDirectory).not.toHaveBeenCalled();
     });
   });
 });
