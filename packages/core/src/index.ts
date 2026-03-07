@@ -179,3 +179,36 @@ export {
 
 // Security module
 export * from "./security/index.js";
+
+// Constants
+export {
+  ORCHESTRATOR_DEFAULTS,
+  EXECUTOR_DEFAULTS,
+  BUILTIN_TOOL_DEFAULTS,
+  CONVERSATION_DEFAULTS,
+  MESSAGE_DEFAULTS,
+} from "./constants.js";
+
+// Tool input schemas
+export {
+  SendMessageInputSchema,
+  ScratchpadWriteInputSchema,
+  ScratchpadReadInputSchema,
+  ScratchpadAppendInputSchema,
+  StartConversationInputSchema,
+  GetConversationInputSchema,
+  EndConversationInputSchema,
+  AskUserInputSchema,
+  CreateTaskInputSchema,
+  AssignTaskInputSchema,
+  CheckStatusInputSchema,
+  ManagerSendMessageInputSchema,
+  RequestApprovalInputSchema,
+  SetDependencyInputSchema,
+  CheckMessagesInputSchema,
+  MarkCompleteInputSchema,
+  zodFirstIssue,
+} from "./engine/tool-schemas.js";
+
+// Persistence types
+export type { JsonStoreOptions } from "./persistence/store.js";

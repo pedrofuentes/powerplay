@@ -17,6 +17,7 @@ import { MemoryManager, SUMMARY_MARKER } from "./memory.js";
 import { logger } from "../logger.js";
 import { getModelMapById, getModelLookupMap } from "./model-cache.js";
 import type { TokenTracker } from "./token-tracker.js";
+import { EXECUTOR_DEFAULTS, ORCHESTRATOR_DEFAULTS } from "../constants.js";
 
 // ── Known Model Alias Patterns (compiled once) ─────────────────────────────
 // These patterns match provider-specific aliases that should fall back to default
@@ -59,13 +60,14 @@ export class AgentExecutor {
     } else {
       throw new Error("Either 'provider' or 'apiKey' must be specified in AgentExecutorOptions");
     }
-    this.defaultModel = options.defaultModel ?? "claude-sonnet";
-    this.maxTokens = options.maxTokens ?? 4096;
+    this.defaultModel = options.defaultModel ?? EXECUTOR_DEFAULTS.DEFAULT_MODEL;
+    this.maxTokens = options.maxTokens ?? EXECUTOR_DEFAULTS.MAX_TOKENS_PER_RESPONSE;
     this.memoryManager = new MemoryManager(options.memoryOptions);
     this.sessionStore = options.sessionStore;
     this.teamId = options.teamId;
     this.tokenTracker = options.tokenTracker;
-    this.maxSessionResumeTokens = options.maxSessionResumeTokens ?? 50_000;
+    this.maxSessionResumeTokens =
+      options.maxSessionResumeTokens ?? ORCHESTRATOR_DEFAULTS.MAX_SESSION_RESUME_TOKENS;
     this.directiveContext = options.directiveContext;
   }
 
@@ -350,7 +352,7 @@ export class AgentExecutor {
 
     // Team directives (injected via orchestrator)
     if (this.directiveContext) {
-      parts.push(this.directiveContext);
+      parts.push(`\n<directives>\n${this.directiveContext}\n</directives>`);
     }
 
     return parts.join("\n");

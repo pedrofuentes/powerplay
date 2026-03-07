@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { ValidationError } from "../../errors.js";
+import { BUILTIN_TOOL_DEFAULTS } from "../../constants.js";
 
 // ── Environment Sanitization ────────────────────────────────────────────────
 
@@ -144,7 +145,7 @@ const RunCommandInputSchema = z.object({
   command: z
     .string({ required_error: "Missing 'command' parameter" })
     .min(1, "command is required"),
-  timeout: z.number().positive().optional().default(10000),
+  timeout: z.number().positive().optional().default(BUILTIN_TOOL_DEFAULTS.RUN_COMMAND_TIMEOUT_MS),
 });
 
 // ── Tool Executor ───────────────────────────────────────────────────────────
@@ -186,8 +187,9 @@ export class BuiltinToolExecutor {
   constructor(options: BuiltinToolExecutorOptions) {
     this.workingDir = resolve(options.workingDirectory);
     this.security = options.securityManager;
-    this.maxOutputSize = options.maxOutputSize ?? 102400; // 100KB
-    this.maxDiskUsageBytes = (options.maxDiskUsageMB ?? 500) * 1024 * 1024;
+    this.maxOutputSize = options.maxOutputSize ?? BUILTIN_TOOL_DEFAULTS.MAX_OUTPUT_SIZE_BYTES;
+    this.maxDiskUsageBytes =
+      (options.maxDiskUsageMB ?? BUILTIN_TOOL_DEFAULTS.MAX_DISK_USAGE_MB) * 1024 * 1024;
     this.readOnly = options.readOnly ?? false;
   }
 

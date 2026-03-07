@@ -4,6 +4,18 @@ import type { ExecutionContext, ToolDefinition, AgentRunResult, StreamEvent } fr
 import type { AgentExecutor } from "./executor.js";
 import { IterationLimitError, BudgetExceededError } from "../errors.js";
 import type { TokenTracker } from "./token-tracker.js";
+import {
+  CreateTaskInputSchema,
+  AssignTaskInputSchema,
+  CheckStatusInputSchema,
+  ManagerSendMessageInputSchema,
+  RequestApprovalInputSchema,
+  SetDependencyInputSchema,
+  CheckMessagesInputSchema,
+  MarkCompleteInputSchema,
+  zodFirstIssue,
+} from "./tool-schemas.js";
+import { ORCHESTRATOR_DEFAULTS } from "../constants.js";
 
 // ── Manager Limits ──────────────────────────────────────────────────────────
 
@@ -45,9 +57,10 @@ export class ManagerAgent {
     this.context = context;
     this.executor = executor;
     this.limits = {
-      maxIterations: limits?.maxIterations ?? 20,
-      maxTasksPerPlan: limits?.maxTasksPerPlan ?? 25,
-      maxMessagesPerAgentPerTask: limits?.maxMessagesPerAgentPerTask ?? 10,
+      maxIterations: limits?.maxIterations ?? ORCHESTRATOR_DEFAULTS.MAX_MANAGER_ITERATIONS,
+      maxTasksPerPlan: limits?.maxTasksPerPlan ?? ORCHESTRATOR_DEFAULTS.MAX_TASKS_PER_PLAN,
+      maxMessagesPerAgentPerTask:
+        limits?.maxMessagesPerAgentPerTask ?? ORCHESTRATOR_DEFAULTS.MAX_MESSAGES_PER_AGENT_PER_TASK,
       tokenTracker: limits?.tokenTracker,
     };
   }
@@ -246,6 +259,10 @@ export class ManagerAgent {
   async handleToolCall(name: string, input: Record<string, unknown>): Promise<string> {
     switch (name) {
       case "create_task": {
+        const parsed = CreateTaskInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
         // Enforce task creation limit
         const maxTasks = this.limits.maxTasksPerPlan;
         if (maxTasks > 0 && this.taskCreationCount >= maxTasks) {
@@ -255,11 +272,11 @@ export class ManagerAgent {
           });
         }
         const task = this.context.taskBoard.createTask({
-          title: input.title as string,
-          description: input.description as string,
+          title: parsed.data.title,
+          description: parsed.data.description,
           createdBy: this.managerDef.id,
-          priority: input.priority as "low" | "medium" | "high" | "critical" | undefined,
-          dependencies: (input.dependencies as string[]) ?? [],
+          priority: parsed.data.priority,
+          dependencies: parsed.data.dependencies ?? [],
           teamId: this.context.teamId,
         });
         this.taskCreationCount++;
@@ -272,10 +289,11 @@ export class ManagerAgent {
       }
 
       case "assign_task": {
-        const task = this.context.taskBoard.assignTask(
-          input.taskId as string,
-          input.agentId as string,
-        );
+        const parsed = AssignTaskInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const task = this.context.taskBoard.assignTask(parsed.data.taskId, parsed.data.agentId);
         return JSON.stringify({
           success: true,
           taskId: task.id,
@@ -284,12 +302,16 @@ export class ManagerAgent {
       }
 
       case "check_status": {
-        if (input.taskId) {
-          const task = this.context.taskBoard.getTask(input.taskId as string);
+        const parsed = CheckStatusInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        if (parsed.data.taskId) {
+          const task = this.context.taskBoard.getTask(parsed.data.taskId);
           if (!task) {
             return JSON.stringify({
               success: false,
-              error: `Task "${input.taskId}" not found`,
+              error: `Task "${parsed.data.taskId}" not found`,
             });
           }
           return JSON.stringify({
@@ -317,6 +339,10 @@ export class ManagerAgent {
       }
 
       case "send_message": {
+        const parsed = ManagerSendMessageInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
         // Enforce message rate limit
         const maxMsgs = this.limits.maxMessagesPerAgentPerTask;
         const from = this.managerDef.id;
@@ -329,10 +355,10 @@ export class ManagerAgent {
         }
         const message = this.context.messageBus.publish({
           from,
-          to: input.to as string,
+          to: parsed.data.to,
           channel: `${this.context.teamId}-comms`,
-          content: input.content as string,
-          type: (input.type as "chat" | "delegation" | "status_update" | "result") ?? "chat",
+          content: parsed.data.content,
+          type: parsed.data.type,
         });
         this.messageCountByAgent.set(from, currentCount + 1);
         return JSON.stringify({
@@ -342,13 +368,17 @@ export class ManagerAgent {
       }
 
       case "request_approval": {
+        const parsed = RequestApprovalInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
         const message = this.context.messageBus.publish({
           from: this.managerDef.id,
           to: "user",
           channel: `${this.context.teamId}-approvals`,
-          content: input.summary as string,
+          content: parsed.data.summary,
           type: "approval_request",
-          metadata: { taskIds: input.taskIds },
+          metadata: { taskIds: parsed.data.taskIds },
         });
         return JSON.stringify({
           success: true,
@@ -358,14 +388,21 @@ export class ManagerAgent {
       }
 
       case "set_dependency": {
-        const taskId = input.taskId as string;
-        const dependsOn = input.dependsOn as string;
+        const parsed = SetDependencyInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const { taskId, dependsOn } = parsed.data;
         this.context.taskBoard.addDependency(taskId, dependsOn);
         return JSON.stringify({ success: true, taskId, dependsOn });
       }
 
       case "check_messages": {
-        const agentId = input.agentId as string;
+        const parsed = CheckMessagesInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const agentId = parsed.data.agentId ?? this.managerDef.id;
         const messages = this.context.messageBus.getMessagesFor(agentId);
         return JSON.stringify({
           success: true,
@@ -380,13 +417,14 @@ export class ManagerAgent {
       }
 
       case "mark_complete": {
+        const parsed = MarkCompleteInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
         // Transition to in_progress first if needed, then complete
-        const task = this.context.taskBoard.getTaskOrThrow(input.taskId as string);
+        const task = this.context.taskBoard.getTaskOrThrow(parsed.data.taskId);
         if (task.status === "in_progress" || task.status === "review") {
-          const completed = this.context.taskBoard.complete(
-            input.taskId as string,
-            input.result as string,
-          );
+          const completed = this.context.taskBoard.complete(parsed.data.taskId, parsed.data.result);
           return JSON.stringify({
             success: true,
             taskId: completed.id,
@@ -395,7 +433,7 @@ export class ManagerAgent {
         }
         return JSON.stringify({
           success: false,
-          error: `Task "${input.taskId}" is in status "${task.status}" and cannot be marked complete directly`,
+          error: `Task "${parsed.data.taskId}" is in status "${task.status}" and cannot be marked complete directly`,
         });
       }
 

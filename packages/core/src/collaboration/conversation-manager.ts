@@ -5,6 +5,7 @@ import type {
   StartConversationInput,
 } from "./conversation-types.js";
 import { ConversationSchema } from "./conversation-types.js";
+import { CONVERSATION_DEFAULTS } from "../constants.js";
 
 /**
  * Manages the lifecycle of agent-to-agent conversations.
@@ -17,8 +18,9 @@ export class ConversationManager {
   private readonly defaultMaxTurns: number;
 
   constructor(options?: ConversationManagerOptions) {
-    this.maxActiveConversations = options?.maxActiveConversations ?? 0;
-    this.defaultMaxTurns = options?.defaultMaxTurns ?? 10;
+    this.maxActiveConversations =
+      options?.maxActiveConversations ?? CONVERSATION_DEFAULTS.MAX_ACTIVE_CONVERSATIONS;
+    this.defaultMaxTurns = options?.defaultMaxTurns ?? CONVERSATION_DEFAULTS.DEFAULT_MAX_TURNS;
   }
 
   startConversation(input: StartConversationInput): Conversation {

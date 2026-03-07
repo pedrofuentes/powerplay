@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 
 import { createWriteStream } from "node:fs";
-import {
-  Orchestrator,
-  TokenTracker,
-  createProvider,
-} from "@powerplay/core";
+import { Orchestrator, TokenTracker, createProvider } from "@powerplay/core";
 import { createStores, createSecuritySetup } from "./utils/setup.js";
 import {
   loadConfig,
