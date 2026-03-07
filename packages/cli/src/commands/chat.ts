@@ -1,6 +1,4 @@
 import { Command } from "commander";
-import { existsSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { loadEffectiveConfig, getTeamStore } from "../utils/config.js";
 import { resolveActiveTeam, resolveProviderOrWarn } from "../utils/resolve.js";
 import { checkDirectoryTrust } from "../utils/trust.js";
@@ -9,16 +7,10 @@ import { renderStream } from "../utils/stream-renderer.js";
 import { createInterface } from "node:readline/promises";
 import {
   Orchestrator,
-  TaskStore,
-  SessionStore,
-  KnowledgeStore,
-  QuestionStore,
-  DirectiveStore,
-  SecurityManager,
-  getDefaultSecurityPolicy,
   createProvider,
   type TeamConfig,
 } from "@powerplay/core";
+import { createStores, createSecuritySetup } from "../utils/setup.js";
 
 // ── Chat command────────────────────────────────────────────────────────────
 
@@ -78,36 +70,15 @@ export function createChatCommand(): Command {
           }
 
           // Create orchestrator for chat with full tool access
-          const taskStore = new TaskStore();
-          const sessionStore = new SessionStore();
-          const knowledgeStore = new KnowledgeStore();
-          const questionStore = new QuestionStore();
+          const { taskStore, sessionStore, knowledgeStore, questionStore, directiveStore } =
+            createStores();
           const provider = createProvider(providerConfig);
 
           // Security setup: mirror run command
-          const defaultPolicy = getDefaultSecurityPolicy();
-          const securityPolicy = config.security ?? defaultPolicy;
-          let workingDirectory = process.cwd();
-          if (config.devMode) {
-            const sandboxPath = config.sandboxPath
-              ? resolve(config.sandboxPath)
-              : resolve(process.cwd(), "sandbox");
-            if (!existsSync(sandboxPath)) {
-              mkdirSync(sandboxPath, { recursive: true });
-            }
-            workingDirectory = sandboxPath;
-            dim(`Dev mode: file operations sandboxed to ${workingDirectory}`);
-          }
-          const policyWithCwd = {
-            ...securityPolicy,
-            fileSystemPolicy: {
-              ...securityPolicy.fileSystemPolicy,
-              workingDirectory,
-            },
-          };
-          const securityManager = new SecurityManager({ policy: policyWithCwd });
+          const { securityManager, workingDirectory } = createSecuritySetup(config, {
+            onDevMode: (dir) => dim(`Dev mode: file operations sandboxed to ${dir}`),
+          });
 
-          const directiveStore = new DirectiveStore();
           const orchestrator = new Orchestrator({
             team,
             provider,

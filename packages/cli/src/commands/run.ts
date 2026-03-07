@@ -1,5 +1,3 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { Command } from "commander";
 import chalk from "chalk";
@@ -18,13 +16,10 @@ import { renderStream } from "../utils/stream-renderer.js";
 import { delegateToWorker } from "../utils/jobs.js";
 import { JobStore, isProcessAlive } from "../utils/jobs.js";
 import { resolveAgentDisplay } from "../utils/agent-resolver.js";
+import { createStores, createSecuritySetup } from "../utils/setup.js";
 import {
   Orchestrator,
   TaskStore,
-  SessionStore,
-  KnowledgeStore,
-  QuestionStore,
-  DirectiveStore,
   createProvider,
   TokenTracker,
   type OrchestratorEvent,
@@ -33,8 +28,6 @@ import {
   type TaskStatus,
   type Task,
   type ExecutionCostEstimate,
-  SecurityManager,
-  getDefaultSecurityPolicy,
   estimateExecutionCost,
   resolveModelPricing,
 } from "@powerplay/core";
@@ -333,37 +326,15 @@ export function createRunCommand(): Command {
 
           console.log();
 
-          const taskStore = new TaskStore();
-          const sessionStore = new SessionStore();
-          const knowledgeStore = new KnowledgeStore();
+          const { taskStore, sessionStore, knowledgeStore, questionStore, directiveStore } =
+            createStores();
           const provider = createProvider(providerConfig);
 
           // Create security manager from config
-          const defaultPolicy = getDefaultSecurityPolicy();
-          const securityPolicy = config.security ?? defaultPolicy;
-          // Ensure working directory is set — use sandbox in dev mode
-          let workingDirectory = process.cwd();
-          if (config.devMode) {
-            const sandboxPath = config.sandboxPath
-              ? resolve(config.sandboxPath)
-              : resolve(process.cwd(), "sandbox");
-            if (!existsSync(sandboxPath)) {
-              mkdirSync(sandboxPath, { recursive: true });
-            }
-            workingDirectory = sandboxPath;
-            dim(`Dev mode: file operations sandboxed to ${workingDirectory}`);
-          }
-          const policyWithCwd = {
-            ...securityPolicy,
-            fileSystemPolicy: {
-              ...securityPolicy.fileSystemPolicy,
-              workingDirectory,
-            },
-          };
-          const securityManager = new SecurityManager({ policy: policyWithCwd });
+          const { securityManager, workingDirectory } = createSecuritySetup(config, {
+            onDevMode: (dir) => dim(`Dev mode: file operations sandboxed to ${dir}`),
+          });
 
-          const questionStore = new QuestionStore();
-          const directiveStore = new DirectiveStore();
           const questionTimeoutSec = config.questionTimeout ?? 300;
 
           const orchestrator = new Orchestrator({

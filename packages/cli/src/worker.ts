@@ -1,19 +1,12 @@
 #!/usr/bin/env node
 
-import { createWriteStream, existsSync, mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { createWriteStream } from "node:fs";
 import {
   Orchestrator,
-  TaskStore,
-  SessionStore,
-  KnowledgeStore,
-  QuestionStore,
-  DirectiveStore,
   TokenTracker,
-  SecurityManager,
-  getDefaultSecurityPolicy,
   createProvider,
 } from "@powerplay/core";
+import { createStores, createSecuritySetup } from "./utils/setup.js";
 import {
   loadConfig,
   getTeamStore,
@@ -83,10 +76,8 @@ async function main(): Promise<void> {
     }
 
     const provider = createProvider(providerConfig);
-    const taskStore = new TaskStore();
-    const sessionStore = new SessionStore();
-    const knowledgeStore = new KnowledgeStore();
-    const questionStore = new QuestionStore();
+    const { taskStore, sessionStore, knowledgeStore, questionStore, directiveStore } =
+      createStores();
 
     // Budget: use project budget if available
     const projectConfig = hasProjectConfig() ? loadProjectConfig() : null;
@@ -98,32 +89,13 @@ async function main(): Promise<void> {
     tokenTracker = new TokenTracker(effectiveBudget);
 
     // Security: mirror run command's setup
-    const defaultPolicy = getDefaultSecurityPolicy();
-    const securityPolicy = config.security ?? defaultPolicy;
-    let workingDirectory = process.cwd();
-    if (config.devMode) {
-      const sandboxPath = config.sandboxPath
-        ? resolve(config.sandboxPath)
-        : resolve(process.cwd(), "sandbox");
-      if (!existsSync(sandboxPath)) {
-        mkdirSync(sandboxPath, { recursive: true });
-      }
-      workingDirectory = sandboxPath;
-      log(`Dev mode: file operations sandboxed to ${workingDirectory}`);
-    }
-    const policyWithCwd = {
-      ...securityPolicy,
-      fileSystemPolicy: {
-        ...securityPolicy.fileSystemPolicy,
-        workingDirectory,
-      },
-    };
-    const securityManager = new SecurityManager({ policy: policyWithCwd });
+    const { securityManager, workingDirectory } = createSecuritySetup(config, {
+      onDevMode: (dir) => log(`Dev mode: file operations sandboxed to ${dir}`),
+    });
 
     const questionTimeoutSec =
       typeof config.questionTimeout === "number" ? config.questionTimeout : 300;
 
-    const directiveStore = new DirectiveStore();
     const workerTrustMode = (args.trustMode as "full" | "read-only" | undefined) ?? "full";
     const orchestrator = new Orchestrator({
       team,
