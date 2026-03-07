@@ -129,6 +129,24 @@ export class AgentExecutor {
     return session;
   }
 
+  /**
+   * Creates a guaranteed-fresh session with no persisted history.
+   * Used for chat sessions that must be independent from task execution sessions.
+   */
+  createFreshSession(agent: AgentDefinition): AgentSession {
+    const now = new Date();
+    const session: AgentSession = {
+      id: nanoid(),
+      agentId: agent.id,
+      agentDefinition: agent,
+      history: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.sessions.set(session.id, session);
+    return session;
+  }
+
   getSession(sessionId: string): AgentSession | undefined {
     return this.sessions.get(sessionId);
   }

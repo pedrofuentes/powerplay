@@ -900,7 +900,7 @@ describe("Orchestrator", () => {
       };
     }
 
-    it("resumes an existing agent session from SessionStore", async () => {
+    it("creates a fresh chat session even when persisted task session exists", async () => {
       const store = makeResumeSessionStore("dev-1", "persisted-session-abc");
       const resumeOrch = new Orchestrator({
         team: makeTeamConfig(),
@@ -910,16 +910,16 @@ describe("Orchestrator", () => {
 
       mockCreate.mockResolvedValueOnce(makeTextResponse("Continued conversation"));
 
-      // This should NOT throw "Session not found"
+      // Chat should work without throwing, using a fresh session
       const response = await resumeOrch.chatWithAgent("dev-1", "Continue our chat");
       expect(response).toBe("Continued conversation");
 
-      // Should include prior conversation history
+      // Chat uses a fresh session — should NOT carry persisted task history
       const callArgs = mockCreate.mock.calls.at(-1)?.[0];
-      expect(callArgs.messages.length).toBeGreaterThan(1);
+      expect(callArgs.messages.length).toBe(1);
     });
 
-    it("resumes an existing agent session for streaming chat", async () => {
+    it("creates a fresh streaming chat session even when persisted task session exists", async () => {
       const store = makeResumeSessionStore("dev-1", "persisted-session-xyz");
       const resumeOrch = new Orchestrator({
         team: makeTeamConfig(),
@@ -929,7 +929,7 @@ describe("Orchestrator", () => {
 
       mockStream.mockReturnValueOnce(makeRawStreamEvents("Continued!"));
 
-      // This should NOT throw "Session not found"
+      // Streaming chat should work without throwing, using a fresh session
       const events = await collectEvents(resumeOrch.streamChatWithAgent("dev-1", "Continue"));
       const text = extractText(events);
       expect(text).toContain("Continued!");

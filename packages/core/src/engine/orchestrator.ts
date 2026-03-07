@@ -246,6 +246,7 @@ export class Orchestrator {
   private listeners: Set<(event: OrchestratorEvent) => void> = new Set();
   private plannedTasks: Task[] = [];
   private agentSessions: Map<string, string> = new Map(); // agentId -> sessionId
+  private chatSessions: Map<string, string> = new Map(); // agentId -> chat sessionId
   private taskStore?: TaskStore;
   private knowledgeStore?: KnowledgeStore;
   private directiveStore?: DirectiveStore;
@@ -615,6 +616,25 @@ export class Orchestrator {
       const session = this.executor.createSession(agent);
       sessionId = session.id;
       this.agentSessions.set(agent.id, sessionId);
+    }
+    return sessionId;
+  }
+
+  /**
+   * Ensures an agent has a dedicated chat session, separate from the task execution session.
+   * Chat sessions are independent to prevent task execution history from contaminating
+   * conversational responses when the VP/Director chats with a busy agent.
+   */
+  private ensureChatSession(agent: AgentDefinition): string {
+    let sessionId = this.chatSessions.get(agent.id);
+    if (!sessionId) {
+      const session = this.executor.createFreshSession(agent);
+      sessionId = session.id;
+      this.chatSessions.set(agent.id, sessionId);
+    } else if (!this.executor.getSession(sessionId)) {
+      const session = this.executor.createFreshSession(agent);
+      sessionId = session.id;
+      this.chatSessions.set(agent.id, sessionId);
     }
     return sessionId;
   }
@@ -2693,9 +2713,9 @@ Provide a detailed result of your work.`;
       throw new AgentNotFoundError(agentId);
     }
 
-    let sessionId = this.agentSessions.get(agentId);
+    let sessionId = this.chatSessions.get(agentId);
     const isNewSession = !sessionId;
-    sessionId = this.ensureAgentSession(member.agent);
+    sessionId = this.ensureChatSession(member.agent);
 
     // Audit the agent interaction
     this.auditAgentInteraction(agentId, "chat", {
@@ -2709,10 +2729,12 @@ Provide a detailed result of your work.`;
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
-      const chatGuidance = `\nWhen chatting, respond in natural language. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond conversationally.\n`;
+      const chatGuidance = `\n[Chat mode] The VP/Director is chatting with you directly. Respond conversationally and helpfully — this is a conversation, not a task assignment. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond in natural language.\n`;
       const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
+      } else {
+        prompt = `${chatGuidance}\n${message}`;
       }
     }
 
@@ -2761,9 +2783,9 @@ Provide a detailed result of your work.`;
       throw new AgentNotFoundError(agentId);
     }
 
-    let sessionId = this.agentSessions.get(agentId);
+    let sessionId = this.chatSessions.get(agentId);
     const isNewSession = !sessionId;
-    sessionId = this.ensureAgentSession(member.agent);
+    sessionId = this.ensureChatSession(member.agent);
 
     // Inject team + task context on first interaction
     let prompt = message;
@@ -2772,10 +2794,12 @@ Provide a detailed result of your work.`;
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
-      const chatGuidance = `\nWhen chatting, respond in natural language. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond conversationally.\n`;
+      const chatGuidance = `\n[Chat mode] The VP/Director is chatting with you directly. Respond conversationally and helpfully — this is a conversation, not a task assignment. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond in natural language.\n`;
       const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
+      } else {
+        prompt = `${chatGuidance}\n${message}`;
       }
     }
 
