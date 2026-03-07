@@ -5,11 +5,7 @@ import { checkDirectoryTrust } from "../utils/trust.js";
 import { header, success, error, info, warn, dim } from "../utils/output.js";
 import { renderStream } from "../utils/stream-renderer.js";
 import { createInterface } from "node:readline/promises";
-import {
-  Orchestrator,
-  createProvider,
-  type TeamConfig,
-} from "@powerplay/core";
+import { Orchestrator, createProvider, type TeamConfig } from "@powerplay/core";
 import { createStores, createSecuritySetup } from "../utils/setup.js";
 
 // ── Chat command────────────────────────────────────────────────────────────

@@ -40,6 +40,17 @@ import { resolveModelPricing, calculateCost, type ModelPricing } from "./model-p
 import { Scratchpad } from "../collaboration/scratchpad.js";
 import { ConversationManager } from "../collaboration/conversation-manager.js";
 import { ConversationExecutor } from "../collaboration/conversation-executor.js";
+import {
+  SendMessageInputSchema,
+  ScratchpadWriteInputSchema,
+  ScratchpadReadInputSchema,
+  ScratchpadAppendInputSchema,
+  StartConversationInputSchema,
+  GetConversationInputSchema,
+  EndConversationInputSchema,
+  zodFirstIssue,
+} from "./tool-schemas.js";
+import { ORCHESTRATOR_DEFAULTS, MESSAGE_DEFAULTS } from "../constants.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -298,16 +309,16 @@ export class Orchestrator {
       team = teamOrOptions as TeamConfig;
       resolvedApiKey = apiKey;
       // Use defaults for all safeguard limits
-      this.maxManagerIterations = 20;
-      this.maxTasksPerPlan = 25;
-      this.maxTokensPerTask = 100_000;
-      this.maxConcurrentTasks = 5;
-      this.maxMessagesPerAgentPerTask = 10;
-      this.maxSessionResumeTokens = 50_000;
-      this.circuitBreakerThreshold = 5;
-      this.maxDiskUsageMB = 500;
-      this.maxQuestionsPerAgentPerTask = 3;
-      this.userQuestionTimeoutMs = 300_000;
+      this.maxManagerIterations = ORCHESTRATOR_DEFAULTS.MAX_MANAGER_ITERATIONS;
+      this.maxTasksPerPlan = ORCHESTRATOR_DEFAULTS.MAX_TASKS_PER_PLAN;
+      this.maxTokensPerTask = ORCHESTRATOR_DEFAULTS.MAX_TOKENS_PER_TASK;
+      this.maxConcurrentTasks = ORCHESTRATOR_DEFAULTS.MAX_CONCURRENT_TASKS;
+      this.maxMessagesPerAgentPerTask = ORCHESTRATOR_DEFAULTS.MAX_MESSAGES_PER_AGENT_PER_TASK;
+      this.maxSessionResumeTokens = ORCHESTRATOR_DEFAULTS.MAX_SESSION_RESUME_TOKENS;
+      this.circuitBreakerThreshold = ORCHESTRATOR_DEFAULTS.CIRCUIT_BREAKER_THRESHOLD;
+      this.maxDiskUsageMB = ORCHESTRATOR_DEFAULTS.MAX_DISK_USAGE_MB;
+      this.maxQuestionsPerAgentPerTask = ORCHESTRATOR_DEFAULTS.MAX_QUESTIONS_PER_AGENT_PER_TASK;
+      this.userQuestionTimeoutMs = ORCHESTRATOR_DEFAULTS.USER_QUESTION_TIMEOUT_MS;
       this.circuitBreaker = new CircuitBreaker({ threshold: this.circuitBreakerThreshold });
     } else {
       // New signature: constructor(options)
@@ -327,21 +338,29 @@ export class Orchestrator {
       this.modelPricing = options.modelPricing;
 
       // Store cost safeguard limits
-      this.maxManagerIterations = options.maxManagerIterations ?? 20;
-      this.maxTasksPerPlan = options.maxTasksPerPlan ?? 25;
-      this.maxTokensPerTask = options.maxTokensPerTask ?? 100_000;
-      this.maxConcurrentTasks = options.maxConcurrentTasks ?? 5;
-      this.maxMessagesPerAgentPerTask = options.maxMessagesPerAgentPerTask ?? 10;
-      this.maxSessionResumeTokens = options.maxSessionResumeTokens ?? 50_000;
-      this.circuitBreakerThreshold = options.circuitBreakerThreshold ?? 5;
-      this.maxDiskUsageMB = options.maxDiskUsageMB ?? 500;
+      this.maxManagerIterations =
+        options.maxManagerIterations ?? ORCHESTRATOR_DEFAULTS.MAX_MANAGER_ITERATIONS;
+      this.maxTasksPerPlan = options.maxTasksPerPlan ?? ORCHESTRATOR_DEFAULTS.MAX_TASKS_PER_PLAN;
+      this.maxTokensPerTask = options.maxTokensPerTask ?? ORCHESTRATOR_DEFAULTS.MAX_TOKENS_PER_TASK;
+      this.maxConcurrentTasks =
+        options.maxConcurrentTasks ?? ORCHESTRATOR_DEFAULTS.MAX_CONCURRENT_TASKS;
+      this.maxMessagesPerAgentPerTask =
+        options.maxMessagesPerAgentPerTask ?? ORCHESTRATOR_DEFAULTS.MAX_MESSAGES_PER_AGENT_PER_TASK;
+      this.maxSessionResumeTokens =
+        options.maxSessionResumeTokens ?? ORCHESTRATOR_DEFAULTS.MAX_SESSION_RESUME_TOKENS;
+      this.circuitBreakerThreshold =
+        options.circuitBreakerThreshold ?? ORCHESTRATOR_DEFAULTS.CIRCUIT_BREAKER_THRESHOLD;
+      this.maxDiskUsageMB = options.maxDiskUsageMB ?? ORCHESTRATOR_DEFAULTS.MAX_DISK_USAGE_MB;
       this.circuitBreaker = new CircuitBreaker({ threshold: this.circuitBreakerThreshold });
 
       // User interaction options
       this.userInputCallback = options.userInputCallback;
       this.questionStore = options.questionStore;
-      this.maxQuestionsPerAgentPerTask = options.maxQuestionsPerAgentPerTask ?? 3;
-      this.userQuestionTimeoutMs = options.userQuestionTimeoutMs ?? 300_000;
+      this.maxQuestionsPerAgentPerTask =
+        options.maxQuestionsPerAgentPerTask ??
+        ORCHESTRATOR_DEFAULTS.MAX_QUESTIONS_PER_AGENT_PER_TASK;
+      this.userQuestionTimeoutMs =
+        options.userQuestionTimeoutMs ?? ORCHESTRATOR_DEFAULTS.USER_QUESTION_TIMEOUT_MS;
 
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
@@ -917,7 +936,7 @@ export class Orchestrator {
     return `\nRelevant context from previous work:\n${context}\n`;
   }
 
-  private static readonly MAX_INJECTED_MESSAGES = 20;
+  private static readonly MAX_INJECTED_MESSAGES = MESSAGE_DEFAULTS.MAX_INJECTED_MESSAGES;
 
   /**
    * Build message context for an agent by fetching unread messages and marking them as read.
@@ -1000,7 +1019,9 @@ export class Orchestrator {
 
     if (teammates.length === 0) return "";
 
-    const memberLines = teammates.map((t) => `- ${t.name} (${t.role.title}, id: ${t.id})`);
+    const memberLines = teammates.map(
+      (t) => `- ${t.name} (${t.role?.title ?? "team member"}, id: ${t.id})`,
+    );
 
     return `
 🏢 You are ${agentName} (${agentRole}) on team "${this.team.name}".
@@ -1071,7 +1092,8 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
     return `\n📋 Your current tasks:\n${lines.join("\n")}\n`;
   }
 
-  private static readonly MAX_RECENT_ACTIVITY_MESSAGES = 5;
+  private static readonly MAX_RECENT_ACTIVITY_MESSAGES =
+    MESSAGE_DEFAULTS.MAX_RECENT_ACTIVITY_MESSAGES;
 
   /**
    * Build task execution context for chat by reading the agent's persisted task session.
@@ -1333,9 +1355,11 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
           });
         }
 
-        const msgType = (input.type as string) ?? "chat";
-        const recipientId = input.to as string;
-        const content = input.content as string;
+        const parsed = SendMessageInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const { to: recipientId, content, type: msgType } = parsed.data;
 
         // Publish the message to the bus
         const message = this.messageBus.publish({
@@ -1343,7 +1367,7 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
           to: recipientId,
           channel: `${this.team.id}-comms`,
           content,
-          type: msgType as "chat" | "status_update" | "result" | "help_request",
+          type: msgType,
         });
         this.agentMessageCounts.set(agentId, currentCount + 1);
         this.emit({ type: "message", from: agentId, to: recipientId, content });
@@ -1387,12 +1411,12 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       case "scratchpad_write": {
+        const parsed = ScratchpadWriteInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
         try {
-          const section = this.scratchpad.write(
-            input.section as string,
-            input.content as string,
-            agentId,
-          );
+          const section = this.scratchpad.write(parsed.data.section, parsed.data.content, agentId);
           return JSON.stringify({ success: true, section: section.name, version: section.version });
         } catch (err) {
           return JSON.stringify({ success: false, error: (err as Error).message });
@@ -1400,7 +1424,11 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       case "scratchpad_read": {
-        const sectionName = input.section as string | undefined;
+        const parsed = ScratchpadReadInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const sectionName = parsed.data.section;
         if (sectionName) {
           const section = this.scratchpad.read(sectionName);
           if (!section) {
@@ -1429,12 +1457,12 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       case "scratchpad_append": {
+        const parsed = ScratchpadAppendInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
         try {
-          const section = this.scratchpad.append(
-            input.section as string,
-            input.content as string,
-            agentId,
-          );
+          const section = this.scratchpad.append(parsed.data.section, parsed.data.content, agentId);
           return JSON.stringify({ success: true, section: section.name, version: section.version });
         } catch (err) {
           return JSON.stringify({ success: false, error: (err as Error).message });
@@ -1447,10 +1475,11 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       case "start_conversation": {
-        const recipientId = input.to as string;
-        const topic = input.topic as string;
-        const message = input.message as string;
-        const maxTurns = input.maxTurns as number | undefined;
+        const parsed = StartConversationInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const { to: recipientId, topic, message, maxTurns } = parsed.data;
 
         // Validate recipient exists
         const recipient = this.team.members.find((m) => m.agent.id === recipientId);
@@ -1513,7 +1542,11 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       case "get_conversation": {
-        const convId = input.conversationId as string;
+        const parsed = GetConversationInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const convId = parsed.data.conversationId;
         const conv = this.conversationManager.getConversation(convId);
         if (!conv) {
           return JSON.stringify({
@@ -1540,7 +1573,11 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
       }
 
       case "end_conversation": {
-        const endConvId = input.conversationId as string;
+        const parsed = EndConversationInputSchema.safeParse(input);
+        if (!parsed.success) {
+          return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
+        }
+        const endConvId = parsed.data.conversationId;
         try {
           const ended = this.conversationManager.endConversation(endConvId);
           return JSON.stringify({
@@ -2525,9 +2562,11 @@ Please provide a concise, helpful answer.`;
 
     const prompt = `Execute the following task:
 
-Title: ${task.title}
-Description: ${task.description}
-Priority: ${task.priority ?? "medium"}
+<task>
+<title>${task.title}</title>
+<description>${task.description}</description>
+<priority>${task.priority ?? "medium"}</priority>
+</task>
 ${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
 Provide a detailed result of your work.`;
 
@@ -2669,9 +2708,11 @@ Provide a detailed result of your work.`;
 
     const prompt = `Execute the following task:
 
-Title: ${task.title}
-Description: ${task.description}
-Priority: ${task.priority ?? "medium"}
+<task>
+<title>${task.title}</title>
+<description>${task.description}</description>
+<priority>${task.priority ?? "medium"}</priority>
+</task>
 ${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
 Provide a detailed result of your work.`;
 

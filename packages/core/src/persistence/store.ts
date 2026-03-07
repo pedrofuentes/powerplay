@@ -24,6 +24,18 @@ function getDefaultDataDir(): string {
 }
 
 /**
+ * Options for JsonStore construction.
+ */
+export interface JsonStoreOptions<T> {
+  /**
+   * Optional validator function called on every deserialized entity.
+   * Should return the validated entity (potentially with defaults applied)
+   * or throw if validation fails. Corrupt entities are logged and skipped.
+   */
+  validator?: (data: unknown) => T;
+}
+
+/**
  * JSON file-based persistence layer with in-memory caching.
  * Each entity is stored as a separate JSON file, with atomic writes via temp-file rename.
  * @public
@@ -31,10 +43,21 @@ function getDefaultDataDir(): string {
 export class JsonStore<T extends { id: string }> {
   private dir: string;
   private cache: Map<string, T> | null = null;
+  private readonly validator?: (data: unknown) => T;
 
-  constructor(collection: string, basePath?: string) {
+  constructor(collection: string, basePath?: string, options?: JsonStoreOptions<T>) {
     this.dir = join(basePath ?? getDefaultDataDir(), collection);
+    this.validator = options?.validator;
     mkdirSync(this.dir, { recursive: true });
+  }
+
+  /** Parse and optionally validate a deserialized entity. */
+  private parseEntity(raw: string): T {
+    const parsed = JSON.parse(raw, dateReviver);
+    if (this.validator) {
+      return this.validator(parsed);
+    }
+    return parsed as T;
   }
 
   save(entity: T): void {
@@ -67,7 +90,7 @@ export class JsonStore<T extends { id: string }> {
     if (!existsSync(filePath)) return null;
     try {
       const content = readFileSync(filePath, "utf-8");
-      const entity = JSON.parse(content, dateReviver) as T;
+      const entity = this.parseEntity(content);
       // Update cache with fresh data
       if (this.cache) {
         this.cache.set(id, entity);
@@ -88,7 +111,7 @@ export class JsonStore<T extends { id: string }> {
     for (const file of files) {
       try {
         const content = readFileSync(join(this.dir, file), "utf-8");
-        const entity = JSON.parse(content, dateReviver) as T;
+        const entity = this.parseEntity(content);
         this.cache.set(entity.id, entity);
       } catch (err) {
         logger.warn("Skipping corrupt store file", { file, error: String(err) });
@@ -153,7 +176,7 @@ export class JsonStore<T extends { id: string }> {
     const filePath = join(this.dir, `${this.sanitizeId(id)}.json`);
     try {
       const content = await readFile(filePath, "utf-8");
-      const entity = JSON.parse(content, dateReviver) as T;
+      const entity = this.parseEntity(content);
       if (this.cache) {
         this.cache.set(id, entity);
       }
@@ -175,7 +198,7 @@ export class JsonStore<T extends { id: string }> {
       for (const file of files) {
         try {
           const content = await readFile(join(this.dir, file), "utf-8");
-          const entity = JSON.parse(content, dateReviver) as T;
+          const entity = this.parseEntity(content);
           this.cache.set(entity.id, entity);
         } catch (err) {
           logger.warn("Skipping corrupt store file", { file, error: String(err) });

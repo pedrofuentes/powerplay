@@ -50,14 +50,16 @@ export class ConversationExecutor {
       throw new Error(`Conversation "${conversationId}" not found.`);
     }
 
-    // Create isolated sessions for both agents
-    const sessionA = this.executor.createSession(agentA);
-    const sessionB = this.executor.createSession(agentB);
-
+    let sessionA: { id: string } | undefined;
+    let sessionB: { id: string } | undefined;
     let totalInputTokens = 0;
     let totalOutputTokens = 0;
 
     try {
+      // Create isolated sessions for both agents inside try for safe cleanup
+      sessionA = this.executor.createSession(agentA);
+      sessionB = this.executor.createSession(agentB);
+
       // The conversation already has the initiator's first message.
       // We need to alternate: participant responds, then initiator, etc.
       while (conv.status === "active" || conv.status === "waiting_reply") {
@@ -104,9 +106,9 @@ export class ConversationExecutor {
         // Already completed/cancelled
       }
     } finally {
-      // Clean up isolated sessions
-      this.executor.endSession(sessionA.id);
-      this.executor.endSession(sessionB.id);
+      // Clean up isolated sessions (guard for cases where creation failed)
+      if (sessionA) this.executor.endSession(sessionA.id);
+      if (sessionB) this.executor.endSession(sessionB.id);
     }
 
     return {
