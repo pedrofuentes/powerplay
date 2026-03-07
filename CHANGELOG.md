@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Fix chat session contamination when agent is working on a task** — `chatWithAgent` and `streamChatWithAgent` now use dedicated chat sessions separate from task execution sessions. Previously, chat reused the agent's task session (via `agentSessions`), causing the AI to respond with internal task monologue instead of conversational replies when the agent was busy. Chat sessions are now created fresh via `createFreshSession()` to avoid resuming persisted task history, while still injecting task awareness (current tasks, messages, teammates) on the first message. Chat guidance enhanced with `[Chat mode]` prefix for clearer mode signaling.
+- **Add chat session persistence across CLI invocations** — Chat sessions now persist to disk and resume when `pp chat` is run again, giving agents conversational continuity for long-running teams. Added `purpose` field (`"chat"` | `"task"`) to `PersistedSession` to distinguish session types. Task session resume logic explicitly excludes chat sessions (and vice versa) to prevent cross-contamination. Backward compatible — old sessions without `purpose` default to `"task"`.
+- **Add task execution awareness in chat** — When chatting with an agent that has an active task session, the agent now sees a summary of its recent task execution activity (last 5 assistant messages from the persisted task session). This gives the agent awareness of what it's been doing in the background worker without leaking raw task execution history into the chat conversation.
 
 ### Security
 

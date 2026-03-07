@@ -91,46 +91,44 @@ function makeTextResponse(text: string) {
  * This simulates an agent that was previously running a task (like in a background worker).
  */
 function makeTaskSessionStore(agentId: string, sessionId: string) {
+  const taskSession = {
+    id: sessionId,
+    agentId,
+    teamId: "team-1",
+    messages: [
+      {
+        role: "user" as const,
+        content:
+          "Execute the following task:\n\nTitle: Write PRD for feature X\nDescription: Create a comprehensive PRD\nPriority: high\n\nProvide a detailed result of your work.",
+      },
+      {
+        role: "assistant" as const,
+        content:
+          "I'll start working on the PRD for feature X. Let me first outline the key sections...",
+      },
+      {
+        role: "user" as const,
+        content: 'Tool scratchpad_write (id: tool-1): Successfully wrote to scratchpad "prd-draft"',
+      },
+      {
+        role: "assistant" as const,
+        content:
+          "I've written the initial draft to the scratchpad. Now let me continue with the user stories section...",
+      },
+    ],
+    purpose: "task" as const,
+    status: "active" as const,
+    createdAt: new Date("2025-01-01"),
+    updatedAt: new Date("2025-01-02"),
+  };
+
   return {
     save: vi.fn(),
-    get: vi.fn(),
-    list: vi.fn(() => []),
-    listByTeam: vi.fn(() => []),
+    get: vi.fn((id: string) => (id === sessionId ? taskSession : null)),
+    list: vi.fn(() => [taskSession]),
+    listByTeam: vi.fn(() => [taskSession]),
     listByAgent: vi.fn((id: string) => {
-      if (id === agentId) {
-        return [
-          {
-            id: sessionId,
-            agentId,
-            teamId: "team-1",
-            messages: [
-              {
-                role: "user",
-                content:
-                  "Execute the following task:\n\nTitle: Write PRD for feature X\nDescription: Create a comprehensive PRD\nPriority: high\n\nProvide a detailed result of your work.",
-              },
-              {
-                role: "assistant",
-                content:
-                  "I'll start working on the PRD for feature X. Let me first outline the key sections...",
-              },
-              {
-                role: "user",
-                content:
-                  'Tool scratchpad_write (id: tool-1): Successfully wrote to scratchpad "prd-draft"',
-              },
-              {
-                role: "assistant",
-                content:
-                  "I've written the initial draft to the scratchpad. Now let me continue with the user stories section...",
-              },
-            ],
-            status: "active" as const,
-            createdAt: new Date("2025-01-01"),
-            updatedAt: new Date("2025-01-02"),
-          },
-        ];
-      }
+      if (id === agentId) return [taskSession];
       return [];
     }),
     delete: vi.fn(),
@@ -400,6 +398,295 @@ describe("Chat session isolation", () => {
 
       expect(capturedPrompt).toContain("Chat mode");
       expect(capturedPrompt).toContain("What's up?");
+    });
+  });
+
+  // ── Chat Session Persistence ──────────────────────────────────────────
+
+  describe("chat session persistence", () => {
+    /**
+     * Create a SessionStore mock that returns a persisted CHAT session with conversation history.
+     * Simulates a previous `pp chat` invocation's persisted session.
+     */
+    function makeChatSessionStore(agentId: string, sessionId: string) {
+      return {
+        save: vi.fn(),
+        get: vi.fn((id: string) => {
+          if (id === sessionId) {
+            return {
+              id: sessionId,
+              agentId,
+              teamId: "team-1",
+              messages: [
+                { role: "user", content: "Hey, how are you?" },
+                { role: "assistant", content: "I'm doing great, working on the login page!" },
+              ],
+              purpose: "chat",
+              status: "paused" as const,
+              createdAt: new Date("2025-01-01"),
+              updatedAt: new Date("2025-01-02"),
+            };
+          }
+          return null;
+        }),
+        list: vi.fn(() => []),
+        listByTeam: vi.fn(() => []),
+        listByAgent: vi.fn((id: string) => {
+          if (id === agentId) {
+            return [
+              {
+                id: sessionId,
+                agentId,
+                teamId: "team-1",
+                messages: [
+                  { role: "user", content: "Hey, how are you?" },
+                  { role: "assistant", content: "I'm doing great, working on the login page!" },
+                ],
+                purpose: "chat",
+                status: "paused" as const,
+                createdAt: new Date("2025-01-01"),
+                updatedAt: new Date("2025-01-02"),
+              },
+            ];
+          }
+          return [];
+        }),
+        delete: vi.fn(),
+        clear: vi.fn(),
+      };
+    }
+
+    /**
+     * SessionStore with both a task session and a chat session for the same agent.
+     */
+    function makeDualSessionStore(agentId: string) {
+      const taskSession = {
+        id: "task-session-1",
+        agentId,
+        teamId: "team-1",
+        messages: [
+          {
+            role: "user" as const,
+            content:
+              "Execute the following task:\n\nTitle: Build login\nDescription: Create login page\nPriority: high\n\nProvide a detailed result of your work.",
+          },
+          { role: "assistant" as const, content: "I'll start building the login page." },
+        ],
+        purpose: "task" as const,
+        status: "paused" as const,
+        createdAt: new Date("2025-01-01"),
+        updatedAt: new Date("2025-01-03"),
+      };
+      const chatSession = {
+        id: "chat-session-1",
+        agentId,
+        teamId: "team-1",
+        messages: [
+          { role: "user" as const, content: "How's the login going?" },
+          { role: "assistant" as const, content: "Making good progress!" },
+        ],
+        purpose: "chat" as const,
+        status: "paused" as const,
+        createdAt: new Date("2025-01-02"),
+        updatedAt: new Date("2025-01-04"),
+      };
+
+      return {
+        save: vi.fn(),
+        get: vi.fn((id: string) => {
+          if (id === "task-session-1") return taskSession;
+          if (id === "chat-session-1") return chatSession;
+          return null;
+        }),
+        list: vi.fn(() => [taskSession, chatSession]),
+        listByTeam: vi.fn(() => [taskSession, chatSession]),
+        listByAgent: vi.fn((id: string) => {
+          if (id === agentId) return [taskSession, chatSession];
+          return [];
+        }),
+        delete: vi.fn(),
+        clear: vi.fn(),
+      };
+    }
+
+    it("resumes a persisted chat session across orchestrator instances", async () => {
+      const store = makeChatSessionStore("dev-1", "chat-session-abc");
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Welcome back!"));
+
+      await orchestrator.chatWithAgent("dev-1", "I'm back!");
+
+      // Should have conversation history from the persisted chat session
+      const callArgs = mockCreate.mock.calls[0][0];
+      const allContent = callArgs.messages.map((m: { content: string }) => m.content).join(" ");
+
+      expect(allContent).toContain("Hey, how are you?");
+      expect(allContent).toContain("working on the login page");
+      expect(allContent).toContain("I'm back!");
+    });
+
+    it("chat and task sessions coexist without interference", async () => {
+      const store = makeDualSessionStore("dev-1");
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+      prepareTask(orchestrator, "dev-1", "Build login", "in_progress");
+      const task = orchestrator.getTaskBoard().listTasks()[0];
+
+      // Chat should use chat session (with chat history)
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Chat reply"));
+      await orchestrator.chatWithAgent("dev-1", "Hey!");
+
+      const chatArgs = mockCreate.mock.calls[0][0];
+      const chatContent = chatArgs.messages.map((m: { content: string }) => m.content).join(" ");
+      expect(chatContent).toContain("How's the login going?"); // chat history
+      expect(chatContent).not.toContain("Execute the following task"); // no task history
+
+      // Task should use task session (with task history)
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Task done"));
+      await orchestrator.runTask(task.id);
+
+      const taskArgs = mockCreate.mock.calls[1][0];
+      const taskContent = taskArgs.messages.map((m: { content: string }) => m.content).join(" ");
+      expect(taskContent).toContain("Execute the following task"); // task execution
+      expect(taskContent).not.toContain("Hey!"); // no chat messages
+    });
+
+    it("task session resume ignores chat-purpose sessions", async () => {
+      // Only a chat session exists — task execution should NOT resume it
+      const store = makeChatSessionStore("dev-1", "chat-only-session");
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+      prepareTask(orchestrator, "dev-1", "Build feature", "in_progress");
+      const task = orchestrator.getTaskBoard().listTasks()[0];
+
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Starting fresh task."));
+      await orchestrator.runTask(task.id);
+
+      // Task execution should have a fresh session (no chat history)
+      const callArgs = mockCreate.mock.calls[0][0];
+      expect(callArgs.messages.length).toBe(1); // only the task prompt
+      const content = callArgs.messages[0].content;
+      expect(content).toContain("Execute the following task");
+      expect(content).not.toContain("Hey, how are you?"); // no chat history
+    });
+
+    it("old sessions without purpose field are treated as task sessions", async () => {
+      // Legacy session with no purpose field
+      const store = {
+        save: vi.fn(),
+        get: vi.fn(),
+        list: vi.fn(() => []),
+        listByTeam: vi.fn(() => []),
+        listByAgent: vi.fn((id: string) => {
+          if (id === "dev-1") {
+            return [
+              {
+                id: "legacy-session",
+                agentId: "dev-1",
+                teamId: "team-1",
+                messages: [
+                  { role: "user", content: "Old task message" },
+                  { role: "assistant", content: "Old response" },
+                ],
+                // NO purpose field — legacy session
+                status: "paused" as const,
+                createdAt: new Date("2025-01-01"),
+                updatedAt: new Date("2025-01-02"),
+              },
+            ];
+          }
+          return [];
+        }),
+        delete: vi.fn(),
+        clear: vi.fn(),
+      };
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+
+      // Chat should NOT resume a legacy (no-purpose) session
+      mockCreate.mockResolvedValueOnce(makeTextResponse("Fresh chat!"));
+      await orchestrator.chatWithAgent("dev-1", "Hello");
+
+      const callArgs = mockCreate.mock.calls[0][0];
+      const allContent = callArgs.messages.map((m: { content: string }) => m.content).join(" ");
+      expect(allContent).not.toContain("Old task message");
+      expect(allContent).not.toContain("Old response");
+    });
+  });
+
+  // ── Task Execution Awareness ────────────────────────────────────────
+
+  describe("task execution awareness in chat", () => {
+    it("injects recent task execution activity into chat context", async () => {
+      const store = makeTaskSessionStore("dev-1", "task-session-activity");
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+      prepareTask(orchestrator, "dev-1", "Write PRD for feature X", "in_progress");
+
+      let capturedPrompt = "";
+      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
+        capturedPrompt = params.messages[params.messages.length - 1].content;
+        return makeTextResponse("I've been writing the PRD.");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "What have you been doing?");
+
+      // Should contain task execution activity from the persisted task session
+      expect(capturedPrompt).toContain("recent");
+      expect(capturedPrompt).toContain("PRD for feature X");
+    });
+
+    it("does not inject task execution context when agent has no task session", async () => {
+      // No persisted sessions at all
+      const orchestrator = new Orchestrator(makeTeamConfig(), "test-key");
+
+      let capturedPrompt = "";
+      mockCreate.mockImplementation(async (params: { messages: Array<{ content: string }> }) => {
+        capturedPrompt = params.messages[params.messages.length - 1].content;
+        return makeTextResponse("No tasks right now.");
+      });
+
+      await orchestrator.chatWithAgent("dev-1", "What's up?");
+
+      expect(capturedPrompt).not.toContain("recent");
+    });
+
+    it("shows task execution activity in streaming chat too", async () => {
+      const store = makeTaskSessionStore("dev-1", "task-session-stream-activity");
+      const orchestrator = new Orchestrator({
+        team: makeTeamConfig(),
+        apiKey: "test-key",
+        sessionStore: store as never,
+      });
+      prepareTask(orchestrator, "dev-1", "Write PRD for feature X", "in_progress");
+
+      let capturedPrompt = "";
+      mockStream.mockImplementation((params: { messages: Array<{ content: string }> }) => {
+        capturedPrompt = params.messages[params.messages.length - 1].content;
+        return makeRawStreamEvents("Working on it!");
+      });
+
+      await collectEvents(orchestrator.streamChatWithAgent("dev-1", "Status?"));
+
+      expect(capturedPrompt).toContain("recent");
+      expect(capturedPrompt).toContain("PRD for feature X");
     });
   });
 });

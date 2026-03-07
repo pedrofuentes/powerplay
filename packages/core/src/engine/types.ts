@@ -6,6 +6,8 @@ import type { AIProvider } from "./providers/types.js";
 import type { SessionStore } from "../persistence/sessions.js";
 import type { TokenTracker } from "./token-tracker.js";
 
+import type { SessionPurpose } from "../persistence/sessions.js";
+
 // ── Conversation ────────────────────────────────────────────────────────────
 
 export interface ConversationMessage {
@@ -20,6 +22,8 @@ export interface AgentSession {
   agentId: string;
   agentDefinition: AgentDefinition;
   history: ConversationMessage[];
+  /** Distinguishes chat sessions from task execution sessions. */
+  purpose?: SessionPurpose;
   createdAt: Date;
   updatedAt: Date;
 }
