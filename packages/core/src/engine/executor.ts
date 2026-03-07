@@ -72,7 +72,7 @@ export class AgentExecutor {
   // ── Session Management ──────────────────────────────────────────────────
 
   createSession(agent: AgentDefinition): AgentSession {
-    // Check for resumable persisted session
+    // Check for resumable persisted session (task sessions only)
     if (this.sessionStore && this.teamId) {
       const persisted = this.findResumableSession(agent.id);
       if (persisted) {
@@ -101,6 +101,7 @@ export class AgentExecutor {
           agentId: agent.id,
           agentDefinition: agent,
           history,
+          purpose: persisted.purpose ?? "task",
           createdAt: persisted.createdAt,
           updatedAt: persisted.updatedAt,
         };
@@ -122,6 +123,67 @@ export class AgentExecutor {
       agentId: agent.id,
       agentDefinition: agent,
       history: [],
+      purpose: "task",
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.sessions.set(session.id, session);
+    return session;
+  }
+
+  /**
+   * Creates a session, optionally resuming from a persisted session matching the given purpose.
+   * Falls back to a fresh session if no persisted session is found.
+   */
+  createSessionWithPurpose(agent: AgentDefinition, purpose: "chat" | "task"): AgentSession {
+    if (this.sessionStore && this.teamId) {
+      const persisted = this.findResumableSession(agent.id, purpose);
+      if (persisted) {
+        let history = persisted.messages;
+
+        if (this.maxSessionResumeTokens > 0 && history.length > 0) {
+          const systemPrompt = this.buildSystemPrompt(agent);
+          const estimatedTokens = this.memoryManager.estimateHistoryTokens(history, systemPrompt);
+          if (estimatedTokens > this.maxSessionResumeTokens) {
+            const trimmed: typeof history = [];
+            let tokenCount = this.memoryManager.estimateTokens(systemPrompt);
+            for (let i = history.length - 1; i >= 0; i--) {
+              const msgTokens = this.memoryManager.estimateTokens(history[i].content) + 4;
+              if (tokenCount + msgTokens > this.maxSessionResumeTokens) break;
+              tokenCount += msgTokens;
+              trimmed.unshift(history[i]);
+            }
+            history = trimmed;
+          }
+        }
+
+        const session: AgentSession = {
+          id: persisted.id,
+          agentId: agent.id,
+          agentDefinition: agent,
+          history,
+          purpose,
+          createdAt: persisted.createdAt,
+          updatedAt: persisted.updatedAt,
+        };
+        this.sessions.set(session.id, session);
+
+        if (persisted.totalTokensEstimate) {
+          this.memoryManager.updateActualUsage(persisted.totalTokensEstimate);
+        }
+
+        this.sessionStore.save({ ...persisted, status: "active" });
+        return session;
+      }
+    }
+
+    const now = new Date();
+    const session: AgentSession = {
+      id: nanoid(),
+      agentId: agent.id,
+      agentDefinition: agent,
+      history: [],
+      purpose,
       createdAt: now,
       updatedAt: now,
     };
@@ -131,15 +193,16 @@ export class AgentExecutor {
 
   /**
    * Creates a guaranteed-fresh session with no persisted history.
-   * Used for chat sessions that must be independent from task execution sessions.
+   * Used when a fresh start is needed regardless of persisted state.
    */
-  createFreshSession(agent: AgentDefinition): AgentSession {
+  createFreshSession(agent: AgentDefinition, purpose?: "chat" | "task"): AgentSession {
     const now = new Date();
     const session: AgentSession = {
       id: nanoid(),
       agentId: agent.id,
       agentDefinition: agent,
       history: [],
+      purpose,
       createdAt: now,
       updatedAt: now,
     };
@@ -193,13 +256,22 @@ export class AgentExecutor {
 
   // ── Session Persistence ────────────────────────────────────────────────
 
-  private findResumableSession(agentId: string): PersistedSession | null {
+  private findResumableSession(
+    agentId: string,
+    purpose?: "chat" | "task",
+  ): PersistedSession | null {
     if (!this.sessionStore || !this.teamId) return null;
     const sessions = this.sessionStore.listByAgent(agentId);
     return (
-      sessions.find(
-        (s) => s.teamId === this.teamId && (s.status === "active" || s.status === "paused"),
-      ) ?? null
+      sessions.find((s) => {
+        if (s.teamId !== this.teamId) return false;
+        if (s.status !== "active" && s.status !== "paused") return false;
+        if (purpose) {
+          return s.purpose === purpose;
+        }
+        // No purpose filter: match sessions without purpose or with "task" purpose (backward compat)
+        return s.purpose === undefined || s.purpose === "task";
+      }) ?? null
     );
   }
 
@@ -213,6 +285,7 @@ export class AgentExecutor {
       summary: this.extractSummary(session.history),
       totalTokensEstimate: this.memoryManager.getLastKnownInputTokens(),
       status: "active",
+      purpose: session.purpose,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
     };
@@ -241,6 +314,7 @@ export class AgentExecutor {
         summary: this.extractSummary(session.history),
         totalTokensEstimate: this.memoryManager.getLastKnownInputTokens(),
         status: "paused",
+        purpose: session.purpose,
         createdAt: session.createdAt,
         updatedAt: new Date(),
       };

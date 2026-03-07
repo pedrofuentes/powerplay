@@ -250,6 +250,7 @@ export class Orchestrator {
   private taskStore?: TaskStore;
   private knowledgeStore?: KnowledgeStore;
   private directiveStore?: DirectiveStore;
+  private sessionStore?: SessionStore;
   private securityManager?: SecurityManager;
   private toolExecutor?: BuiltinToolExecutor;
   private taskCosts: Map<string, TokenCount> = new Map();
@@ -418,9 +419,13 @@ export class Orchestrator {
       this.loadTasksFromStore();
     }
 
+    // Store sessionStore reference for task execution context in chat
+    this.sessionStore = sessionStore;
+
     // Resume existing sessions for team agents
     if (sessionStore) {
       this.resumeAgentSessions(sessionStore);
+      this.resumeChatSessions(sessionStore);
     }
 
     // Warn about any unlimited caps
@@ -588,12 +593,35 @@ export class Orchestrator {
     for (const agent of allAgents) {
       const sessions = sessionStore.listByAgent(agent.id);
       if (sessions.length > 0) {
-        // Use the most recent active session
-        const latest = sessions.sort(
+        // Use the most recent active task session (exclude chat sessions)
+        const taskSessions = sessions.filter(
+          (s) => s.purpose === undefined || s.purpose === "task",
+        );
+        const latest = taskSessions.sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        )[0];
+        if (latest && (latest.status === "active" || latest.status === "paused")) {
+          this.agentSessions.set(agent.id, latest.id);
+        }
+      }
+    }
+  }
+
+  /**
+   * Resume persisted chat sessions for team agents.
+   * Chat sessions are stored with purpose: "chat" and resumed into the chatSessions map.
+   */
+  private resumeChatSessions(sessionStore: SessionStore): void {
+    const allAgents = [this.team.manager, ...this.team.members.map((m) => m.agent)];
+    for (const agent of allAgents) {
+      const sessions = sessionStore.listByAgent(agent.id);
+      const chatSessions = sessions.filter((s) => s.purpose === "chat");
+      if (chatSessions.length > 0) {
+        const latest = chatSessions.sort(
           (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
         )[0];
         if (latest.status === "active" || latest.status === "paused") {
-          this.agentSessions.set(agent.id, latest.id);
+          this.chatSessions.set(agent.id, latest.id);
         }
       }
     }
@@ -622,17 +650,17 @@ export class Orchestrator {
 
   /**
    * Ensures an agent has a dedicated chat session, separate from the task execution session.
-   * Chat sessions are independent to prevent task execution history from contaminating
-   * conversational responses when the VP/Director chats with a busy agent.
+   * Resumes a persisted chat session if available, otherwise creates a fresh one.
    */
   private ensureChatSession(agent: AgentDefinition): string {
     let sessionId = this.chatSessions.get(agent.id);
     if (!sessionId) {
-      const session = this.executor.createFreshSession(agent);
+      const session = this.executor.createSessionWithPurpose(agent, "chat");
       sessionId = session.id;
       this.chatSessions.set(agent.id, sessionId);
     } else if (!this.executor.getSession(sessionId)) {
-      const session = this.executor.createFreshSession(agent);
+      // Session ID was cached but executor doesn't have it in memory — reload
+      const session = this.executor.createSessionWithPurpose(agent, "chat");
       sessionId = session.id;
       this.chatSessions.set(agent.id, sessionId);
     }
@@ -1041,6 +1069,35 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
     });
 
     return `\n📋 Your current tasks:\n${lines.join("\n")}\n`;
+  }
+
+  private static readonly MAX_RECENT_ACTIVITY_MESSAGES = 5;
+
+  /**
+   * Build task execution context for chat by reading the agent's persisted task session.
+   * Shows recent activity so the agent knows what it's been doing in the background worker.
+   */
+  private buildTaskExecutionContext(agentId: string): string {
+    if (!this.sessionStore) return "";
+
+    // Find the agent's task session ID
+    const taskSessionId = this.agentSessions.get(agentId);
+    if (!taskSessionId) return "";
+
+    // Read the persisted task session from disk
+    const persisted = this.sessionStore.get(taskSessionId);
+    if (!persisted || persisted.messages.length === 0) return "";
+
+    // Extract recent assistant messages (what the agent has been doing)
+    const recentActivity = persisted.messages
+      .filter((m) => m.role === "assistant")
+      .slice(-Orchestrator.MAX_RECENT_ACTIVITY_MESSAGES)
+      .map((m) => `- ${m.content.slice(0, 300)}`)
+      .join("\n");
+
+    if (!recentActivity) return "";
+
+    return `\n🔄 Your recent task execution activity:\n${recentActivity}\n`;
   }
 
   // ── Agent Tool Assembly ──────────────────────────────────────────────
@@ -2726,11 +2783,12 @@ Provide a detailed result of your work.`;
     let prompt = message;
     if (isNewSession) {
       const taskContext = this.buildTaskContext(agentId);
+      const taskExecutionContext = this.buildTaskExecutionContext(agentId);
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
       const chatGuidance = `\n[Chat mode] The VP/Director is chatting with you directly. Respond conversationally and helpfully — this is a conversation, not a task assignment. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond in natural language.\n`;
-      const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
+      const context = `${taskContext}${taskExecutionContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
       } else {
@@ -2791,11 +2849,12 @@ Provide a detailed result of your work.`;
     let prompt = message;
     if (isNewSession) {
       const taskContext = this.buildTaskContext(agentId);
+      const taskExecutionContext = this.buildTaskExecutionContext(agentId);
       const messageContext = this.buildMessageContext(agentId);
       const collaborationContext = this.buildCollaborationContext(agentId);
       const userInteractionContext = this.buildUserInteractionContext();
       const chatGuidance = `\n[Chat mode] The VP/Director is chatting with you directly. Respond conversationally and helpfully — this is a conversation, not a task assignment. You have access to file and terminal tools — use them when the user asks you to read files, write code, run commands, or perform actions. For general questions and discussion, just respond in natural language.\n`;
-      const context = `${taskContext}${messageContext}${collaborationContext}${userInteractionContext}`;
+      const context = `${taskContext}${taskExecutionContext}${messageContext}${collaborationContext}${userInteractionContext}`;
       if (context.trim()) {
         prompt = `${context}${chatGuidance}\n${message}`;
       } else {

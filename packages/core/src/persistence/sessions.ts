@@ -2,6 +2,7 @@ import type { ConversationMessage } from "../engine/types.js";
 import { JsonStore } from "./store.js";
 
 export type SessionStatus = "active" | "paused" | "completed" | "aborted";
+export type SessionPurpose = "chat" | "task";
 
 export interface PersistedSession {
   id: string;
@@ -11,6 +12,8 @@ export interface PersistedSession {
   summary?: string;
   totalTokensEstimate?: number;
   status: SessionStatus;
+  /** Distinguishes chat sessions from task execution sessions. Undefined = task (backward compat). */
+  purpose?: SessionPurpose;
   createdAt: Date;
   updatedAt: Date;
 }

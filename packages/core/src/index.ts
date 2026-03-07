@@ -74,7 +74,7 @@ export {
 export { TeamStore } from "./persistence/teams.js";
 export { TaskStore } from "./persistence/tasks.js";
 export { SessionStore } from "./persistence/sessions.js";
-export type { PersistedSession } from "./persistence/sessions.js";
+export type { SessionPurpose, PersistedSession } from "./persistence/sessions.js";
 export { KnowledgeStore } from "./persistence/knowledge.js";
 export type {
   KnowledgeEntry,
