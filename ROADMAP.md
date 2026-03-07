@@ -90,6 +90,9 @@
 - Hard budget stop (`BudgetExceededError`) before each API call when over budget
 - Retry with exponential backoff on transient API errors during task execution
 - Session resume — agents remember prior context across CLI invocations
+- Chat session isolation — chat uses dedicated sessions separate from task execution, with `purpose` field on `PersistedSession`
+- Chat session persistence — chat sessions persist across `pp chat` invocations for conversational continuity
+- Task execution awareness in chat — agents see recent task activity (last 5 actions) when chatting
 - Agent output artifacts — files/commands tracked as structured artifacts
 - Task ID prefix matching — `TaskStore.findByPrefix()` resolves truncated IDs shown by `status`
 - Manager planning restricted to task tools only (`create_task`, `assign_task`, `set_dependency`) — prevents wasted iterations on status checks
@@ -292,6 +295,7 @@ _Goal: Agents work together like real teammates — consulting, waiting, unblock
 - [x] **Shared scratchpad** — agents can write/read from a shared document (beyond messages) for collaborative drafting via `scratchpad_write`, `scratchpad_read`, `scratchpad_append`, `scratchpad_list` tools
 - [x] **Parallel conversations** — agents can start multi-turn conversations via `start_conversation` that run in parallel with isolated sessions. Multiple agent pairs (A↔B, C↔D) can converse simultaneously, bounded by `maxConcurrentTasks`. New tools: `start_conversation`, `check_conversations`, `get_conversation`, `end_conversation`
 - [x] **Help request session isolation** — help requests use ephemeral sessions instead of reusing the agent's main task session, preventing history corruption during concurrent execution
+- [x] **Chat session isolation** — `chatWithAgent` / `streamChatWithAgent` use dedicated chat sessions with `purpose: "chat"` separate from task execution sessions, preventing task monologue in chat responses. Chat sessions persist across CLI invocations and include task execution awareness (recent activity summary).
 - [x] **Per-agent execution guard** — prevents same agent from running two tasks concurrently in the same batch
 - [x] **Configurable concurrency** — `maxConcurrentTasks` is now user-configurable via `powerplay config set max-concurrent-tasks N` or `--concurrent` flag on `powerplay run`
 
@@ -476,7 +480,7 @@ _Issues identified during code audit — fix as encountered or before v1.0._
 
 _What breaks at 20 agents, 500 tasks, or large projects — address before production use._
 
-- [ ] **Session partitioning** — start fresh sessions per task batch instead of unbounded history growth; carry forward only core + consolidated memories
+- [ ] **Session partitioning** — start fresh task execution sessions per task batch instead of unbounded history growth; carry forward only core + consolidated memories (chat sessions already use separate persistent sessions)
 - [ ] **Batch task creation** — manager outputs a structured JSON plan in one LLM call instead of calling `create_task` 50 times sequentially (quadratic cost reduction)
 - [x] **Pre-execution cost estimation** — estimate total cost before `execute()` based on average tokens-per-task from history; prompt user "Estimated cost: $12.50 for 200 tasks. Proceed?"
 - [ ] **Decentralized task claiming** — agents claim tasks from a skill-matched queue instead of manager assigning each one; manager sets priorities and reviews, team self-organizes
