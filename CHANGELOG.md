@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Fix chat session contamination when agent is working on a task** — `chatWithAgent` and `streamChatWithAgent` now use dedicated chat sessions separate from task execution sessions. Previously, chat reused the agent's task session (via `agentSessions`), causing the AI to respond with internal task monologue instead of conversational replies when the agent was busy. Chat sessions are now created fresh via `createFreshSession()` to avoid resuming persisted task history, while still injecting task awareness (current tasks, messages, teammates) on the first message. Chat guidance enhanced with `[Chat mode]` prefix for clearer mode signaling.
+
 ### Security
 
 - **Fix cross-drive trust bypass on Windows** — `path.relative()` across different Windows drives (e.g., C: → S:) returns an absolute path instead of a `..`-prefixed one, causing `findTrustEntry()` and `isWithinTempDir()` to falsely match directories on different drives as trusted. Any trusted entry on one drive would implicitly trust ALL directories on other drives. Added `isAbsolute()` guard to all three affected path comparisons.
