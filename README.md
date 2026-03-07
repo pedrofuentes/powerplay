@@ -161,6 +161,8 @@ powerplay chat developer            # Chat with a developer
 powerplay chat --team myteam        # Chat using a specific team
 ```
 
+Chat sessions are **persistent** — the agent remembers your previous conversation when you run `pp chat` again. Chat sessions are also **isolated** from task execution, so chatting with a busy agent won't contaminate its work. When chatting, agents are aware of their current tasks and recent task execution activity.
+
 ### 7. Guide the team with directives
 
 Directives are persistent instructions that shape how agents plan and execute. Use them to enforce standards, encourage collaboration, or set project constraints:
@@ -517,7 +519,7 @@ All data is stored as JSON files under `~/.powerplay/`:
 └── data/
     ├── teams/          # Persisted team configs
     ├── tasks/          # Task state
-    └── sessions/       # Agent conversation sessions
+    └── sessions/       # Agent sessions (task and chat, distinguished by `purpose` field)
 ```
 
 ## Per-Project Configuration

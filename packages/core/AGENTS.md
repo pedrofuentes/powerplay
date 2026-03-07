@@ -12,20 +12,20 @@ pnpm --filter @powerplay/core lint     # Lint source
 
 ## Module Map
 
-| Module      | Path                    | What it does                                                                                                                 |
-| ----------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Agents      | `src/agents/`           | Agent registry, role definitions, YAML template loading                                                                      |
-| Tasks       | `src/tasks/`            | Task board with state machine (`pending→planned→approved→in_progress→review→completed`)                                      |
-| Messages    | `src/messages/`         | Pub/sub message bus, conversation history                                                                                    |
-| Team        | `src/team/`             | Team builder (fluent API), team manager, member tracking                                                                     |
-| Engine      | `src/engine/`           | AI executor, manager agent, orchestrator, circuit breaker, streaming, memory compression                                     |
-| Providers   | `src/engine/providers/` | AI provider abstraction (Anthropic, Cloudflare, GitHub Models, Copilot, OpenAI-compatible, Ollama), shared error utilities   |
-| Persistence | `src/persistence/`      | JSON file store with in-memory caching, migration system, team/task/session/knowledge persistence                            |
-| Security    | `src/security/`         | Command validator, filesystem validator, audit logger, trust manager                                                         |
-| Errors      | `src/errors.ts`         | Typed error hierarchy (`PowerplayError` base + specific classes)                                                             |
-| Logger      | `src/logger.ts`         | Structured logging with configurable sinks                                                                                   |
-| Tools       | `src/engine/tools/`     | Built-in tool executor with Zod input validation (`read_file`, `write_file`, `delete_file`, `list_directory`, `run_command`) |
-| Plugins     | `src/plugins.ts`        | Plugin registry for custom providers, tools, roles                                                                           |
+| Module      | Path                    | What it does                                                                                                                                                          |
+| ----------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agents      | `src/agents/`           | Agent registry, role definitions, YAML template loading                                                                                                               |
+| Tasks       | `src/tasks/`            | Task board with state machine (`pending→planned→approved→in_progress→review→completed`)                                                                               |
+| Messages    | `src/messages/`         | Pub/sub message bus, conversation history                                                                                                                             |
+| Team        | `src/team/`             | Team builder (fluent API), team manager, member tracking                                                                                                              |
+| Engine      | `src/engine/`           | AI executor, manager agent, orchestrator, circuit breaker, streaming, memory compression                                                                              |
+| Providers   | `src/engine/providers/` | AI provider abstraction (Anthropic, Cloudflare, GitHub Models, Copilot, OpenAI-compatible, Ollama), shared error utilities                                            |
+| Persistence | `src/persistence/`      | JSON file store with in-memory caching, migration system, team/task/session/knowledge persistence. Sessions have `purpose` field (`"chat"` \| `"task"`) for isolation |
+| Security    | `src/security/`         | Command validator, filesystem validator, audit logger, trust manager                                                                                                  |
+| Errors      | `src/errors.ts`         | Typed error hierarchy (`PowerplayError` base + specific classes)                                                                                                      |
+| Logger      | `src/logger.ts`         | Structured logging with configurable sinks                                                                                                                            |
+| Tools       | `src/engine/tools/`     | Built-in tool executor with Zod input validation (`read_file`, `write_file`, `delete_file`, `list_directory`, `run_command`)                                          |
+| Plugins     | `src/plugins.ts`        | Plugin registry for custom providers, tools, roles                                                                                                                    |
 
 ## Key Patterns
 

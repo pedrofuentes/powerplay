@@ -191,7 +191,7 @@ When adding or modifying an agent/manager tool, check **every** location below:
 
 ## Common Pitfalls
 
-1. **Cross-session state:** CLI creates a new `Orchestrator` per command. Use `TaskStore` for persistence across CLI calls.
+1. **Cross-session state:** CLI creates a new `Orchestrator` per command. Use `TaskStore` for persistence across CLI calls. Chat sessions are persisted with `purpose: "chat"` and resumed automatically; task sessions use `purpose: "task"` (or `undefined` for legacy).
 2. **Provider is optional for reads:** `Orchestrator` works without an API key for read-only operations (status, listing).
 3. **Zod on load:** Adding a required field to a schema? Add `.default()` or `.optional()` to avoid breaking persisted data.
 4. **Template backward compat:** Role/team YAML templates load at runtime. Schema changes need backward compatibility.
@@ -215,6 +215,7 @@ When adding or modifying an agent/manager tool, check **every** location below:
 - **Retry/recovery:** Transient API errors (rate limits, network timeouts) are retried automatically with exponential backoff.
 - **Circuit breaker:** After consecutive provider failures (default: 5), the circuit breaker opens with exponential cooldown to prevent wasting tokens on degraded providers.
 - **Session resume:** Agents remember prior context across CLI invocations, enabling continuity between `powerplay run` calls.
+- **Chat session isolation:** `chatWithAgent` / `streamChatWithAgent` use dedicated chat sessions (stored with `purpose: "chat"`) separate from task execution sessions. Chat sessions persist across CLI invocations. When chatting, agents see current tasks, team info, unread messages, and recent task execution activity (last 5 actions from the persisted task session).
 - **Output artifacts:** Files created/deleted and command outputs are tracked as structured artifacts on each task result.
 - **Project boundary detection:** The orchestrator auto-detects the project root (via `package.json`, `.git`, etc.) for security trust and file scoping.
 - **Cost safeguards:** All manager loops are bounded (`maxManagerIterations`), task creation is capped (`maxTasksPerPlan`), per-task tokens are limited (`maxTokensPerTask`), parallel execution is throttled (`maxConcurrentTasks`), agent messages are rate-limited (`maxMessagesPerAgentPerTask`), agent questions are rate-limited (`maxQuestionsPerAgentPerTask`), and disk usage is budgeted (`maxDiskUsageMB`). All limits support `0` = unlimited with a startup warning.

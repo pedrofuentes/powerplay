@@ -431,7 +431,7 @@ powerplay chat nonexistent-agent
 # Expected: Error "Agent nonexistent-agent not found" + list of available agents
 ```
 
-**Pass criteria:** Chat works with all agents, personalities match roles, slash commands function correctly.
+**Pass criteria:** Chat works with all agents, personalities match roles, slash commands function correctly. Chat sessions persist across invocations (re-running `powerplay chat <agent>` resumes the previous conversation). Agents are aware of their current tasks and recent execution activity.
 
 ---
 
@@ -707,7 +707,7 @@ All persisted data lives at `C:\Users\pedro\.powerplay\`:
 └── data\
     ├── teams\           ← Persisted team configs
     ├── tasks\           ← Task state files
-    └── sessions\        ← Agent conversation sessions
+    └── sessions\        ← Agent sessions (task + chat, with `purpose` field)
 ```
 
 To reset everything for a clean test:
