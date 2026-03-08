@@ -198,40 +198,87 @@ _Goal: Make the core workflow reliable enough for daily use. Ship v0.2.0._
 - [ ] Dogfood: complete at least 3 real projects end-to-end using Powerplay
 - [ ] Document friction points discovered during dogfooding
 
+### Phase A.5: Documentation & Website
+
+_Goal: Powerplay is discoverable, understandable, and welcoming to non-developers. A polished docs site replaces raw markdown for public-facing documentation._
+
+#### Documentation Overhaul
+
+- [ ] **Rewrite `docs/README.md`** — real index with user-type navigation ("For Developers", "For Teams", "For Security")
+- [ ] **Getting Started tutorial** — full walkthrough from `powerplay init` to completed project, with real CLI output
+- [ ] **Troubleshooting guide** (`docs/troubleshooting.md`) — common errors and solutions
+- [ ] **Non-developer use-case guides** — marketing campaign example, research project example, content workflow example
+- [ ] **Web dashboard guide** (`docs/web-dashboard.md`) — setup, usage, screenshots
+- [ ] **Plugin development guide** (`docs/extending-powerplay.md`) — custom provider, tool, and role examples
+- [ ] **Add code examples to `api-reference.md`** — at least one working example per major class
+- [ ] **Provider decision guide** in `configuration.md` — "Which provider should I choose?" with comparison matrix
+- [ ] **Add sample CLI output** to `cli-reference.md` — show what commands actually print
+
+#### Project Website (Starlight on GitHub Pages)
+
+- [ ] **Landing page** — positioning statement, key differentiators, "Get Started in 5 Minutes" CTA
+- [ ] **Docs site** — migrate markdown docs to Starlight (Astro-based static site generator)
+- [ ] **Built-in search** — Starlight's built-in search across all documentation
+- [ ] **Screenshots & visuals** — CLI output examples, web dashboard screenshots, architecture diagrams
+- [ ] **Use-case showcase** — real examples of what teams have built with Powerplay
+- [ ] Deploy to GitHub Pages at `powerplay.dev` or `<username>.github.io/powerplay`
+
 ### Phase B: Learning & Memory Architecture
 
 _Goal: Agents and teams get better over time, like real employees. The core differentiator._
 
 #### Learning Scopes
 
-- [ ] **Agent-level learning** — each agent retains personal learnings across tasks
-- [ ] **Project-level learning** — team knowledge about a specific project
-- [ ] **Organization-level learning** — cross-project standards and patterns
+- [ ] **Agent-level learning** — each agent retains personal learnings across tasks ("I learned this codebase uses async/await")
+- [ ] **Project-level learning** — team knowledge about a specific codebase ("The auth module was refactored in task #47")
+- [ ] **Organization-level learning** — cross-project standards and patterns ("We always use conventional commits")
 - [ ] Scoped knowledge store: `scope: "agent" | "project" | "organization"` with `scopeId`
-- [ ] `save_learning` tool — agents write learnings during task execution
+- [ ] `save_learning` tool — agents write learnings during task execution: `save_learning(scope, content, memoryType)`
 - [ ] Manager learns which agents excel at what (informs future task assignment)
 
 #### Four-Tier Memory Model
 
 Inspired by human memory — not a flat database, but a relevance engine with forgetting.
 
-- [ ] **Tier 1: Core Memory** (permanent, ~20 items per agent) — identity, principles, defining learnings
-- [ ] **Tier 2: Working Memory** (ephemeral) — current task context, cleared between sessions
-- [ ] **Tier 3: Consolidated Memory** (medium-term, ~200 items) — compressed insights with decay
-- [ ] **Tier 4: Archive** (long-term, queryable on demand) — full history backed by `SessionStore`
+- [ ] **Tier 1: Core Memory** (permanent, small — max ~20 items per agent)
+  - Agent identity, fundamental principles, defining learnings
+  - Examples: "I always validate inputs before processing", "I follow TDD"
+  - Never automatically pruned — new core memories must explicitly replace old ones
+  - Agents can promote consolidated memories to core ("this is fundamental to how I work")
+- [ ] **Tier 2: Working Memory** (ephemeral, current session)
+  - Current task context, messages from other agents, active goals
+  - Managed by existing `MemoryManager` compression
+  - Cleared between sessions — compressed summaries move to Tier 3
+- [ ] **Tier 3: Consolidated Memory** (medium-term, compressed — max ~200 items)
+  - Summaries of past tasks, lessons learned, compressed insights
+  - Stored with keywords/tags for relevance retrieval
+  - Decay function: memories accessed recently stay strong, unused memories fade
+  - Periodic reflection: agent consolidates multiple related memories into fewer, more general insights
+- [ ] **Tier 4: Archive** (long-term, queryable but not loaded by default)
+  - Full task history, conversation logs, all artifacts
+  - Only loaded on explicit query ("What did I do on the auth module 3 months ago?")
+  - Backed by `SessionStore` and `KnowledgeStore`
 
 #### Relevance-Based Memory Loading
 
+When starting a task, don't load all memories — load what's relevant (like a human brain):
+
 - [ ] Relevance scoring: keyword match + recency + frequency + impact weight
-- [ ] Knowledge compilation: merge relevant entries into agent context within token budget
-- [ ] Forgetting curve: unused memories decay (Ebbinghaus-inspired) based on frequency, recency, impact, and connections
+- [ ] Knowledge compilation: merge relevant entries from core + consolidated + project + org into agent context
+- [ ] Context budget: total memory injected must fit within a token budget (not overflow the context window)
+- [ ] Forgetting curve: unused memories decay over time (Ebbinghaus-inspired)
+  - Frequency: memories accessed often are stronger
+  - Recency: recent memories are stronger
+  - Impact: memories from critical events (production bugs, major decisions) decay slower
+  - Connections: memories linked to many other memories are harder to forget
 
 #### Memory Lifecycle
 
 - [ ] Post-task retrospective: agent writes brief learnings after each task
-- [ ] Consolidation job: periodic reflection compresses multiple entries into general insights
-- [ ] Promotion/demotion between memory tiers
-- [ ] Memory pruning when tier limits exceeded
+- [ ] Consolidation job: after N tasks, agent "reflects" — compresses multiple entries into fewer, more general ones
+- [ ] Promotion: agent or manager can promote consolidated memory to core tier
+- [ ] Demotion: core memories that no longer apply can be demoted or archived
+- [ ] Memory pruning: when a tier exceeds its size limit, lowest-relevance entries are archived or forgotten
 
 ### Phase C: Web Dashboard as First-Class Interface
 
@@ -297,15 +344,30 @@ _Goal: Powerplay works at scale and integrates with the broader tool ecosystem._
 #### Ecosystem Integrations
 
 - [ ] Provider health checks and fallback chains
-- [ ] Webhook/API for external integrations (Slack, CI triggers)
-- [ ] VS Code extension for team/task management
+- [ ] Add remaining Cloudflare upstream providers (Cohere, HuggingFace, etc.)
+- [ ] Webhook/API for external integrations (Slack notifications, CI triggers)
+- [ ] VS Code extension — manage teams, view tasks, chat with agents from the editor
 - [ ] Plugin development guide with complete examples
+- [ ] Plugin marketplace — community-contributed roles, tools, and providers
 
 #### Advanced Task System
 
 - [ ] Sub-task decomposition — agents break large tasks into smaller ones
-- [ ] Task templates for common workflows
+- [ ] Task templates for common workflows (e.g., "implement feature" = design → code → test → review)
+- [ ] Task history and audit log — full timeline of every state change, assignment, and result
 - [ ] Export to markdown reports (sprint summaries, task completion reports)
+
+#### CLI & UX Polish
+
+- [ ] Rich terminal UI with Ink components (spinners, progress bars, live task tracker)
+- [ ] Agent output streaming in chat with markdown rendering
+- [ ] `config set` subcommands for all provider fields
+- [ ] `powerplay.yaml` per-project configuration (alternative to `.powerplay.json`)
+- [ ] Git safety patterns in command validator (block `push --force`, `reset --hard`)
+
+#### Infrastructure
+
+- [ ] Team/task versioning and rollback
 
 ---
 
