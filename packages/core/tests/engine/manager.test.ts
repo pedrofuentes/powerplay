@@ -533,6 +533,41 @@ describe("ManagerAgent", () => {
       expect(prompt).toContain("typescript");
     });
 
+    it("includes skill levels in team member descriptions", async () => {
+      // Create members with different skill levels
+      const seniorDev: AgentDefinition = {
+        ...makeMemberDef("dev-1", "Senior Dev"),
+        skills: [
+          { name: "typescript", level: "senior", description: "TS expertise" },
+          { name: "react", level: "mid", description: "React skills" },
+        ],
+      };
+      const juniorDev: AgentDefinition = {
+        ...makeMemberDef("dev-2", "Junior Dev"),
+        skills: [{ name: "python", level: "junior", description: "Python basics" }],
+      };
+
+      const customContext: ExecutionContext = {
+        taskBoard,
+        messageBus,
+        teamId: "team-1",
+        members: [seniorDev, juniorDev],
+      };
+      const customMgr = new ManagerAgent(makeLeaderDef(), customContext, mockExecutor);
+
+      const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
+      mockRun.mockResolvedValueOnce(makeRunResult({ toolCalls: [] }));
+      (mockExecutor as unknown as Record<string, unknown>).run = mockRun;
+
+      await customMgr.decompose("Build something");
+
+      const prompt = mockRun.mock.calls[0][1] as string;
+      // Skill levels should be included in the member descriptions
+      expect(prompt).toContain("typescript [senior]");
+      expect(prompt).toContain("react [mid]");
+      expect(prompt).toContain("python [junior]");
+    });
+
     it("creates a session if none exists", async () => {
       const mockRun = vi.fn() as ReturnType<typeof vi.fn>;
       mockRun.mockResolvedValueOnce(makeRunResult({ toolCalls: [] }));

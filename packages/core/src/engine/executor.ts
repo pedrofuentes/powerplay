@@ -423,8 +423,7 @@ export class AgentExecutor {
     session.updatedAt = new Date();
 
     const systemPrompt = this.buildSystemPrompt(agent);
-    // Use global default model (not per-agent model)
-    const model = this.mapModelId(this.defaultModel);
+    const model = this.mapModelId(agent.model ?? this.defaultModel);
 
     // Memory compression: check and compress if needed
     await this.memoryManager.maybeCompress(
@@ -518,8 +517,7 @@ export class AgentExecutor {
     session.updatedAt = new Date();
 
     const systemPrompt = this.buildSystemPrompt(agent);
-    // Use global default model (not per-agent model)
-    const model = this.mapModelId(this.defaultModel);
+    const model = this.mapModelId(agent.model ?? this.defaultModel);
 
     // Memory compression: check and compress if needed
     await this.memoryManager.maybeCompress(

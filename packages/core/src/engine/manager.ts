@@ -452,7 +452,7 @@ export class ManagerAgent {
     this.cachedMemberDescriptions = this.context.members
       .map(
         (m) =>
-          `- ${m.id}: ${m.name} (${m.role.title}, skills: ${m.skills.map((s) => s.name).join(", ")})`,
+          `- ${m.id}: ${m.name} (${m.role.title}, skills: ${m.skills.map((s) => `${s.name} [${s.level}]`).join(", ")})`,
       )
       .join("\n");
     return this.cachedMemberDescriptions;

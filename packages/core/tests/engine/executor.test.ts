@@ -476,21 +476,40 @@ describe("AgentExecutor", () => {
       expect(callArgs.max_tokens).toBe(8192);
     });
 
-    it("uses global defaultModel regardless of agent model", async () => {
+    it("uses per-agent model instead of global defaultModel", async () => {
       const customExecutor = new AgentExecutor({
         apiKey: "test-key",
         defaultModel: "claude-opus",
       });
       mockCreate.mockResolvedValueOnce(makeTextResponse("OK"));
 
-      // Agent has a different model set, but global defaultModel should be used
+      // Agent has claude-sonnet; executor default is claude-opus
+      // Per-agent model should take precedence
       const agent = makeAgent({ model: "claude-sonnet" });
       const session = customExecutor.createSession(agent);
       await customExecutor.run(session.id, "hello");
 
       const callArgs = mockCreate.mock.calls[0][0];
-      // Should use the executor's defaultModel, not the agent's model
-      expect(callArgs.model).toBe("claude-opus-4-6");
+      // Should use the agent's model, not the executor's defaultModel
+      expect(callArgs.model).toBe("claude-sonnet-4-6");
+    });
+
+    it("uses per-agent model for each agent independently", async () => {
+      mockCreate
+        .mockResolvedValueOnce(makeTextResponse("OK from opus"))
+        .mockResolvedValueOnce(makeTextResponse("OK from haiku"));
+
+      const opusAgent = makeAgent({ id: "agent-opus", model: "claude-opus" });
+      const haikuAgent = makeAgent({ id: "agent-haiku", model: "claude-haiku" });
+
+      const opusSession = executor.createSession(opusAgent);
+      const haikuSession = executor.createSession(haikuAgent);
+
+      await executor.run(opusSession.id, "hello");
+      await executor.run(haikuSession.id, "hello");
+
+      expect(mockCreate.mock.calls[0][0].model).toBe("claude-opus-4-6");
+      expect(mockCreate.mock.calls[1][0].model).toBe("claude-haiku-4-5-20251001");
     });
 
     it("does not include tools param when no tools provided", async () => {
@@ -692,6 +711,45 @@ describe("AgentExecutor", () => {
       await collectEvents(streamExecutor.stream(session.id, "hi"));
 
       expect(sessionStore.save).toHaveBeenCalled();
+    });
+
+    it("uses per-agent model when streaming", async () => {
+      const streamFn = vi.fn(async function* (): AsyncGenerator<StreamEvent> {
+        yield { type: "message_start", messageId: "msg-1" };
+        yield { type: "text_delta", text: "Hello" };
+        yield { type: "message_stop" };
+      });
+
+      const opusModel: ModelInfo = {
+        id: "claude-opus",
+        apiId: "claude-opus-4-6",
+        description: "Test opus",
+        contextWindow: 200_000,
+      };
+      const sonnetModel: ModelInfo = {
+        id: "claude-sonnet",
+        apiId: "claude-sonnet-4-6",
+        description: "Test sonnet",
+        contextWindow: 200_000,
+      };
+
+      const provider: AIProvider = {
+        name: "test-provider",
+        models: [opusModel, sonnetModel],
+        chat: vi.fn(),
+        stream: streamFn,
+      } as unknown as AIProvider;
+
+      const streamExecutor = new AgentExecutor({ provider, defaultModel: "claude-sonnet" });
+      // Agent specifies claude-opus
+      const agent = makeAgent({ model: "claude-opus" });
+      const session = streamExecutor.createSession(agent);
+
+      await collectEvents(streamExecutor.stream(session.id, "hi"));
+
+      const callArgs = streamFn.mock.calls[0][0];
+      // Should use the agent's model (opus), not the executor default (sonnet)
+      expect(callArgs.model).toBe("claude-opus-4-6");
     });
   });
 
