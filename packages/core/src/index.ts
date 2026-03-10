@@ -59,7 +59,19 @@ export {
   loadAllTeamPresets,
   loadRolesForCategory,
   loadPresetsForCategory,
+  verifyTemplateIntegrity,
+  SAFE_YAML_OPTIONS,
 } from "./agents/templates/loader.js";
+
+export {
+  hashFile,
+  computeHashes,
+  checkIntegrity,
+  saveHashes,
+  loadHashes,
+  type TemplateHashMap,
+  type IntegrityCheckResult,
+} from "./agents/templates/integrity.js";
 
 export { JsonStore } from "./persistence/store.js";
 export {

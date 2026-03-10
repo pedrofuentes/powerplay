@@ -1,8 +1,12 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { z } from "zod";
+
+// Defense-in-depth: explicitly cap alias expansion to prevent "billion laughs" DoS.
+// yaml v2.x defaults to 100, but we set it explicitly to guard against future changes.
+export const SAFE_YAML_OPTIONS = { maxAliasCount: 100 } satisfies Record<string, unknown>;
 import { nanoid } from "nanoid";
 import {
   AgentRoleSchema,
@@ -78,7 +82,7 @@ function loadFullRoleTemplate(roleId: string): RoleTemplate {
   } catch {
     throw new TemplateNotFoundError(roleId, filePath);
   }
-  const parsed = YAML.parse(content);
+  const parsed = YAML.parse(content, SAFE_YAML_OPTIONS);
   const template = RoleTemplateSchema.parse(parsed);
   fullRoleCache.set(roleId, template);
   return template;
@@ -115,7 +119,7 @@ export function loadRoleTemplate(roleId: string): AgentRole {
   } catch {
     throw new TemplateNotFoundError(roleId, filePath);
   }
-  const parsed = YAML.parse(content);
+  const parsed = YAML.parse(content, SAFE_YAML_OPTIONS);
   const role = AgentRoleSchema.parse(parsed);
   roleCache.set(roleId, role);
   return role;
@@ -181,7 +185,7 @@ export function loadTeamPreset(presetId: string): TeamPreset {
   } catch {
     throw new TemplateNotFoundError(presetId, filePath);
   }
-  const parsed = YAML.parse(content);
+  const parsed = YAML.parse(content, SAFE_YAML_OPTIONS);
   const preset = TeamPresetSchema.parse(parsed);
   teamPresetCache.set(presetId, preset);
   return preset;
@@ -214,4 +218,84 @@ export function loadRolesForCategory(category: RoleCategory): AgentRole[] {
  */
 export function loadPresetsForCategory(category: RoleCategory): TeamPreset[] {
   return loadAllTeamPresets().filter((p) => p.category === category);
+}
+
+// ── Template integrity verification ─────────────────────────────────────────
+
+import { logger } from "../../logger.js";
+import {
+  checkIntegrity,
+  computeHashes,
+  loadHashes,
+  saveHashes,
+  type IntegrityCheckResult,
+} from "./integrity.js";
+
+const DEFAULT_HASH_FILE = ".template-hashes.json";
+
+/**
+ * Verify template integrity against stored hashes.
+ *
+ * On first run (no hash file), computes and saves initial hashes.
+ * On subsequent runs, checks for modified/missing templates and logs warnings.
+ *
+ * @param templatesDir - Override templates directory (defaults to auto-detected)
+ * @param hashFileName - Override hash file name (defaults to `.template-hashes.json`)
+ * @returns The integrity check result, or null if this was the first run (hashes initialized)
+ */
+export function verifyTemplateIntegrity(
+  templatesDir?: string,
+  hashFileName?: string,
+): IntegrityCheckResult | null {
+  const tDir = templatesDir ?? getTemplatesDir();
+  const rolesDir = join(tDir, "roles");
+  const hashFile = join(tDir, hashFileName ?? DEFAULT_HASH_FILE);
+
+  // Discover current template files
+  const roleIds = listYamlFiles(rolesDir);
+  const currentFiles = roleIds.map((id) => join(rolesDir, `${id}.yaml`));
+
+  // Also include .yml variants if they exist
+  for (const id of listYamlFiles(rolesDir)) {
+    const ymlPath = join(rolesDir, `${id}.yml`);
+    if (existsSync(ymlPath) && !currentFiles.includes(ymlPath)) {
+      currentFiles.push(ymlPath);
+    }
+  }
+
+  const storedHashes = loadHashes(hashFile);
+
+  if (!storedHashes) {
+    // First run: compute and save initial hashes
+    const hashes = computeHashes(currentFiles);
+    saveHashes(hashes, hashFile);
+    logger.info("Template integrity hashes initialized", {
+      count: currentFiles.length,
+      hashFile,
+    });
+    return null;
+  }
+
+  const result = checkIntegrity(currentFiles, storedHashes);
+
+  if (!result.valid) {
+    if (result.modified.length > 0) {
+      logger.warn("Template files have been modified since last hash", {
+        modified: result.modified,
+      });
+    }
+    if (result.missing.length > 0) {
+      logger.warn("Template files are missing from disk", {
+        missing: result.missing,
+      });
+    }
+  }
+
+  if (result.newFiles.length > 0) {
+    logger.info("New template files detected (not yet in hash map)", {
+      newFiles: result.newFiles,
+    });
+  }
+
+  return result;
 }

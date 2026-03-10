@@ -53,6 +53,7 @@ import {
 import { ORCHESTRATOR_DEFAULTS, MESSAGE_DEFAULTS } from "../constants.js";
 import { escapePromptContent, wrapAgentMessage } from "../security/prompt-security.js";
 import { InjectionDetector } from "../security/injection-detector.js";
+import type { CommunicationPolicy } from "../security/communication-policy.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -222,6 +223,10 @@ export interface OrchestratorOptions {
   maxQuestionsPerAgentPerTask?: number;
   /** Timeout in ms for waiting on user answers in foreground mode. 0 = no timeout. Default: 300000 (5 min) */
   userQuestionTimeoutMs?: number;
+
+  // ── Communication Policy ────────────────────────────────────────────────
+  /** Optional policy to restrict agent-to-agent communication. No policy = allow all (default). */
+  communicationPolicy?: CommunicationPolicy;
 }
 
 /** Data passed to the user input callback when an agent asks a question. */
@@ -296,6 +301,7 @@ export class Orchestrator {
   private maxDiskUsageMB: number;
   private circuitBreaker: CircuitBreaker;
   private injectionDetector: InjectionDetector;
+  private communicationPolicy?: CommunicationPolicy;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -364,6 +370,9 @@ export class Orchestrator {
         ORCHESTRATOR_DEFAULTS.MAX_QUESTIONS_PER_AGENT_PER_TASK;
       this.userQuestionTimeoutMs =
         options.userQuestionTimeoutMs ?? ORCHESTRATOR_DEFAULTS.USER_QUESTION_TIMEOUT_MS;
+
+      // Communication policy
+      this.communicationPolicy = options.communicationPolicy;
 
       // Initialize builtin tool executor if working directory is provided
       if (options.workingDirectory) {
@@ -1346,6 +1355,27 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
   private agentQuestionCounts: Map<string, number> = new Map();
 
   /**
+   * Check whether communication from one agent to another is allowed
+   * by the configured communication policy. No policy = allow all.
+   */
+  private isCommAllowed(fromId: string, toId: string): boolean {
+    if (!this.communicationPolicy) return true;
+
+    // When allowedPairs is set, it takes precedence (explicit allowlist)
+    if (this.communicationPolicy.allowedPairs) {
+      return this.communicationPolicy.allowedPairs.includes(`${fromId}:${toId}`);
+    }
+
+    // When only requireManagerRelay is set, at least one side must be the manager
+    if (this.communicationPolicy.requireManagerRelay) {
+      const managerId = this.team.manager?.id;
+      if (fromId !== managerId && toId !== managerId) return false;
+    }
+
+    return true;
+  }
+
+  /**
    * Handle a communication tool call from a worker agent.
    * Returns the tool result string, or null if the tool is not a communication tool.
    */
@@ -1370,6 +1400,14 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
           return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
         }
         const { to: recipientId, content, type: msgType } = parsed.data;
+
+        // Enforce communication policy before publishing
+        if (!this.isCommAllowed(agentId, recipientId)) {
+          return JSON.stringify({
+            success: false,
+            error: `Communication not allowed: ${agentId} cannot send messages to ${recipientId}.`,
+          });
+        }
 
         // Check message content for prompt injection (detection only, non-blocking)
         this.injectionDetector.checkMessage(content, agentId);
@@ -1495,6 +1533,14 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
           return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
         }
         const { to: recipientId, topic, message, maxTurns } = parsed.data;
+
+        // Enforce communication policy before starting conversation
+        if (!this.isCommAllowed(agentId, recipientId)) {
+          return JSON.stringify({
+            success: false,
+            error: `Communication not allowed: ${agentId} cannot start a conversation with ${recipientId}.`,
+          });
+        }
 
         // Validate recipient exists
         const recipient = this.team.members.find((m) => m.agent.id === recipientId);
