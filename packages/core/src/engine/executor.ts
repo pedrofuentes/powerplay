@@ -424,6 +424,11 @@ export class AgentExecutor {
 
     const systemPrompt = this.buildSystemPrompt(agent);
     const model = this.mapModelId(agent.model ?? this.defaultModel);
+    logger.debug("Agent model selected", {
+      agent: agent.name,
+      requestedModel: agent.model,
+      resolvedModel: model,
+    });
 
     // Memory compression: check and compress if needed
     await this.memoryManager.maybeCompress(
@@ -518,6 +523,11 @@ export class AgentExecutor {
 
     const systemPrompt = this.buildSystemPrompt(agent);
     const model = this.mapModelId(agent.model ?? this.defaultModel);
+    logger.debug("Agent model selected (stream)", {
+      agent: agent.name,
+      requestedModel: agent.model,
+      resolvedModel: model,
+    });
 
     // Memory compression: check and compress if needed
     await this.memoryManager.maybeCompress(
