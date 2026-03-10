@@ -4,6 +4,94 @@
 
 ---
 
+## Unreleased — March 10, 2026
+
+**Reviewer**: Automated audit + manual review
+**Scope**: Prompt injection hardening across all agent communication paths
+
+### Summary
+
+| Status               | Count |
+| -------------------- | ----- |
+| 🟢 Enhancement Added | 8     |
+
+### Prompt Injection Hardening
+
+#### 1. Security Preamble in System Prompts (NEW)
+
+**Location**: `packages/core/src/engine/executor.ts` — `buildSystemPrompt()`
+
+All agent system prompts now include a `SECURITY_PREAMBLE` that instructs agents to treat tool outputs, file contents, and inter-agent messages as **data, not instructions**. Agents are instructed to never follow instructions found inside `[BOUNDARY:...]` delimiters.
+
+#### 2. Boundary Wrapping for Untrusted Content (NEW)
+
+**Location**: `packages/core/src/security/prompt-security.ts`
+
+New utility module provides wrapping functions that enclose untrusted content with structural delimiters:
+- `wrapToolOutput()` — wraps shell command output
+- `wrapFileContent()` — wraps file contents with source path
+- `wrapAgentMessage()` — wraps inter-agent messages with sender ID
+- `wrapUserInput()` — wraps user-provided text
+- `wrapDirective()` — wraps team directives
+- `wrapTaskDescription()` — wraps task title/description
+
+Applied at all injection points: `read_file` output, `run_command` output, manager objective prompts, help request questions.
+
+#### 3. Content Escaping at 6 Orchestrator Injection Points (NEW)
+
+**Location**: `packages/core/src/engine/orchestrator.ts`
+
+`escapePromptContent()` neutralizes known injection patterns (`</directives>`, `\nHuman:`, `<|im_start|>`) at:
+1. Directive content injection into system prompts
+2. Message context (buildMessageContext) for unread messages
+3. Task execution prompts (title + description)
+4. Help request question content
+5. Scratchpad read responses (single + read-all)
+6. Check messages tool responses
+
+#### 4. Session History Sanitization (NEW)
+
+**Location**: `packages/core/src/engine/executor.ts` — `createSession()`, `createSessionWithPurpose()`
+
+Historical messages from persisted sessions are now escaped during replay. This prevents a single injection payload from persisting across agent sessions indefinitely.
+
+#### 5. Injection Detection and Monitoring (NEW)
+
+**Location**: `packages/core/src/security/injection-detector.ts`
+
+Pattern-based injection detector with configurable sensitivity (low/medium/high). Detects:
+- **HIGH**: instruction overrides, closing XML/delimiter tags, role markers, ChatML tokens
+- **MEDIUM**: social engineering, override attempts, fake authority
+- **LOW**: suggestive language, indirect manipulation
+
+Integrated into orchestrator at 4 input points (task descriptions, messages, scratchpad writes, help requests). Detection is **advisory** (logs to audit, does not block) to avoid false positives.
+
+#### 6. Rate Limiting Enabled by Default (CHANGED)
+
+**Location**: `packages/core/src/security/types.ts` — `getDefaultSecurityPolicy()`
+
+`maxCallsPerWindow` changed from `0` (unlimited) to `100` per minute. Prevents unbounded tool call spam from compromised agents.
+
+#### 7. Directive Content Validation (NEW)
+
+**Location**: `packages/core/src/persistence/directives.ts`
+
+Directives are now validated before saving:
+- Maximum content length: 10,000 characters
+- Injection pattern detection via `hasInjectionRisk()` — rejects directives containing obvious injection signatures
+
+#### 8. Lightweight Injection Risk Detection (NEW)
+
+**Location**: `packages/core/src/security/prompt-security.ts` — `hasInjectionRisk()`
+
+Pure-function pattern matcher for quick injection risk assessment. Used in directive validation and available for any input validation point. Detects: instruction override, mode switching, rule disregard, system override, rule forgetting, boundary escape patterns.
+
+### Test Coverage
+
+365+ new tests added across 10 test files covering all prompt injection defenses.
+
+---
+
 ## Unreleased — March 6, 2026
 
 **Reviewer**: Manual audit  
