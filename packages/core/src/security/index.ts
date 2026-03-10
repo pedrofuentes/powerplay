@@ -62,3 +62,21 @@ export {
 
 // Project Boundary
 export { detectProjectRoot, getProjectMarkers } from "./project-boundary.js";
+
+// Prompt Security
+export type { InjectionRiskResult } from "./prompt-security.js";
+export {
+  wrapToolOutput,
+  wrapFileContent,
+  wrapAgentMessage,
+  wrapUserInput,
+  wrapDirective,
+  wrapTaskDescription,
+  escapePromptContent,
+  hasInjectionRisk,
+  SECURITY_PREAMBLE,
+} from "./prompt-security.js";
+
+// Injection Detector
+export type { InjectionDetectorOptions, InjectionCheckResult } from "./injection-detector.js";
+export { InjectionDetector } from "./injection-detector.js";
