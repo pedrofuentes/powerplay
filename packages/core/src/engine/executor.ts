@@ -18,7 +18,7 @@ import { logger } from "../logger.js";
 import { getModelMapById, getModelLookupMap } from "./model-cache.js";
 import type { TokenTracker } from "./token-tracker.js";
 import { EXECUTOR_DEFAULTS, ORCHESTRATOR_DEFAULTS } from "../constants.js";
-import { SECURITY_PREAMBLE } from "../security/prompt-security.js";
+import { SECURITY_PREAMBLE, escapePromptContent } from "../security/prompt-security.js";
 
 // ── Known Model Alias Patterns (compiled once) ─────────────────────────────
 // These patterns match provider-specific aliases that should fall back to default
@@ -99,6 +99,12 @@ export class AgentExecutor {
           }
         }
 
+        // Sanitize historical messages to prevent persisted injection
+        history = history.map((msg) => ({
+          ...msg,
+          content: escapePromptContent(msg.content),
+        }));
+
         const session: AgentSession = {
           id: persisted.id,
           agentId: agent.id,
@@ -159,6 +165,12 @@ export class AgentExecutor {
             history = trimmed;
           }
         }
+
+        // Sanitize historical messages to prevent persisted injection
+        history = history.map((msg) => ({
+          ...msg,
+          content: escapePromptContent(msg.content),
+        }));
 
         const session: AgentSession = {
           id: persisted.id,
