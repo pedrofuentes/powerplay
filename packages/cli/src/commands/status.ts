@@ -31,35 +31,38 @@ export function createStatusCommand(): Command {
     .option("-w, --watch", "Live dashboard mode (auto-refreshes)")
     .option("-i, --interval <seconds>", "Refresh interval in seconds (default: 3)", "3")
     .option("-t, --team <name>", "Use a specific team instead of the active team")
-    .action(async (opts: { watch?: boolean; interval?: string; team?: string }) => {
-      try {
-        const config = loadEffectiveConfig();
+    .option("-v, --verbose", "Show additional details including security stats")
+    .action(
+      async (opts: { watch?: boolean; interval?: string; team?: string; verbose?: boolean }) => {
+        try {
+          const config = loadEffectiveConfig();
 
-        let team: TeamConfig | null;
-        if (opts.team) {
-          team = getTeamStore().findByName(opts.team);
-          if (!team) {
-            error(`Team "${opts.team}" not found.`);
-            return;
+          let team: TeamConfig | null;
+          if (opts.team) {
+            team = getTeamStore().findByName(opts.team);
+            if (!team) {
+              error(`Team "${opts.team}" not found.`);
+              return;
+            }
+          } else {
+            team = resolveActiveTeam(config, { useProjectConfig: true });
+            if (!team) return;
           }
-        } else {
-          team = resolveActiveTeam(config, { useProjectConfig: true });
-          if (!team) return;
-        }
 
-        if (opts.watch) {
-          await runDashboard(
-            team,
-            opts.team ?? config.defaultTeam!,
-            parseInt(opts.interval ?? "3", 10),
-          );
-        } else {
-          displayStatus(team);
+          if (opts.watch) {
+            await runDashboard(
+              team,
+              opts.team ?? config.defaultTeam!,
+              parseInt(opts.interval ?? "3", 10),
+            );
+          } else {
+            displayStatus(team, opts.verbose);
+          }
+        } catch (err) {
+          error(err instanceof Error ? err.message : String(err));
         }
-      } catch (err) {
-        error(err instanceof Error ? err.message : String(err));
-      }
-    });
+      },
+    );
 }
 
 // ── Live Dashboard ──────────────────────────────────────────────────────────
@@ -294,7 +297,7 @@ function displayDashboardTasks(tasks: Task[], team: TeamConfig): void {
 
 // ── Display helpers ─────────────────────────────────────────────────────────
 
-function displayStatus(team: TeamConfig): void {
+function displayStatus(team: TeamConfig, verbose?: boolean): void {
   // Team overview
   header(`Team: ${team.name}`);
 
@@ -351,6 +354,11 @@ function displayStatus(team: TeamConfig): void {
 
   // Show usage & budget (always, independent of tasks)
   displayBudget();
+
+  // Injection detection stats (verbose only)
+  if (verbose) {
+    displayInjectionStats(orchestrator.getInjectionDetectionStats());
+  }
 }
 
 function displayPendingQuestions(teamId: string): void {
@@ -486,4 +494,26 @@ function parseModelPricingConfig(
     }
   }
   return Object.keys(result).length > 0 ? result : undefined;
+}
+
+// ── Injection Detection Stats ───────────────────────────────────────────────
+
+function displayInjectionStats(stats: {
+  totalChecks: number;
+  detectionsCount: number;
+  detectionsBySource: Record<string, number>;
+}): void {
+  header("🛡️  Injection Detection");
+
+  if (stats.detectionsCount === 0) {
+    dim("No injection attempts detected");
+  } else {
+    info(`Total checks: ${stats.totalChecks}`);
+    info(`Detections: ${stats.detectionsCount}`);
+    const sources = Object.entries(stats.detectionsBySource)
+      .map(([source, count]) => `${source} (${count})`)
+      .join(", ");
+    info(`By source: ${sources}`);
+  }
+  console.log();
 }
