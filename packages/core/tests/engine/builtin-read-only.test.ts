@@ -104,7 +104,7 @@ describe("BuiltinToolExecutor read-only mode", () => {
       const executor = makeExecutor(tmpDir, { readOnly: true });
       const result = await executor.execute("agent-1", "read_file", { path: "hello.txt" });
       expect(result.success).toBe(true);
-      expect(result.output).toBe("Hello world");
+      expect(result.output).toContain("Hello world");
     });
 
     it("list_directory succeeds", async () => {

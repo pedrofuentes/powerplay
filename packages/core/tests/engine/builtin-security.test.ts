@@ -100,7 +100,7 @@ describe("BuiltinToolExecutor security enforcement", () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.output).toBe("hello world");
+      expect(result.output).toContain("hello world");
     });
   });
 
@@ -373,7 +373,7 @@ describe("BuiltinToolExecutor security enforcement", () => {
       });
 
       expect(result.success).toBe(true);
-      expect(result.output).toBe("hello");
+      expect(result.output).toContain("hello");
     });
   });
 

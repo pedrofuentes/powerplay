@@ -15,6 +15,7 @@ import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { ValidationError } from "../../errors.js";
 import { BUILTIN_TOOL_DEFAULTS } from "../../constants.js";
+import { wrapFileContent, wrapToolOutput } from "../../security/prompt-security.js";
 
 // ── Environment Sanitization ────────────────────────────────────────────────
 
@@ -311,7 +312,7 @@ export class BuiltinToolExecutor {
         content.length > this.maxOutputSize
           ? content.slice(0, this.maxOutputSize) + "\n... (truncated)"
           : content;
-      return { success: true, output: truncated };
+      return { success: true, output: wrapFileContent(path, truncated) };
     } catch (err) {
       return { success: false, output: "", error: String(err) };
     }
@@ -456,7 +457,7 @@ export class BuiltinToolExecutor {
 
       const trimmed = (result.stdout || "").trim();
       this.artifacts.push({ type: "command_output", content: trimmed });
-      return { success: true, output: trimmed };
+      return { success: true, output: wrapToolOutput("run_command", trimmed) };
     } catch (err: unknown) {
       if (err instanceof Error && err.message.includes("TIMEOUT")) {
         return { success: false, output: "", error: `Command timed out after ${timeout}ms` };

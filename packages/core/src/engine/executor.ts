@@ -18,6 +18,7 @@ import { logger } from "../logger.js";
 import { getModelMapById, getModelLookupMap } from "./model-cache.js";
 import type { TokenTracker } from "./token-tracker.js";
 import { EXECUTOR_DEFAULTS, ORCHESTRATOR_DEFAULTS } from "../constants.js";
+import { SECURITY_PREAMBLE } from "../security/prompt-security.js";
 
 // ── Known Model Alias Patterns (compiled once) ─────────────────────────────
 // These patterns match provider-specific aliases that should fall back to default
@@ -354,6 +355,9 @@ export class AgentExecutor {
     if (this.directiveContext) {
       parts.push(`\n<directives>\n${this.directiveContext}\n</directives>`);
     }
+
+    // Prompt injection defense preamble
+    parts.push(`\n${SECURITY_PREAMBLE}`);
 
     return parts.join("\n");
   }

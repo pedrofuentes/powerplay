@@ -16,6 +16,7 @@ import {
   zodFirstIssue,
 } from "./tool-schemas.js";
 import { ORCHESTRATOR_DEFAULTS } from "../constants.js";
+import { wrapTaskDescription } from "../security/prompt-security.js";
 
 // ── Manager Limits ──────────────────────────────────────────────────────────
 
@@ -487,7 +488,8 @@ Assign each task to the most suitable team member using assign_task, and set dep
 Your team members:
 ${members}
 
-Objective: ${objective}
+Objective:
+${wrapTaskDescription("user-objective", objective)}
 
 Focus on creating tasks, assigning them, and setting dependencies. Do not ask the user questions — work with the information provided. When all tasks are created, stop.`;
 
@@ -537,7 +539,8 @@ Assign each task to the most suitable team member using assign_task, and set dep
 Your team members:
 ${members}
 
-Objective: ${objective}
+Objective:
+${wrapTaskDescription("user-objective", objective)}
 
 Focus on creating tasks, assigning them, and setting dependencies. Do not ask the user questions — work with the information provided. When all tasks are created, stop.`;
 
