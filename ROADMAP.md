@@ -166,6 +166,22 @@ _Goal: Agents work together like real teammates — consulting, waiting, unblock
 - SecurityManager API lockdown, tool RBAC per agent role
 - Web API auth middleware, input validation on all endpoints
 
+### Prompt Injection Hardening ✅
+
+- Security preamble appended to all agent system prompts (injection-awareness instructions)
+- Boundary wrapping utilities for untrusted content (`wrapToolOutput`, `wrapFileContent`, `wrapAgentMessage`, `wrapUserInput`, `wrapDirective`, `wrapTaskDescription`)
+- Content escaping at 6 orchestrator injection points (directives, messages, tasks, help requests, scratchpad, check_messages)
+- `read_file` and `run_command` tool output wrapped with boundary delimiters
+- Manager objective prompts wrapped with boundary delimiters
+- Session history sanitized on replay to prevent persistent injection across sessions
+- Injection detector with 3 severity levels (low/medium/high), integrated at 4 input points (advisory, non-blocking)
+- Injection detection stats exposed via `status --verbose`
+- Default tool rate limiting changed from unlimited to 100 calls/minute
+- Directive content validation on save (length limit + injection pattern rejection)
+- Template integrity checking via SHA-256 hash verification
+- Safe YAML parsing with explicit alias count limits
+- Optional agent communication policy (`allowedPairs`, `requireManagerRelay`)
+
 ---
 
 ## Planned
@@ -405,6 +421,8 @@ _Ongoing work to address as encountered or before each major release._
 - [ ] CLI Zod input validation for all command options
 - [ ] Sandbox path validation (reject `/`, `../..`, `~`)
 - [ ] Plaintext API key fallback warning with opt-in
+- [ ] Persist injection detection stats across CLI invocations
+- [ ] Template hash storage in `.powerplay/template-hashes.json`
 
 ### Test Coverage Gaps
 

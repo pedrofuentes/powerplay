@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Prompt injection hardening** — Comprehensive defense-in-depth against prompt injection across all agent communication paths:
+  - All agent system prompts now include a security preamble instructing agents to treat tool outputs, file contents, and inter-agent messages as data, not instructions
+  - Untrusted content (file reads, command output, task descriptions, agent messages) wrapped with `[BOUNDARY:...]` structural delimiters before injection into prompts
+  - Content escaping neutralizes closing XML tags (`</directives>`, `</tool_result>`), role markers (`Human:`, `Assistant:`), and ChatML tokens at 6 orchestrator injection points
+  - Session history sanitized on replay to prevent persisted injection across sessions
+  - Pattern-based injection detector integrated at 4 input points (task descriptions, messages, scratchpad writes, help requests) — advisory logging, non-blocking
+  - Directive content validated on save: 10K character limit and injection pattern rejection
+  - Template integrity checking via SHA-256 hash verification on role YAML files
+  - Safe YAML parsing with explicit `maxAliasCount: 100` to prevent billion-laughs DoS
+  - Optional agent communication policy (`allowedPairs`, `requireManagerRelay`) for restricting inter-agent messaging
+- **Enable rate limiting by default** — Default `maxCallsPerWindow` changed from `0` (unlimited) to `100` per minute in security policy. Prevents unbounded tool call spam from compromised agents.
 - **Fix cross-drive trust bypass on Windows** — `path.relative()` across different Windows drives (e.g., C: → S:) returns an absolute path instead of a `..`-prefixed one, causing `findTrustEntry()` and `isWithinTempDir()` to falsely match directories on different drives as trusted. Any trusted entry on one drive would implicitly trust ALL directories on other drives. Added `isAbsolute()` guard to all three affected path comparisons.
 - **Remove `.powerplay.json` implicit trust** — directories containing `.powerplay.json` no longer receive automatic full trust. Trust must now be granted explicitly via `powerplay security trust <path>` or by answering "yes" during `powerplay init`. This is a **breaking change** for users who relied on implicit trust.
 - **Add trust check to `chat` command** — `powerplay chat` now verifies directory trust before starting, matching the same behavior as `powerplay run`. Previously, chat sessions granted agents full file access without a trust prompt.
@@ -36,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Features
 
+- **Injection detection stats in CLI** — `powerplay status --verbose` now shows a `🛡️ Injection Detection` section with total checks, detection count, and per-source breakdown.
 - **Read-only trust mode** — directory trust now supports a `read-only` mode where agents can read files and list directories but cannot write, delete, or run commands. The `BuiltinToolExecutor` enforces this at both the tool-definition level (only `read_file` and `list_directory` are offered) and the execution level (write tools are rejected as defense-in-depth). The Orchestrator accepts a `trustMode` option (`"full" | "read-only"`) which is passed through from CLI commands.
 - **Two-step trust flow in init** — `powerplay init` and `powerplay init project` now use a two-step trust prompt: first asking for full trust, then offering read-only as a fallback if declined. Declining both shows a clear warning about consequences.
 - **Interactive read-only trust option** — `checkDirectoryTrust()` now offers `[r]ead-only` alongside `[y]es / [a]lways / [n]o`. It returns a `TrustCheckResult` with the trust mode so CLI commands can pass it to the Orchestrator.
