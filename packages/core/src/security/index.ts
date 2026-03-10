@@ -80,3 +80,6 @@ export {
 // Injection Detector
 export type { InjectionDetectorOptions, InjectionCheckResult } from "./injection-detector.js";
 export { InjectionDetector } from "./injection-detector.js";
+
+// Communication Policy
+export type { CommunicationPolicy } from "./communication-policy.js";
