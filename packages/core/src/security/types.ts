@@ -485,7 +485,7 @@ export function getDefaultSecurityPolicy(): SecurityPolicy {
       trustedSources: ["@powerplay/*"],
       allowNetworkAccess: true,
       allowSubprocesses: false,
-      maxCallsPerWindow: 0,
+      maxCallsPerWindow: 100,
       rateLimitWindowMs: 60_000,
     },
     auditLog: {

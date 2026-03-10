@@ -389,8 +389,8 @@ describe("SecurityManager", () => {
   });
 
   describe("tool call rate limiting", () => {
-    it("allows calls when rate limiting is disabled (maxCallsPerWindow=0)", async () => {
-      // Default policy has maxCallsPerWindow=0 (unlimited)
+    it("allows calls within the default rate limit (maxCallsPerWindow=100)", async () => {
+      // Default policy has maxCallsPerWindow=100 (100 calls per minute)
       for (let i = 0; i < 100; i++) {
         const result = await manager.checkToolCall("agent-1", "create_task", {});
         expect(result.allowed).toBe(true);

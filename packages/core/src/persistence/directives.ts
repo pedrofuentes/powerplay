@@ -1,4 +1,6 @@
 import { JsonStore } from "./store.js";
+import { hasInjectionRisk } from "../security/prompt-security.js";
+import { ValidationError } from "../errors.js";
 
 export interface Directive {
   id: string;
@@ -15,6 +17,23 @@ export class DirectiveStore {
   }
 
   save(directive: Directive): void {
+    // Validate directive content length
+    if (directive.content.length > 10_000) {
+      throw new ValidationError(
+        "Directive content exceeds maximum length of 10,000 characters",
+        "content",
+      );
+    }
+
+    // Check for obvious injection patterns
+    const risk = hasInjectionRisk(directive.content);
+    if (risk.risky) {
+      throw new ValidationError(
+        `Directive content contains suspected injection patterns: ${risk.patterns.join(", ")}`,
+        "content",
+      );
+    }
+
     this.store.save(directive);
   }
 
