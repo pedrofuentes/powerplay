@@ -51,6 +51,7 @@ import {
   zodFirstIssue,
 } from "./tool-schemas.js";
 import { ORCHESTRATOR_DEFAULTS, MESSAGE_DEFAULTS } from "../constants.js";
+import { escapePromptContent, wrapAgentMessage } from "../security/prompt-security.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -418,7 +419,9 @@ export class Orchestrator {
       // Build directive context once and pass to executor for system prompt injection
       const directives = this.directiveStore?.listByTeam(team.id) ?? [];
       if (directives.length > 0) {
-        const directiveText = directives.map((d) => `- ${d.content}`).join("\n");
+        const directiveText = directives
+          .map((d) => `- ${escapePromptContent(d.content)}`)
+          .join("\n");
         executorOptions.directiveContext = `\nTeam Directives (always follow these):\n${directiveText}`;
       }
 
@@ -945,7 +948,9 @@ export class Orchestrator {
     const unread = this.messageBus.getUnreadFor(agentId, Orchestrator.MAX_INJECTED_MESSAGES);
     if (unread.length === 0) return "";
 
-    const lines = unread.map((m) => `- [${m.type}] from ${m.from}: ${m.content}`);
+    const lines = unread.map(
+      (m) => `- [${m.type}] from ${m.from}: ${escapePromptContent(m.content)}`,
+    );
 
     // Mark all as read
     for (const msg of unread) {
@@ -1387,7 +1392,7 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
           messages: messages.map((m) => ({
             id: m.id,
             from: m.from,
-            content: m.content,
+            content: escapePromptContent(m.content),
             type: m.type,
             timestamp: m.timestamp,
           })),
@@ -1438,7 +1443,7 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
             success: true,
             section: {
               name: section.name,
-              content: section.content,
+              content: escapePromptContent(section.content),
               author: section.author,
               version: section.version,
             },
@@ -1449,7 +1454,7 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
           success: true,
           sections: all.map((s) => ({
             name: s.name,
-            content: s.content,
+            content: escapePromptContent(s.content),
             author: s.author,
             version: s.version,
           })),
@@ -1763,7 +1768,7 @@ Please share your expert opinion concisely.`;
 
     const helpPrompt = `Your teammate ${requesterName} (${requesterRole}, id: ${fromAgentId}) is asking for your help:
 
-"${question}"
+${wrapAgentMessage(fromAgentId, question)}
 
 Please provide a concise, helpful answer.`;
 
@@ -2563,8 +2568,8 @@ Please provide a concise, helpful answer.`;
     const prompt = `Execute the following task:
 
 <task>
-<title>${task.title}</title>
-<description>${task.description}</description>
+<title>${escapePromptContent(task.title)}</title>
+<description>${escapePromptContent(task.description)}</description>
 <priority>${task.priority ?? "medium"}</priority>
 </task>
 ${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
@@ -2709,8 +2714,8 @@ Provide a detailed result of your work.`;
     const prompt = `Execute the following task:
 
 <task>
-<title>${task.title}</title>
-<description>${task.description}</description>
+<title>${escapePromptContent(task.title)}</title>
+<description>${escapePromptContent(task.description)}</description>
 <priority>${task.priority ?? "medium"}</priority>
 </task>
 ${knowledgeContext}${messageContext}${waitingContext}${collaborationContext}${userInteractionContext}
