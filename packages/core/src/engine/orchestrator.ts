@@ -52,6 +52,7 @@ import {
 } from "./tool-schemas.js";
 import { ORCHESTRATOR_DEFAULTS, MESSAGE_DEFAULTS } from "../constants.js";
 import { escapePromptContent, wrapAgentMessage } from "../security/prompt-security.js";
+import { InjectionDetector } from "../security/injection-detector.js";
 
 // ── Orchestrator Events ─────────────────────────────────────────────────────
 
@@ -294,6 +295,7 @@ export class Orchestrator {
   private circuitBreakerThreshold: number;
   private maxDiskUsageMB: number;
   private circuitBreaker: CircuitBreaker;
+  private injectionDetector: InjectionDetector;
 
   constructor(teamOrOptions: TeamConfig | OrchestratorOptions, apiKey?: string) {
     // Support both old (team, apiKey) and new (options) signatures
@@ -452,6 +454,9 @@ export class Orchestrator {
 
     // Warn about any unlimited caps
     this.warnUnlimitedCaps();
+
+    // Initialize injection detector (detection-only, no blocking)
+    this.injectionDetector = new InjectionDetector();
   }
 
   // ── Unlimited Cap Warnings ─────────────────────────────────────────
@@ -1366,6 +1371,9 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
         }
         const { to: recipientId, content, type: msgType } = parsed.data;
 
+        // Check message content for prompt injection (detection only, non-blocking)
+        this.injectionDetector.checkMessage(content, agentId);
+
         // Publish the message to the bus
         const message = this.messageBus.publish({
           from: agentId,
@@ -1420,6 +1428,8 @@ Do NOT ask for clarification on things you can reasonably decide yourself. The h
         if (!parsed.success) {
           return JSON.stringify({ success: false, error: zodFirstIssue(parsed.error) });
         }
+        // Check scratchpad content for prompt injection (detection only, non-blocking)
+        this.injectionDetector.checkMessage(parsed.data.content, agentId);
         try {
           const section = this.scratchpad.write(parsed.data.section, parsed.data.content, agentId);
           return JSON.stringify({ success: true, section: section.name, version: section.version });
@@ -1756,6 +1766,9 @@ Please share your expert opinion concisely.`;
         error: `Agent "${toAgentId}" not found on this team.`,
       });
     }
+
+    // Check help request question for prompt injection (detection only, non-blocking)
+    this.injectionDetector.checkMessage(question, fromAgentId);
 
     // Find requester info for context
     const requesterMember = this.team.members.find((m) => m.agent.id === fromAgentId);
@@ -2550,6 +2563,9 @@ Please provide a concise, helpful answer.`;
     // Get or create session for this agent
     let sessionId = this.ensureAgentSession(agentDef);
 
+    // Check task description for prompt injection (detection only, non-blocking)
+    this.injectionDetector.checkTaskDescription(task.description);
+
     // Inject knowledge context
     const knowledgeContext = this.buildKnowledgeContext(task);
 
@@ -3143,5 +3159,14 @@ You have access to read_file, list_directory, and run_command tools to verify th
     }
 
     return completedIds;
+  }
+
+  /** Get injection detection statistics. */
+  getInjectionDetectionStats(): {
+    totalChecks: number;
+    detectionsCount: number;
+    detectionsBySource: Record<string, number>;
+  } {
+    return this.injectionDetector.getStats();
   }
 }
